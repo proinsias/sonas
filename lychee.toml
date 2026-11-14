@@ -7,11 +7,15 @@ accept = ["100..=103", "200..=299", "403"]
 cache = true
 
 # Exclude URLs and mail addresses from checking (supports regex).
-# exclude = ['^https://www.linkedin.com']
+exclude = [
+    # prek `REPO=PATTERN` argument in .pre-commit-config.yaml, not a real link
+    '^https://github\.com/lycheeverse/lychee=nightly$',
+]
 
 # Exclude paths from getting checked. The values are treated as regular expressions
 exclude_path = [
     "\\.swift$",      # skip .swift extensions
+    "(^|/)lychee\\.toml$", # its exclude regexes look like URLs to the extractor
 ]
 
 exclude_loopback = true
