@@ -40,9 +40,9 @@ final class TVDashboardUITests: XCTestCase {
             app.buttons["AppearanceButton"].waitForExistence(timeout: 5),
             "Theme toggle should be visible on the dashboard"
         )
-        XCTAssertFalse(
-            app.buttons["TasksPanel"].exists,
-            "Tasks has no data source on tvOS and is intentionally not shown"
+        XCTAssertTrue(
+            app.buttons["TasksPanel"].waitForExistence(timeout: 5),
+            "TasksPanel should be visible on the dashboard"
         )
         XCTAssertTrue(
             app.buttons["JamPanel"].waitForExistence(timeout: 5),

@@ -83,7 +83,7 @@ struct TVEventsPanel: View {
     let isFetchFailed: Bool
     let lastUpdated: Date?
 
-    private static let maxRows = 4
+    private static let maxRows = 3
 
     var body: some View {
         TVTile(title: "Coming Up", icon: Icon.calendar, staleSince: isFetchFailed ? lastUpdated : nil) {
@@ -140,7 +140,7 @@ private struct TVEventRow: View {
 struct TVLocationPanel: View {
     let vm: LocationViewModel
 
-    private static let maxRows = 4
+    private static let maxRows = 3
 
     var body: some View {
         TVTile(title: "Family", icon: Icon.location) {

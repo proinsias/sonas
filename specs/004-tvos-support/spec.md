@@ -135,9 +135,11 @@ Shelf area shows a recent family photo and the next upcoming event name and time
 
 - **FR-001**: The TVSonas dashboard MUST display live data from real family services (WeatherKit, Google Calendar REST
   [tvOS] / EventKit [iOS/macOS], PhotoKit, CoreLocation, Spotify) rather than hardcoded fixture values.
-- **FR-002**: All panels available on the iOS dashboard (Location, Weather, Calendar, Photos, Spotify Jam) MUST
-  be present on the tvOS dashboard. _Amendment (2026-12): Tasks is intentionally omitted on tvOS — the Todoist service
-  and API token live in the iOS target and there is no tvOS data source; the previous tile was a static "—" stub._
+- **FR-002**: All panels available on the iOS dashboard (Location, Weather, Calendar, Tasks, Photos, Spotify Jam) MUST
+  be present on the tvOS dashboard. _Amendment (2026-12): Tasks uses the shared `TodoistService`; the API token reaches
+  the Apple TV through iCloud Keychain (entered once on iPhone), with an on-TV token form as a fallback._
+- **FR-002a**: The tvOS app MUST keep the dashboard on screen (screensaver disabled) and MUST protect the display from
+  burn-in via a once-a-minute few-point layout shift and a full-screen ambient animation after 10 minutes without input.
 - **FR-003**: The tvOS dashboard MUST be fully navigable using only the Apple TV remote (directional pad, Select, Back)
   with no touch interaction required.
 - **FR-004**: Each dashboard panel MUST be focusable via the tvOS focus engine, with a visually distinct focus highlight

@@ -58,6 +58,37 @@ private struct TVChipBody: View {
     }
 }
 
+// MARK: - TVRowButtonStyle
+
+/// Focus treatment for rows inside a detail list (e.g. tapping a task to complete it).
+struct TVRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TVRowBody(configuration: configuration)
+    }
+}
+
+private struct TVRowBody: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .padding(.horizontal, Layout.spacingL)
+            .padding(.vertical, Layout.spacingM)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: Layout.panelCornerRadius / 2)
+                    .fill(isFocused ? Color.accent.opacity(0.25) : Color.panelBackground)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Layout.panelCornerRadius / 2)
+                    .strokeBorder(Color.accent, lineWidth: isFocused ? 4 : 0)
+            )
+            .scaleEffect(isFocused ? 1.02 : 1)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+}
+
 // MARK: - TVTile
 
 /// Panel chrome for TV tiles: icon + title header and padded content on the panel surface.

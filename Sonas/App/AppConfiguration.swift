@@ -155,33 +155,46 @@ private enum Keys {
 // MARK: - Keychain helper (minimal; wraps Security framework)
 
 private enum Keychain {
+    /// Tokens are stored as iCloud-Keychain-synchronizable items so a token entered once on the
+    /// iPhone also reaches the Apple TV signed into the same Apple ID (tvOS has no practical way to
+    /// type a 40-character token). iCloud Keychain is end-to-end encrypted. If the synchronizable
+    /// add is refused (e.g. an unsigned test host without keychain entitlements) we fall back to a
+    /// device-local item so the token still persists.
     static func save(_ value: String?, service: String) {
         let account = "sonas"
-        if let value {
-            let data = Data(value.utf8)
-            let query: [CFString: Any] = [
-                kSecClass: kSecClassGenericPassword,
-                kSecAttrService: service,
-                kSecAttrAccount: account,
-                kSecValueData: data
-            ]
-            SecItemDelete(query as CFDictionary)
-            SecItemAdd(query as CFDictionary, nil)
-        } else {
-            let query: [CFString: Any] = [
-                kSecClass: kSecClassGenericPassword,
-                kSecAttrService: service,
-                kSecAttrAccount: account
-            ]
-            SecItemDelete(query as CFDictionary)
+        // Remove both local and synchronizable copies first.
+        let deleteQuery: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: account,
+            kSecAttrSynchronizable: kSecAttrSynchronizableAny
+        ]
+        SecItemDelete(deleteQuery as CFDictionary)
+        guard let value else { return }
+
+        var addQuery: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: account,
+            kSecValueData: Data(value.utf8),
+            kSecAttrSynchronizable: true
+        ]
+        if SecItemAdd(addQuery as CFDictionary, nil) != errSecSuccess {
+            addQuery[kSecAttrSynchronizable] = nil
+            SecItemAdd(addQuery as CFDictionary, nil)
         }
     }
+
+    /// Services already re-saved as synchronizable this launch (one-time migration of tokens that
+    /// were stored device-local by earlier versions).
+    nonisolated(unsafe) private static var migrated: Set<String> = []
 
     static func load(service: String) -> String? {
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: "sonas",
+            kSecAttrSynchronizable: kSecAttrSynchronizableAny,
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne
         ]
@@ -190,6 +203,9 @@ private enum Keychain {
               let data = result as? Data,
               let string = String(data: data, encoding: .utf8)
         else { return nil }
+        if migrated.insert(service).inserted {
+            save(string, service: service)
+        }
         return string
     }
 }

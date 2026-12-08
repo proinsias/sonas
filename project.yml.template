@@ -186,6 +186,7 @@ targets:
       - path: Sonas/Shared/Mocks/TVSpotifyReadServiceMock.swift
       - path: Sonas/Shared/Mocks/WeatherServiceMock.swift
       - path: Sonas/Shared/Mocks/LocationServiceMock.swift
+      - path: Sonas/Shared/Mocks/TaskServiceMock.swift
       - path: Sonas/Shared/Mocks/PhotoServiceMock.swift
       - path: Sonas/App/AppSection.swift
       - path: Sonas/App/AppConfiguration.swift
@@ -203,6 +204,10 @@ targets:
       - path: Sonas/Features/Photos
         excludes:
           - 'PhotoGalleryView.swift'
+          - '**/*.md'
+      - path: Sonas/Features/Tasks
+        excludes:
+          - 'TasksPanelView.swift'
           - '**/*.md'
       - path: TVTopShelfExtension/TVTopShelfSnapshot.swift
       - path: TVSonas/Assets.xcassets

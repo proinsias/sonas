@@ -31,8 +31,11 @@ struct TVPanelDetailView: View {
                 TVJamDetailView(track: shell.currentTrack)
                     .navigationTitle("Now Playing")
                     .accessibilityIdentifier("JamDetailView")
-            case .tasks, .settings, .dashboard:
-                // No tvOS tile opens these (Tasks has no data source on tvOS).
+            case .tasks:
+                TVTasksDetailView(vm: shell.tasksVM)
+                    .navigationTitle("Tasks")
+                    .accessibilityIdentifier("TasksDetailView")
+            case .settings, .dashboard:
                 EmptyView()
             }
         }
