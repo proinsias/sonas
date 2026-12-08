@@ -48,6 +48,33 @@ enum Palette {
     static let divider = ThemeHex(light: "#D5DDEB", dark: "#2A3B5A")
     /// Text/icons drawn on a solid `errorRed` or `accent` fill.
     static let onStatusFill = ThemeHex(light: "#FFFFFF", dark: "#0D1B2A")
+
+    // MARK: Section tints
+
+    // One hue per dashboard section, used for that section's header icon (and sidebar icon) so
+    // the dashboard can be scanned by colour, as in Health and Fitness. Amber (`accent`) stays the
+    // brand and interactive colour; these are identity colours, never used for buttons.
+    // Each passes AA (4.5:1) on both panel and dashboard backgrounds in both themes, so they are
+    // safe for text too; asserted in `DesignSystemTests`.
+
+    /// Calendar / events (rose red; distinct from `errorRed`, which is a flatter brick red).
+    static let tintCalendar = ThemeHex(light: "#C2283E", dark: "#FF8C96")
+    /// Weather (sky blue).
+    static let tintWeather = ThemeHex(light: "#0A66B2", dark: "#6CC4FF")
+    /// Tasks (violet).
+    static let tintTasks = ThemeHex(light: "#6A3FC4", dark: "#B9A0FF")
+    /// Family locations (teal).
+    static let tintFamily = ThemeHex(light: "#00766A", dark: "#4FD1C5")
+    /// Photos (magenta).
+    static let tintPhotos = ThemeHex(light: "#B0247A", dark: "#F58ED6")
+    /// Spotify Jam (green).
+    static let tintJam = ThemeHex(light: "#137A44", dark: "#3DDC84")
+
+    /// Every section tint with its name, for tests and previews.
+    static let sectionTints: [(name: String, theme: ThemeHex)] = [
+        ("tintCalendar", tintCalendar), ("tintWeather", tintWeather), ("tintTasks", tintTasks),
+        ("tintFamily", tintFamily), ("tintPhotos", tintPhotos), ("tintJam", tintJam)
+    ]
 }
 
 // MARK: - Family Palette
@@ -94,24 +121,15 @@ extension Color {
 
     /// Text/icons placed on a solid `errorRed` or `accent` fill.
     static let onStatusFill = Color(theme: Palette.onStatusFill)
-}
 
-// MARK: - Gradient helpers
+    // MARK: Section tints (identity colours; see `Palette` for the rules)
 
-extension LinearGradient {
-    /// Weather panel sky gradient (clear day)
-    static let skyDay = LinearGradient(
-        colors: [Color(hex: "#87CEEB"), Color(hex: "#4682B4")],
-        startPoint: .top,
-        endPoint: .bottom,
-    )
-
-    /// Weather panel sky gradient (night)
-    static let skyNight = LinearGradient(
-        colors: [Color(hex: "#0D1B2A"), Color(hex: "#1A2B4A")],
-        startPoint: .top,
-        endPoint: .bottom,
-    )
+    static let tintCalendar = Color(theme: Palette.tintCalendar)
+    static let tintWeather = Color(theme: Palette.tintWeather)
+    static let tintTasks = Color(theme: Palette.tintTasks)
+    static let tintFamily = Color(theme: Palette.tintFamily)
+    static let tintPhotos = Color(theme: Palette.tintPhotos)
+    static let tintJam = Color(theme: Palette.tintJam)
 }
 
 // MARK: - Hex parsing

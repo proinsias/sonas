@@ -6,7 +6,7 @@ struct TasksPanelView: View {
     @State var viewModel: TasksViewModel
 
     var body: some View {
-        PanelView(title: "Tasks", icon: Icon.tasks, lastUpdated: viewModel.lastUpdated) {
+        PanelView(title: "Tasks", icon: Icon.tasks, tint: AppSection.tasks.tint, lastUpdated: viewModel.lastUpdated) {
             content
                 .panelContentFrame(expandedScale: 2.6)
         }
@@ -34,7 +34,7 @@ struct TasksPanelView: View {
             emptyState
         } else {
             taskList
-                .staleDataBadge(lastUpdated: viewModel.lastUpdated ?? .now) {
+                .staleDataBadge(isStale: viewModel.liveDataFailed, lastUpdated: viewModel.lastUpdated) {
                     Task { await viewModel.refresh() }
                 }
         }
@@ -69,31 +69,14 @@ struct TasksPanelView: View {
     // MARK: - Empty / connect states
 
     private var emptyState: some View {
-        Text("No open tasks")
-            .font(.caption)
-            .foregroundStyle(Color.secondaryLabel)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.vertical, 20)
+        EmptyStateView("All Done", systemImage: "checkmark.seal", message: "No open tasks.")
+            .accessibilityElement(children: .combine)
     }
 
     private var connectPrompt: some View {
-        VStack(spacing: 8) {
-            Image(systemName: Icon.connect)
-                .font(.title2)
-                .foregroundStyle(Color.secondaryLabel)
-                .accessibilityHidden(true)
-            Text("Connect Todoist")
-                .font(.headline)
-                .foregroundStyle(Color.panelForeground)
-            Text("Enter your API token in Settings.")
-                .font(.caption)
-                .foregroundStyle(Color.secondaryLabel)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Connect Todoist: Enter your API token in Settings")
+        EmptyStateView("Connect Todoist", systemImage: Icon.connect, message: "Add your API token in Settings.")
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Connect Todoist: Add your API token in Settings")
     }
 }
 

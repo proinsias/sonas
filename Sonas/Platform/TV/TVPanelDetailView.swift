@@ -103,7 +103,7 @@ private struct TVWeatherCurrentView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(TemperatureFormat.string(celsius: snapshot.temperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
-                    .font(.system(size: 96, weight: .thin))
+                    .font(.displayNumeral(size: 96))
                 Image(systemName: snapshot.conditionSymbolName)
                     .font(.system(size: 48))
                     .foregroundStyle(Color.secondaryLabel)
@@ -126,17 +126,18 @@ private struct TVWeatherConditionsPanel: View {
             TVWeatherMetric(
                 icon: "humidity",
                 label: "Humidity",
-                value: "\(Int(snapshot.humidity * 100))%"
+                value: WeatherFormat.percent(snapshot.humidity)
             )
             TVWeatherMetric(
                 icon: "wind",
                 label: "Wind",
-                value: "\(Int(snapshot.windSpeed)) km/h \(snapshot.windCompassLabel)"
+                value: WeatherFormat.wind(kilometersPerHour: snapshot.windSpeed, compass: snapshot.windCompassLabel)
             )
             TVWeatherMetric(
                 icon: "gauge",
                 label: "Pressure",
-                value: "\(Int(snapshot.pressure)) hPa · \(snapshot.pressureTrend.rawValue)"
+                value: WeatherFormat.pressure(hectopascals: snapshot.pressure)
+                    + " · \(snapshot.pressureTrend.rawValue)"
             )
             TVWeatherMetric(
                 icon: "sunrise.fill",

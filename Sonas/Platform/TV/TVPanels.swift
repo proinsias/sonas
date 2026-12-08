@@ -26,7 +26,7 @@ struct TVHeroPanel: View {
         TimelineView(.everyMinute) { context in
             VStack(alignment: .leading, spacing: Layout.spacingXS) {
                 Text(context.date, format: .dateTime.hour().minute())
-                    .font(.system(size: 132, weight: .thin, design: .rounded))
+                    .font(.displayNumeral(size: 132))
                     .monospacedDigit()
                     .foregroundStyle(Color.panelForeground)
                     .minimumScaleFactor(0.6)
@@ -48,7 +48,7 @@ struct TVHeroPanel: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Layout.spacingXS) {
                     Text(TemperatureFormat.string(celsius: snapshot.temperature, useFahrenheit: useFahrenheit))
-                        .font(.system(size: 88, weight: .light, design: .rounded))
+                        .font(.displayNumeral(size: 88))
                         .foregroundStyle(Color.panelForeground)
                     Text(snapshot.conditionDescription)
                         .font(.callout)
@@ -86,7 +86,12 @@ struct TVEventsPanel: View {
     private static let maxRows = 3
 
     var body: some View {
-        TVTile(title: "Coming Up", icon: Icon.calendar, staleSince: isFetchFailed ? lastUpdated : nil) {
+        TVTile(
+            title: "Coming Up",
+            icon: Icon.calendar,
+            tint: AppSection.calendar.tint,
+            staleSince: isFetchFailed ? lastUpdated : nil
+        ) {
             if isLoading, events.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if needsAuth {
@@ -143,7 +148,7 @@ struct TVLocationPanel: View {
     private static let maxRows = 3
 
     var body: some View {
-        TVTile(title: "Family", icon: Icon.location) {
+        TVTile(title: "Family", icon: Icon.location, tint: AppSection.location.tint) {
             if vm.isLoading, vm.members.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if vm.members.isEmpty {

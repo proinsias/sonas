@@ -7,7 +7,7 @@ struct EventsPanelView: View {
     @Environment(\.panelDensity) private var density
 
     var body: some View {
-        PanelView(title: "Events", icon: Icon.calendar) {
+        PanelView(title: "Events", icon: Icon.calendar, tint: AppSection.calendar.tint) {
             content
         }
         .task { await viewModel.load() }
@@ -44,31 +44,30 @@ struct EventsPanelView: View {
     // MARK: - Empty state
 
     private var emptyState: some View {
-        Text("Nothing scheduled")
-            .font(.caption)
-            .foregroundStyle(Color.secondaryLabel)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.vertical, 20)
-            .accessibilityLabel("No upcoming events")
+        EmptyStateView(
+            "Nothing Scheduled",
+            systemImage: "calendar.badge.checkmark",
+            message: "The next 48 hours are clear."
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("No upcoming events")
     }
 
     // MARK: - Google reconnect prompt
 
     private var googleReconnectPrompt: some View {
-        VStack(spacing: 8) {
-            Text("Google Calendar needs reconnecting.")
-                .font(.caption)
-                .foregroundStyle(Color.secondaryLabel)
-                .multilineTextAlignment(.center)
+        EmptyStateView(
+            "Google Calendar Disconnected",
+            systemImage: Icon.connect,
+            message: "Sign in again to see your Google events."
+        ) {
             Button("Reconnect Google") {
                 Task { await viewModel.reconnectGoogle() }
             }
             .font(.buttonLabel)
-            .foregroundStyle(Color.accent)
+            .sonasProminentButton()
             .accessibilityInfo("Reconnect Google Calendar", hint: "Re-authorise Google Calendar access")
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
     }
 }
 
@@ -108,8 +107,8 @@ private struct EventRow: View {
 
             Spacer()
 
-            // Source badge
-            Image(systemName: event.source == .google ? "g.circle.fill" : "applelogo")
+            // Source badge. `icloud`, not `applelogo`: Apple restricts use of its logo in apps.
+            Image(systemName: event.source == .google ? "g.circle.fill" : "icloud")
                 .font(.caption2)
                 .foregroundStyle(Color.secondaryLabel)
                 .accessibilityHidden(true)

@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - PhotoGalleryView (T066)
 
-// TimelineView carousel with 15-second auto-advance at 60fps.
+// Auto-advancing carousel (crossfades every `advanceInterval`).
 // Tap → full-screen modal sheet with swipe-through navigation.
 
 struct PhotoGalleryView: View {
@@ -10,8 +10,11 @@ struct PhotoGalleryView: View {
     @State private var selectedIndex: Int = 0
     @State private var isFullScreen: Bool = false
 
+    /// Time each photo stays on screen.
+    static let advanceInterval: Duration = .seconds(10)
+
     var body: some View {
-        PanelView(title: "Photos", icon: Icon.photos) {
+        PanelView(title: "Photos", icon: Icon.photos, tint: AppSection.photos.tint) {
             content
                 .panelContentFrame(expandedScale: 2.6)
         }
@@ -29,13 +32,18 @@ struct PhotoGalleryView: View {
     private var content: some View {
         if viewModel.isLoading {
             LoadingStateView(rows: 1, showsLargeBlock: true)
-                .panelContentFrame(expandedScale: 2.6)
         } else if let error = viewModel.error {
             ErrorStateView(error: error) { Task { await viewModel.reload() } }
         } else if viewModel.photos.isEmpty, viewModel.selectedAlbumName == nil {
-            selectAlbumPrompt
+            EmptyStateView("No Album Selected", systemImage: Icon.photos, message: "Choose a shared album in Settings.")
+                .accessibilityElement(children: .combine)
         } else if viewModel.photos.isEmpty {
-            emptyAlbumPrompt
+            EmptyStateView(
+                "This Album Is Empty",
+                systemImage: "photo.badge.plus",
+                message: "Add photos to your shared album."
+            )
+            .accessibilityElement(children: .combine)
         } else {
             carousel
         }
@@ -43,98 +51,72 @@ struct PhotoGalleryView: View {
 
     // MARK: - Carousel
 
+    /// Previously a `TimelineView` whose content advanced the index in `.onAppear`. That runs once
+    /// (the view's identity never changes), so the carousel never moved past the second photo,
+    /// and `AsyncPhotoView`'s id-less `.task` would not have reloaded the image anyway.
     private var carousel: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { _ in
-            // Auto-advance index on each timeline tick
-            carouselPhoto(for: selectedIndex)
-                .onAppear { advanceIndex() }
+        let photos = viewModel.photos
+        // An album reload can shrink the list under a stale index; wrap rather than trap.
+        let index = selectedIndex % photos.count
+        return AsyncPhotoView(photo: photos[index], viewModel: viewModel)
+            .clipShape(RoundedRectangle(cornerRadius: Layout.spacingM, style: .continuous))
+            .contentShape(Rectangle())
+            .onTapGesture { isFullScreen = true }
+            .task(id: photos.count) { await autoAdvance() }
+            .accessibilityElement()
+            .accessibilityInfo("Photo gallery", hint: "Opens the photos full screen")
+            .accessibilityValue("Photo \(index + 1) of \(photos.count)")
+            .accessibilityAddTraits(.isButton)
+    }
+
+    /// Advances every `advanceInterval` until cancelled (view gone or photo count changed).
+    /// Paused while the full-screen viewer is open, since both share `selectedIndex`.
+    private func autoAdvance() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: Self.advanceInterval)
+            guard !Task.isCancelled, !isFullScreen, !viewModel.photos.isEmpty else { continue }
+            selectedIndex = (selectedIndex + 1) % viewModel.photos.count
         }
-        .onTapGesture { isFullScreen = true }
-        .accessibilityInfo("Photo gallery", hint: "Tap to view full screen")
-    }
-
-    private func carouselPhoto(for index: Int) -> some View {
-        let photo = viewModel.photos[index]
-        return AsyncPhotoView(photo: photo, viewModel: viewModel)
-            .panelContentFrame(expandedScale: 2.6)
-            .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func advanceIndex() {
-        guard !viewModel.photos.isEmpty else { return }
-        selectedIndex = (selectedIndex + 1) % viewModel.photos.count
-    }
-
-    // MARK: - Prompts
-
-    private var selectAlbumPrompt: some View {
-        VStack(spacing: 8) {
-            Image(systemName: Icon.photos)
-                .font(.title2)
-                .foregroundStyle(Color.secondaryLabel)
-                .accessibilityHidden(true)
-            Text("Select a shared album")
-                .font(.caption)
-                .foregroundStyle(Color.secondaryLabel)
-                .multilineTextAlignment(.center)
-            Text("Choose an album in Settings.")
-                .font(.caption2)
-                .foregroundStyle(Color.secondaryLabel)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-    }
-
-    private var emptyAlbumPrompt: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "photo.badge.plus")
-                .font(.title2)
-                .foregroundStyle(Color.secondaryLabel)
-                .accessibilityHidden(true)
-            Text("Add photos to your shared album")
-                .font(.caption)
-                .foregroundStyle(Color.secondaryLabel)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
     }
 }
 
 // MARK: - AsyncPhotoView
 
+/// Loads and shows one photo. Keeps the previous image on screen until the next one has loaded,
+/// then crossfades, so the carousel never flashes the grey placeholder between photos.
 private struct AsyncPhotoView: View {
     let photo: Photo
-    @State var viewModel: PhotoViewModel
-    @State private var imageData: Data?
+    let viewModel: PhotoViewModel
+    @State private var image: PlatformImage?
+    @State private var shownPhotoID: String?
 
     var body: some View {
-        Group {
-            if let data = imageData, let image = PlatformImage(data: data) {
-                #if os(macOS)
-                    Image(nsImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
-                #else
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
-                #endif
+        ZStack {
+            Color.secondaryLabel.opacity(0.15)
+            if let image {
+                Image(platformImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(shownPhotoID)
+                    .transition(.opacity)
             } else {
-                Color.secondaryLabel.opacity(0.2)
-                    .overlay {
-                        Image(systemName: "photo")
-                            .foregroundStyle(Color.secondaryLabel)
-                    }
+                Image(systemName: "photo")
+                    .font(.title2)
+                    .foregroundStyle(Color.secondaryLabel)
+                    .accessibilityHidden(true)
             }
         }
-        .task {
-            imageData = try? await viewModel.loadThumbnail(for: photo)
+        .clipped()
+        // Keyed on the photo, so a new photo reloads (the old `.task` had no id and never did).
+        .task(id: photo.id) {
+            let data = try? await viewModel.loadThumbnail(for: photo)
+            guard !Task.isCancelled else { return }
+            let loaded = data.flatMap { PlatformImage(data: $0) }
+            withAnimation(.easeInOut(duration: 0.6)) {
+                image = loaded
+                shownPhotoID = photo.id
+            }
         }
     }
 }
@@ -144,7 +126,7 @@ private struct AsyncPhotoView: View {
 private struct FullScreenPhotoView: View {
     let photos: [Photo]
     @Binding var selectedIndex: Int
-    @State var viewModel: PhotoViewModel
+    let viewModel: PhotoViewModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

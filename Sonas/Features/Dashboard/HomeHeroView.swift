@@ -18,9 +18,7 @@ struct HomeHeroView: View {
         }
         .padding(Layout.panelPadding)
         .frame(maxWidth: .infinity)
-        .background(Color.panelBackground)
-        .clipShape(RoundedRectangle(cornerRadius: Layout.panelCornerRadius))
-        .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 4)
+        .sonasCard()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
         .accessibilityIdentifier("ClockPanel")
@@ -30,7 +28,7 @@ struct HomeHeroView: View {
         TimelineView(.everyMinute) { context in
             VStack(alignment: .leading, spacing: 2) {
                 Text(context.date, format: .dateTime.hour().minute())
-                    .font(.system(size: timeSize, weight: .light, design: .rounded))
+                    .font(.displayNumeral(size: timeSize))
                     .monospacedDigit()
                     .foregroundStyle(Color.panelForeground)
                     .minimumScaleFactor(0.6)
@@ -54,6 +52,7 @@ struct HomeHeroView: View {
                         .accessibilityHidden(true)
                     Text(temperature(snapshot.temperature))
                         .font(.dataLarge)
+                        .monospacedDigit()
                         .foregroundStyle(Color.panelForeground)
                 }
                 Text(snapshot.conditionDescription)

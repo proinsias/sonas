@@ -7,6 +7,10 @@ import SwiftUI
 extension View {
     /// Applies a system-standard highlight hover effect.
     /// No-op on non-pointer devices.
+    ///
+    /// Apply only to cards that are themselves tappable (spec 002 T012). `PanelView` no longer
+    /// applies it to every panel: a pointer highlight on a card that does nothing when clicked is
+    /// a false affordance.
     func panelHoverEffect() -> some View {
         #if !os(macOS) && !os(watchOS)
             hoverEffect(.highlight)

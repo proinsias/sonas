@@ -2,6 +2,9 @@ import SwiftUI
 
 /// Human-readable error display used inside panels when data cannot be loaded.
 /// All error messages MUST route through this view to guarantee consistent copy (Constitution §III).
+///
+/// Rendered by `EmptyStateView`, so errors share the layout of every other panel message
+/// (and become a system `ContentUnavailableView` in an expanded panel).
 struct ErrorStateView: View {
     let error: PanelError
     let onRetry: (() -> Void)?
@@ -12,35 +15,17 @@ struct ErrorStateView: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: Icon.error)
-                .font(.title2)
-                .foregroundStyle(Color.errorRed)
-                .accessibilityHidden(true)
-
-            VStack(spacing: 4) {
-                Text(error.title)
-                    .font(.headline)
-                    .foregroundStyle(Color.panelForeground)
-                    .multilineTextAlignment(.center)
-
-                Text(error.message)
-                    .font(.rowDetail)
-                    .foregroundStyle(Color.secondaryLabel)
-                    .multilineTextAlignment(.center)
-            }
-
+        EmptyStateView(error.title, systemImage: Icon.error, message: error.message, symbolTint: .errorRed) {
             if error.isRetryable, let onRetry {
                 Button(action: onRetry) {
                     Label("Try Again", systemImage: Icon.retry)
                         .font(.buttonLabel)
-                        .foregroundStyle(Color.accent)
                 }
+                .sonasProminentButton()
                 .accessibilityInfo("Try Again", hint: "Attempt to reload this panel")
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
         .accessibilityError("Panel", message: "\(error.title): \(error.message)")
     }
 }

@@ -9,11 +9,14 @@ extension Font {
     // MARK: Panel titles
 
     /// Title for panel headers (e.g., "Weather", "Tasks").
-    /// tvOS text styles are already ~2x phone sizes, so a smaller style keeps headers proportionate.
+    ///
+    /// Deliberately quiet: the data is the hero of a card, not its label (as in Apple's Weather,
+    /// Fitness and widget cards). tvOS text styles are already ~2x phone sizes, so a smaller style
+    /// keeps headers proportionate there.
     #if os(tvOS)
         static let panelTitle: Font = .title3.weight(.semibold)
     #else
-        static let panelTitle: Font = .title2.weight(.semibold)
+        static let panelTitle: Font = .headline
     #endif
 
     /// Section header within a panel
@@ -21,14 +24,27 @@ extension Font {
 
     // MARK: Data display
 
-    /// Primary data value — large prominent display (e.g., temperature "22°")
-    static let dataLarge: Font = .system(.largeTitle, design: .rounded).weight(.bold)
+    /// Primary data value — large prominent display (e.g., temperature "22°").
+    /// Regular (not light) weight: light weights lose legibility below ~48 pt. Use
+    /// `displayNumeral(size:)` for anything larger.
+    static let dataLarge: Font = .system(.largeTitle, design: .rounded)
 
     /// Secondary data value (e.g., humidity "68%")
     static let dataMedium: Font = .system(.title3, design: .rounded).weight(.medium)
 
     /// Supplementary data label (e.g., "Feels like 19°")
     static let dataSmall: Font = .system(.callout, design: .rounded)
+
+    /// The one style for big hero numerals (clocks, hero temperatures) on every platform:
+    /// light, rounded. Pair with `.monospacedDigit()` for values that tick.
+    ///
+    /// Callers pass a size from `@ScaledMetric` where the text should grow with Dynamic Type.
+    /// The ambient screensaver is the one exception: it uses `.thin` to light fewer pixels.
+    ///
+    /// - Parameter size: Point size; intended for 40 pt and up.
+    static func displayNumeral(size: CGFloat) -> Font {
+        .system(size: size, weight: .light, design: .rounded)
+    }
 
     // MARK: Body and labels
 

@@ -7,6 +7,8 @@ struct LoadingStateView: View {
     var showsLargeBlock: Bool = false
 
     @State private var phase: CGFloat = 0
+    /// With Reduce Motion on, the skeleton is static (no sweeping shimmer).
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -18,6 +20,7 @@ struct LoadingStateView: View {
             }
         }
         .onAppear {
+            guard !reduceMotion else { return }
             withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
                 phase = 1
             }
@@ -27,7 +30,7 @@ struct LoadingStateView: View {
 
     private func shimmerBlock(height: CGFloat, widthFraction: CGFloat) -> some View {
         GeometryReader { proxy in
-            RoundedRectangle(cornerRadius: 6)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(shimmerGradient(width: proxy.size.width))
                 .frame(width: proxy.size.width * widthFraction, height: height)
         }

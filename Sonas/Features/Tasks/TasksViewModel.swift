@@ -13,6 +13,9 @@ final class TasksViewModel {
     private(set) var error: PanelError?
     private(set) var completionErrorToast: String?
     private(set) var lastUpdated: Date?
+    /// True while cached tasks are shown because the last live fetch failed (drives the
+    /// panel's offline badge). Mirrors `WeatherViewModel.liveDataFailed`.
+    private(set) var liveDataFailed: Bool = false
 
     // MARK: Dependencies
 
@@ -79,6 +82,7 @@ final class TasksViewModel {
         projectsLoadFailed = false
         tasksByProject = [:]
         error = nil
+        liveDataFailed = false
         isLoading = false
     }
 
@@ -140,10 +144,12 @@ final class TasksViewModel {
             tasksByProject = Dictionary(grouping: tasks, by: \.projectName)
             lastUpdated = Date()
             error = nil
+            liveDataFailed = false
             isLoading = false
             try? await cache.saveTasks(tasks)
         } catch TaskServiceError.authenticationFailed {
             error = PanelError(title: "Todoist Disconnected", message: "Re-connect in Settings.", isRetryable: false)
+            liveDataFailed = false
             isLoading = false
         } catch {
             if tasksByProject.isEmpty {
@@ -153,6 +159,7 @@ final class TasksViewModel {
                     isRetryable: true,
                 )
             }
+            liveDataFailed = !tasksByProject.isEmpty
             isLoading = false
         }
     }

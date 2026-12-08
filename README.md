@@ -37,7 +37,7 @@ uvx --from md-toc md_toc --in-place github -- README.md
 | **Upcoming Events**  | Next events from iCloud and Google Calendar, within a 48-hour window                                                            |
 | **Weather**          | Current conditions, "feels like", humidity, wind, pressure, air quality index, sunrise/sunset, moon phase, and a 7-day forecast |
 | **Family Tasks**     | Open Todoist tasks grouped by project; tap to mark complete (syncs back to Todoist)                                             |
-| **Family Photos**    | Auto-rotating carousel of your iCloud Shared Album (5-second cadence, tap to browse)                                            |
+| **Family Photos**    | Auto-rotating carousel of your iCloud Shared Album (10-second crossfade, tap to browse)                                         |
 | **Spotify Jam**      | QR code for starting a shared Spotify Jam session; tap to end                                                                   |
 
 <!-- editorconfig-checker enable -->
@@ -49,9 +49,9 @@ The layout adapts to each device:
 - **iPad and Mac** — a shared sidebar shell. The Dashboard is an adaptive grid; every other section shows one panel
   expanded. Settings is a sidebar section (⌘,). iPad has an opt-in _Always-on display_ mode (screen stays on, with
   burn-in protection) for wall mounting.
-- **Apple TV** — a glanceable home screen (clock and weather hero, photo slideshow, events, tasks, family, now
-  playing) that is fully navigable with the remote. The screensaver is disabled; a pixel shift and an ambient
-  animation protect the display.
+- **Apple TV** — a glanceable home screen (clock and weather hero, photo slideshow, events, tasks, family, now playing)
+  that is fully navigable with the remote. The screensaver is disabled; a pixel shift and an ambient animation protect
+  the display.
 - **Apple Watch** — pages for time and weather, family and the next event, fed by the iPhone, plus complications.
 - **Appearance** — System, Light, Dark or Auto (light 07:00–19:00) on every platform except watchOS (dark only).
 
@@ -97,8 +97,8 @@ There is no custom backend. All data is fetched on-device directly from Apple fr
   identifiers are device-specific, so the iPhone's choice doesn't carry over.
 - **Apple Watch** gets its data from the iPhone over WatchConnectivity and is embedded in the iOS app.
 - **Capabilities to provision** (Apple Developer account → Identifiers): App Group `group.com.sonas.watch` (watch app
-  and complications; constant `WatchSnapshotStorage.appGroupID`) and `group.com.sonas.topshelf` (Top Shelf); the keychain
-  group `<TeamID>.<bundle prefix>.sonas.shared` is derived from `bundleIdPrefix` automatically
+  and complications; constant `WatchSnapshotStorage.appGroupID`) and `group.com.sonas.topshelf` (Top Shelf); the
+  keychain group `<TeamID>.<bundle prefix>.sonas.shared` is derived from `bundleIdPrefix` automatically
   (`$(AppIdentifierPrefix)`) for iOS, tvOS and macOS. App Group IDs are global, so if `group.com.sonas.*` is already
   taken, pick your own (for example `group.<your prefix>.sonas.watch`) and change it in `WatchSnapshotStorage.swift` and
   the two `project.yml.template` entries.
@@ -141,7 +141,7 @@ There is no `tests-unit-tv`: all shared business logic is exercised by `tests-un
 | Layer                  | Isolation mechanism                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------ |
 | CloudKit location data | Each family uses its own container (`iCloud.<bundle-id>`), tied to their Apple Developer account |
-| Google Calendar tokens | OAuth tokens are stored per-user in Keychain; the refresh token syncs only to your own Apple TV   |
+| Google Calendar tokens | OAuth tokens are stored per-user in Keychain; the refresh token syncs only to your own Apple TV  |
 | Todoist API tokens     | Stored in device Keychain; entered at runtime per user                                           |
 | Photos                 | User selects their own iCloud Shared Album from within Settings                                  |
 | Spotify tokens         | Managed by Spotify SDK per user                                                                  |

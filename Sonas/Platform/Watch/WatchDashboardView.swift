@@ -23,7 +23,7 @@ struct WatchDashboardView: View {
             TimelineView(.everyMinute) { context in
                 VStack(spacing: 0) {
                     Text(context.date, format: .dateTime.hour().minute())
-                        .font(.system(size: 54, weight: .light, design: .rounded))
+                        .font(.displayNumeral(size: 54))
                         .monospacedDigit()
                         .foregroundStyle(Color.panelForeground)
                         .minimumScaleFactor(0.6)

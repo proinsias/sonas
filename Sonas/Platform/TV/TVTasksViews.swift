@@ -21,7 +21,12 @@ struct TVTasksPanel: View {
     private static let maxRows = 3
 
     var body: some View {
-        TVTile(title: "Tasks", icon: Icon.tasks, staleSince: vm.error != nil ? vm.lastUpdated : nil) {
+        TVTile(
+            title: "Tasks",
+            icon: Icon.tasks,
+            tint: AppSection.tasks.tint,
+            staleSince: vm.error != nil ? vm.lastUpdated : nil
+        ) {
             if !vm.isConnected {
                 TVPlaceholder(icon: Icon.connect, message: "Select to connect Todoist")
             } else if vm.isLoading, vm.flattenedTasks.isEmpty {

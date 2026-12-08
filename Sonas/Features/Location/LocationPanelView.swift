@@ -6,7 +6,7 @@ struct LocationPanelView: View {
     @State var viewModel: LocationViewModel
 
     var body: some View {
-        PanelView(title: "Family", icon: Icon.location) {
+        PanelView(title: "Family", icon: Icon.location, tint: AppSection.location.tint) {
             content
         }
         .task { await viewModel.start() }
@@ -47,18 +47,12 @@ struct LocationPanelView: View {
     // MARK: - Permission prompt (no members available)
 
     private var permissionPrompt: some View {
-        VStack(spacing: 8) {
-            Image(systemName: Icon.locationUnavailable)
-                .font(.title2)
-                .foregroundStyle(Color.secondaryLabel)
-                .accessibilityHidden(true)
-            Text("Enable location in Settings")
-                .font(.caption)
-                .foregroundStyle(Color.secondaryLabel)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
+        EmptyStateView(
+            "No Locations Yet",
+            systemImage: Icon.locationUnavailable,
+            message: "Turn on location sharing in Settings."
+        )
+        .accessibilityElement(children: .combine)
     }
 }
 

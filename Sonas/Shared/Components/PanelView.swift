@@ -28,11 +28,16 @@ extension EnvironmentValues {
 // MARK: - PanelView
 
 /// Base chrome wrapper for all Sonas dashboard panels.
-/// Provides: title bar, loading skeleton, error state, stale-data badge, and last-updated label.
-/// Usage: Wrap a panel's content in `PanelView(title:icon:) { ... }`.
+/// Provides: title bar, stale-data badge and last-updated label, on the standard card surface.
+/// Usage: Wrap a panel's content in `PanelView(title:icon:tint:) { ... }`.
+///
+/// The header is deliberately quiet (section-tinted icon, `.panelTitle`, no divider) so the
+/// content, not the label, is what the eye lands on.
 struct PanelView<Content: View>: View {
     let title: String
     let icon: String
+    /// Identity colour of the header icon; pass the section's `AppSection.tint`.
+    let tint: Color
     let lastUpdated: Date?
     @ViewBuilder let content: () -> Content
     @Environment(\.panelAccessory) private var accessory
@@ -40,11 +45,13 @@ struct PanelView<Content: View>: View {
     init(
         title: String,
         icon: String,
+        tint: Color = .accent,
         lastUpdated: Date? = nil,
         @ViewBuilder content: @escaping () -> Content,
     ) {
         self.title = title
         self.icon = icon
+        self.tint = tint
         self.lastUpdated = lastUpdated
         self.content = content
     }
@@ -52,23 +59,22 @@ struct PanelView<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             panelHeader
-            Divider().background(Color.divider)
             content()
                 .padding(.horizontal, Layout.panelPadding)
-                .padding(.vertical, Layout.spacingM)
+                .padding(.top, Layout.spacingXS)
+                .padding(.bottom, Layout.panelPadding)
         }
-        .background(Color.panelBackground)
-        .clipShape(RoundedRectangle(cornerRadius: Layout.panelCornerRadius))
-        .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 4)
-        .panelHoverEffect()
+        .sonasCard()
+        // No hover effect: most panels are not themselves tappable, and a pointer highlight on a
+        // whole card promised an interaction that did not exist.
         .accessibilityPanel(label: title)
     }
 
     private var panelHeader: some View {
         HStack(spacing: Layout.spacingS) {
             Image(systemName: icon)
-                .font(.system(.body, design: .default).weight(.medium))
-                .foregroundStyle(Color.accent)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tint)
                 .accessibilityHidden(true)
 
             Text(title)
@@ -123,25 +129,53 @@ struct PanelError: Error, Equatable {
 // MARK: - Stale badge overlay modifier
 
 extension View {
-    /// Overlays a "Last updated X ago" badge with a retry button when data is stale.
-    func staleDataBadge(lastUpdated: Date, onRetry: @escaping () -> Void) -> some View {
+    /// Overlays an offline "Updated X ago" capsule with a retry button, but only while `isStale`.
+    ///
+    /// Callers previously applied this unconditionally, so every fresh Weather and Tasks card
+    /// carried an offline badge. Pass the view model's "live fetch failed, showing cache" flag.
+    /// - Parameters:
+    ///   - isStale: True when the panel is showing cached data because the live fetch failed.
+    ///   - lastUpdated: When the cached data was fetched; nil shows "Offline" with no age.
+    ///   - onRetry: Called by the badge's retry button.
+    func staleDataBadge(isStale: Bool, lastUpdated: Date?, onRetry: @escaping () -> Void) -> some View {
         overlay(alignment: .bottomTrailing) {
-            HStack(spacing: 6) {
-                Image(systemName: Icon.offline)
-                    .font(.caption)
-                    .accessibilityHidden(true)
-                Text("Last updated \(lastUpdated, format: .relative(presentation: .named))")
-                    .font(.timestamp)
-                Button(action: onRetry) {
-                    Image(systemName: Icon.refresh)
-                        .font(.caption)
-                }
-                .accessibilityInfo("Retry", hint: "Refresh this panel")
+            if isStale {
+                StaleDataBadge(lastUpdated: lastUpdated, onRetry: onRetry)
+                    .padding(Layout.spacingS)
+                    .transition(.opacity)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(.ultraThinMaterial, in: Capsule())
-            .padding(8)
         }
+    }
+}
+
+private struct StaleDataBadge: View {
+    let lastUpdated: Date?
+    let onRetry: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: Icon.offline)
+                .foregroundStyle(Color.errorRed)
+                .accessibilityHidden(true)
+            Group {
+                if let lastUpdated {
+                    Text("Updated \(lastUpdated, format: .relative(presentation: .named))")
+                } else {
+                    Text("Offline")
+                }
+            }
+            .foregroundStyle(Color.panelForeground)
+            Button(action: onRetry) {
+                Image(systemName: Icon.refresh)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(Color.accent)
+            .accessibilityInfo("Retry", hint: "Refresh this panel")
+        }
+        .font(.timestamp.weight(.medium))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .accessibilityElement(children: .contain)
     }
 }

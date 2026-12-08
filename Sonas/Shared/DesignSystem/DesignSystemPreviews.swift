@@ -11,7 +11,7 @@ import SwiftUI
         ("accent", .accent), ("secondaryLabel", .secondaryLabel),
         ("errorRed", .errorRed), ("successGreen", .successGreen),
         ("infoBadge", .infoBadge), ("divider", .divider)
-    ]
+    ] + Palette.sectionTints.map { ($0.name, Color(theme: $0.theme)) }
     ScrollView {
         VStack(alignment: .leading, spacing: Layout.spacingS) {
             ForEach(swatches, id: \.0) { name, color in
@@ -29,6 +29,7 @@ import SwiftUI
 #Preview("Type scale") {
     VStack(alignment: .leading, spacing: Layout.spacingS) {
         Text("Panel title").font(.panelTitle)
+        Text("9:41").font(.displayNumeral(size: 54))
         Text("72°").font(.dataLarge)
         Text("Partly cloudy").font(.dataMedium)
         Text("Feels like 19°").font(.dataSmall)
@@ -43,16 +44,29 @@ import SwiftUI
 
 #Preview("Panel states") {
     VStack(spacing: Layout.gridSpacing) {
-        PanelView(title: "Loaded", icon: Icon.calendar, lastUpdated: .now) {
+        PanelView(title: "Loaded", icon: Icon.calendar, tint: .tintCalendar, lastUpdated: .now) {
             Text("Soccer practice").font(.rowTitle).foregroundStyle(Color.panelForeground)
         }
         PanelView(title: "Loading", icon: Icon.weather) {
             LoadingStateView(rows: 3)
         }
-        PanelView(title: "Error", icon: Icon.tasks) {
+        PanelView(title: "Error", icon: Icon.tasks, tint: .tintTasks) {
             ErrorStateView(error: .networkUnavailable, onRetry: {})
+        }
+        PanelView(title: "Empty", icon: Icon.jam, tint: .tintJam) {
+            EmptyStateView("Connect Spotify", systemImage: Icon.connect, message: "Sign in to start a Jam.") {
+                Button("Connect") {}.sonasProminentButton()
+            }
         }
     }
     .padding(Layout.spacingL)
+    .background(Color.dashboardBackground)
+}
+
+#Preview("Empty state, expanded") {
+    EmptyStateView("Nothing Scheduled", systemImage: "calendar.badge.checkmark", message: "Nothing in 48 hours.") {
+        Button("Refresh") {}.sonasSecondaryButton()
+    }
+    .environment(\.panelDensity, .expanded)
     .background(Color.dashboardBackground)
 }

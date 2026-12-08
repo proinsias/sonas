@@ -117,14 +117,14 @@ struct SettingsView: View {
             if eventsVM.isGoogleConnected {
                 HStack {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Color.successGreen)
                         .accessibilityHidden(true)
                     Text("Connected")
                     Spacer()
                     Button("Disconnect") {
                         Task { await eventsVM.disconnectGoogle() }
                     }
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.errorRed)
                     .accessibilityInfo("Disconnect Google Calendar", hint: "Remove your Google account")
                 }
             } else {
@@ -158,14 +158,14 @@ private extension SettingsView {
             if tasksVM.isConnected {
                 HStack {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Color.successGreen)
                         .accessibilityHidden(true)
                     Text("Connected")
                     Spacer()
                     Button("Disconnect") {
                         Task { await tasksVM.disconnectTodoist() }
                     }
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.errorRed)
                     .accessibilityInfo("Disconnect Todoist", hint: "Remove your Todoist API token")
                 }
             } else {
@@ -175,7 +175,7 @@ private extension SettingsView {
                 if let err = todoistConnectError {
                     Text(err)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.errorRed)
                 }
                 Button {
                     guard !todoistInput.isEmpty else {
@@ -279,7 +279,7 @@ private extension SettingsView {
             if jamVM.isSpotifyConnected {
                 HStack {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Color.successGreen)
                         .accessibilityHidden(true)
                     Text("Connected")
                 }

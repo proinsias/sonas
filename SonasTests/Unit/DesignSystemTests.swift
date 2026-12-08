@@ -63,6 +63,33 @@ struct DesignSystemTests {
         #expect(Self.contrast(fg, Palette.accent.hex(for: scheme)) >= 4.5)
     }
 
+    /// Section tints are identity colours for icons, but are held to the text standard (4.5:1)
+    /// so they can be used for text later without another check.
+    @Test(arguments: [ColorScheme.light, ColorScheme.dark])
+    func `section tints meet AA on panel and dashboard backgrounds`(scheme: ColorScheme) {
+        let backgrounds = [
+            ("panelBackground", Palette.panelBackground.hex(for: scheme)),
+            ("dashboardBackground", Palette.dashboardBackground.hex(for: scheme))
+        ]
+        for (name, theme) in Palette.sectionTints {
+            for (bgName, bg) in backgrounds {
+                let ratio = Self.contrast(theme.hex(for: scheme), bg)
+                #expect(ratio >= 4.5, "\(name) is \(ratio):1 on \(bgName) (\(scheme))")
+            }
+        }
+    }
+
+    @Test
+    func `section tints are distinct from each other and from status colours`() {
+        let reserved = [Palette.accent, Palette.errorRed, Palette.successGreen]
+        let tints = Palette.sectionTints.map { $0.theme }
+        #expect(Set(tints.map(\.dark)).count == tints.count)
+        #expect(Set(tints.map(\.light)).count == tints.count)
+        for tint in tints {
+            #expect(!reserved.contains(tint))
+        }
+    }
+
     #if canImport(UIKit)
         /// The rendered dynamic UIColor must match the Palette value in each trait collection.
         @Test(arguments: [UIUserInterfaceStyle.light, UIUserInterfaceStyle.dark])

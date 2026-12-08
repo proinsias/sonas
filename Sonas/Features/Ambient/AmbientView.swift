@@ -137,6 +137,7 @@ struct AmbientView: View {
                 content: Self.clockSize
             )
             VStack(alignment: .leading, spacing: 4) {
+                // The one deliberate exception to `Font.displayNumeral`: thin lights fewer pixels.
                 Text(context.date, format: .dateTime.hour().minute())
                     .font(.system(size: 120, weight: .thin, design: .rounded))
                     .monospacedDigit()

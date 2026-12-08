@@ -42,6 +42,20 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
         }
     }
 
+    /// Identity colour for the section's icon (see `Palette` section tints). Dashboard and Settings
+    /// use the brand amber.
+    var tint: Color {
+        switch self {
+        case .dashboard, .settings: .accent
+        case .location: .tintFamily
+        case .calendar: .tintCalendar
+        case .weather: .tintWeather
+        case .tasks: .tintTasks
+        case .photos: .tintPhotos
+        case .jam: .tintJam
+        }
+    }
+
     #if !os(tvOS)
         var keyboardShortcut: KeyboardShortcut? {
             switch self {

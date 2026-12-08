@@ -97,6 +97,8 @@ private struct TVRowBody: View {
 struct TVTile<Content: View>: View {
     let title: String
     let icon: String
+    /// Identity colour for the header icon (`AppSection.tint`).
+    var tint: Color = .accent
     var staleSince: Date?
     @ViewBuilder let content: () -> Content
 
@@ -104,7 +106,7 @@ struct TVTile<Content: View>: View {
         VStack(alignment: .leading, spacing: Layout.spacingM) {
             HStack(spacing: Layout.spacingS) {
                 Image(systemName: icon)
-                    .foregroundStyle(Color.accent)
+                    .foregroundStyle(tint)
                     .accessibilityHidden(true)
                 Text(title)
                     .font(.panelTitle)

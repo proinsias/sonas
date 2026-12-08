@@ -17,3 +17,18 @@ public extension PlatformImage {
         }
     #endif
 }
+
+#if canImport(SwiftUI)
+    import SwiftUI
+
+    extension Image {
+        /// Wraps a `PlatformImage` (`UIImage` / `NSImage`) so views need no `#if os(macOS)` branches.
+        init(platformImage: PlatformImage) {
+            #if os(macOS)
+                self.init(nsImage: platformImage)
+            #else
+                self.init(uiImage: platformImage)
+            #endif
+        }
+    }
+#endif
