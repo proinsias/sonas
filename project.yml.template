@@ -44,7 +44,7 @@ targets:
         excludes:
           - '**/*.md'
           - 'Platform/TV/TVSonasApp.swift'
-          - 'Platform/Watch/WatchSonasApp.swift'
+          - 'Platform/Watch/**'
           - 'Platform/macOS/**'
     info:
       path: Sonas/Info.plist

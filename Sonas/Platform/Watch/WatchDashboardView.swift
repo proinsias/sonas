@@ -2,77 +2,174 @@ import SwiftUI
 
 // MARK: - WatchDashboardView (T078)
 
-// Compact glance: live clock, ≤2 family member first names + places, next event title.
-// Uses TimelineView for live clock; .containerBackground for Watch complication registration.
-
+/// Three vertical pages, swiped with the Digital Crown: Now (clock + weather), Family, Next event.
+/// Each page is readable at a glance and fits without scrolling.
 struct WatchDashboardView: View {
-    let members: [FamilyMember]
-    let nextEvent: CalendarEvent?
+    let snapshot: WatchSnapshot?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            clockRow
-            Divider()
-            locationRows
-            if let event = nextEvent {
-                Divider()
-                eventRow(event: event)
+        TabView {
+            nowPage
+            familyPage
+            eventPage
+        }
+        .tabViewStyle(.verticalPage)
+    }
+
+    // MARK: Pages
+
+    private var nowPage: some View {
+        VStack(spacing: 6) {
+            TimelineView(.everyMinute) { context in
+                VStack(spacing: 0) {
+                    Text(context.date, format: .dateTime.hour().minute())
+                        .font(.system(size: 54, weight: .light, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.panelForeground)
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                    Text(context.date, format: .dateTime.weekday(.wide).month().day())
+                        .font(.footnote)
+                        .foregroundStyle(Color.secondaryLabel)
+                }
+                .accessibilityElement(children: .combine)
             }
+
+            if let snapshot, let weather = snapshot.weather {
+                let temperature = TemperatureFormat.string(
+                    celsius: weather.temperatureCelsius,
+                    useFahrenheit: snapshot.useFahrenheit
+                )
+                HStack(spacing: 6) {
+                    Image(systemName: weather.symbolName)
+                        .symbolRenderingMode(.multicolor)
+                        .accessibilityHidden(true)
+                    Text(temperature)
+                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .foregroundStyle(Color.panelForeground)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(weather.conditionDescription), \(temperature)")
+            }
+            freshnessFooter
         }
-        #if os(watchOS)
         .containerBackground(Color.dashboardBackground.gradient, for: .tabView)
-        #endif
     }
 
-    // MARK: - Clock
-
-    private var clockRow: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            Text(context.date, format: .dateTime.hour().minute())
-                .font(.system(.title2, design: .rounded).weight(.bold))
-                .foregroundStyle(Color.panelForeground)
-                .monospacedDigit()
-                .accessibilityLabel("Current time: \(context.date.formatted(.dateTime.hour().minute()))")
+    private var familyPage: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            pageTitle("Family", icon: Icon.location)
+            if let members = snapshot?.members, !members.isEmpty {
+                ForEach(members) { member in
+                    memberRow(member)
+                }
+            } else {
+                emptyText("No locations yet")
+            }
+            Spacer(minLength: 0)
         }
+        .containerBackground(Color.dashboardBackground.gradient, for: .tabView)
     }
 
-    // MARK: - Location rows (max 2)
+    private var eventPage: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            pageTitle("Next up", icon: Icon.calendar)
+            if let event = snapshot?.nextEvent {
+                Text(event.title)
+                    .font(.headline)
+                    .foregroundStyle(Color.panelForeground)
+                    .lineLimit(3)
+                Text(eventTime(event))
+                    .font(.subheadline)
+                    .foregroundStyle(Color.accent)
+            } else {
+                emptyText("Nothing scheduled")
+            }
+            Spacer(minLength: 0)
+        }
+        .containerBackground(Color.dashboardBackground.gradient, for: .tabView)
+        .accessibilityElement(children: .combine)
+    }
 
-    private var locationRows: some View {
-        ForEach(members.prefix(2)) { member in
-            HStack(spacing: 4) {
-                Image(systemName: Icon.location)
-                    .font(.caption2)
-                    .foregroundStyle(member.isStale ? Color.secondaryLabel : Color.successGreen)
-                    .accessibilityHidden(true)
-                Text(member.displayName)
-                    .font(.caption)
+    // MARK: Pieces
+
+    private func pageTitle(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.secondaryLabel)
+    }
+
+    private func memberRow(_ member: WatchSnapshot.Member) -> some View {
+        let stale = member.isStale()
+        return HStack(spacing: 6) {
+            Circle()
+                .fill(stale ? Color.secondaryLabel : Color.successGreen)
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(member.name)
+                    .font(.headline)
                     .foregroundStyle(Color.panelForeground)
                     .lineLimit(1)
-                Spacer()
-                Text(member.location?.ageLabel.components(separatedBy: ",").first ?? "—")
+                Text(stale ? "Last seen \(lastSeen(member))" : (member.placeName ?? "Unknown"))
                     .font(.caption2)
                     .foregroundStyle(Color.secondaryLabel)
                     .lineLimit(1)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "unavailable")")
         }
+        .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Next event
+    private func lastSeen(_ member: WatchSnapshot.Member) -> String {
+        member.recordedAt?.formatted(.relative(presentation: .named)) ?? "never"
+    }
 
-    private func eventRow(event: CalendarEvent) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: Icon.calendar)
+    private func eventTime(_ event: WatchSnapshot.Event) -> String {
+        if event.isAllDay { return event.start.formatted(.dateTime.weekday(.wide)) + ", all day" }
+        return event.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+    }
+
+    private func emptyText(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Color.secondaryLabel)
+    }
+
+    /// Shows how old the data is, or how to get data if there is none.
+    @ViewBuilder
+    private var freshnessFooter: some View {
+        if let snapshot {
+            let age = Date.now.timeIntervalSince(snapshot.updatedAt)
+            if age > 15 * 60 {
+                let since = snapshot.updatedAt.formatted(.relative(presentation: .named))
+                Label("Updated \(since)", systemImage: Icon.offline)
+                    .font(.caption2)
+                    .foregroundStyle(Color.errorRed)
+            }
+        } else {
+            Text("Open Sonas on your iPhone to sync")
                 .font(.caption2)
-                .foregroundStyle(Color.accent)
-                .accessibilityHidden(true)
-            Text(event.title)
-                .font(.caption)
-                .foregroundStyle(Color.panelForeground)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Color.secondaryLabel)
         }
-        .accessibilityLabel("Next event: \(event.title) at \(event.formattedTime)")
     }
+}
+
+#Preview("Watch — with data") {
+    WatchDashboardView(
+        snapshot: WatchSnapshot(
+            members: [
+                .init(id: "1", name: "Alice", placeName: "Home", recordedAt: .now),
+                .init(id: "2", name: "Bob", placeName: "School", recordedAt: .now.addingTimeInterval(-3600))
+            ],
+            nextEvent: .init(title: "Soccer practice", start: .now.addingTimeInterval(5400), isAllDay: false),
+            weather: .init(temperatureCelsius: 21, symbolName: "cloud.sun.fill", conditionDescription: "Partly cloudy"),
+            useFahrenheit: false,
+            updatedAt: .now
+        )
+    )
+}
+
+#Preview("Watch — no data") {
+    WatchDashboardView(snapshot: nil)
 }
