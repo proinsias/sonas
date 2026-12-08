@@ -32,9 +32,12 @@ struct TVPanelDetailView: View {
                     .navigationTitle("Now Playing")
                     .accessibilityIdentifier("JamDetailView")
             case .tasks, .settings, .dashboard:
+                // No tvOS tile opens these (Tasks has no data source on tvOS).
                 EmptyView()
             }
         }
+        .foregroundStyle(Color.panelForeground)
+        .background(Color.dashboardBackground.ignoresSafeArea())
     }
 }
 
@@ -58,7 +61,7 @@ private struct TVWeatherDetailView: View {
                 } else {
                     Text("Weather unavailable")
                         .font(.title2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondaryLabel)
                         .frame(maxWidth: .infinity, minHeight: 200)
                 }
             }
@@ -95,18 +98,18 @@ private struct TVWeatherCurrentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("\(Int(snapshot.temperature.rounded()))°")
+                Text(TVUnits.temperature(snapshot.temperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
                     .font(.system(size: 96, weight: .thin))
                 Image(systemName: snapshot.conditionSymbolName)
                     .font(.system(size: 48))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryLabel)
             }
             Text(snapshot.conditionDescription)
                 .font(.title2)
-                .foregroundStyle(.secondary)
-            Text("Feels like \(Int(snapshot.feelsLike.rounded()))°")
+                .foregroundStyle(Color.secondaryLabel)
+            Text("Feels like \(TVUnits.temperature(snapshot.feelsLike, useFahrenheit: AppConfiguration.shared.useFahrenheit))")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondaryLabel)
         }
     }
 }
@@ -158,7 +161,7 @@ private struct TVWeatherMetric: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryLabel)
                 Text(value)
                     .font(.subheadline)
                     .fontWeight(.medium)
@@ -174,20 +177,20 @@ private struct TVForecastDayView: View {
         VStack(spacing: 10) {
             Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondaryLabel)
             Image(systemName: day.conditionSymbolName)
                 .font(.title)
                 .foregroundStyle(Color.accent)
-            Text("\(Int(day.highTemperature.rounded()))°")
+            Text(TVUnits.temperature(day.highTemperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
                 .font(.title2)
                 .fontWeight(.medium)
-            Text("\(Int(day.lowTemperature.rounded()))°")
+            Text(TVUnits.temperature(day.lowTemperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondaryLabel)
             if day.precipitationChance > 0.1 {
                 Text("\(Int(day.precipitationChance * 100))%")
                     .font(.rowDetail)
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Color.infoBadge)
             } else {
                 Text(" ")
                     .font(.rowDetail)
@@ -213,10 +216,10 @@ private struct TVCalendarDetailView: View {
                 VStack(spacing: 20) {
                     Image(systemName: "calendar.badge.checkmark")
                         .font(.system(size: 72))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondaryLabel)
                     Text("Nothing Coming Up")
                         .font(.title2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondaryLabel)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -241,7 +244,7 @@ private struct TVCalendarEventRow: View {
             VStack(alignment: .trailing, spacing: 4) {
                 Text(event.startDate.formatted(.dateTime.weekday(.abbreviated).month().day()))
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryLabel)
                 Text(event.formattedTime)
                     .font(.subheadline)
                     .foregroundStyle(Color.accent)
@@ -256,12 +259,12 @@ private struct TVCalendarEventRow: View {
                 if !event.calendarName.isEmpty {
                     Text(event.calendarName)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondaryLabel)
                 }
                 if !event.attendees.isEmpty {
                     Text(event.attendees.prefix(3).joined(separator: ", "))
                         .font(.rowDetail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondaryLabel)
                 }
             }
             Spacer()

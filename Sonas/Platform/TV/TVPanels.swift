@@ -1,0 +1,230 @@
+import SwiftUI
+
+// MARK: - TVHeroPanel (clock + weather)
+
+/// The glanceable centrepiece: a large clock with the current conditions beside it.
+/// Selecting it opens the weather detail screen.
+struct TVHeroPanel: View {
+    let vm: WeatherViewModel
+    let useFahrenheit: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Layout.spacingL) {
+            clock
+            Spacer(minLength: Layout.spacingL)
+            weather
+        }
+        .padding(.horizontal, Layout.panelPadding + Layout.spacingM)
+        .padding(.vertical, Layout.panelPadding)
+        .frame(maxWidth: .infinity)
+        .background(Color.panelBackground)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Clock and weather")
+    }
+
+    private var clock: some View {
+        TimelineView(.everyMinute) { context in
+            VStack(alignment: .leading, spacing: Layout.spacingXS) {
+                Text(context.date, format: .dateTime.hour().minute())
+                    .font(.system(size: 132, weight: .thin, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.panelForeground)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                Text(context.date, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .font(.title3)
+                    .foregroundStyle(Color.secondaryLabel)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var weather: some View {
+        if let snapshot = vm.snapshot {
+            HStack(spacing: Layout.spacingL) {
+                Image(systemName: snapshot.conditionSymbolName)
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: 84))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Layout.spacingXS) {
+                    Text(TVUnits.temperature(snapshot.temperature, useFahrenheit: useFahrenheit))
+                        .font(.system(size: 88, weight: .light, design: .rounded))
+                        .foregroundStyle(Color.panelForeground)
+                    Text(snapshot.conditionDescription)
+                        .font(.callout)
+                        .foregroundStyle(Color.secondaryLabel)
+                        .lineLimit(1)
+                    if let today = vm.forecast.first {
+                        Text(
+                            "H \(TVUnits.temperature(today.highTemperature, useFahrenheit: useFahrenheit))"
+                                + "  L \(TVUnits.temperature(today.lowTemperature, useFahrenheit: useFahrenheit))"
+                        )
+                        .font(.callout)
+                        .foregroundStyle(Color.secondaryLabel)
+                    }
+                }
+            }
+        } else if vm.isLoading {
+            ProgressView()
+        } else {
+            Label("Weather unavailable", systemImage: Icon.offline)
+                .font(.callout)
+                .foregroundStyle(Color.secondaryLabel)
+        }
+    }
+}
+
+// MARK: - TVEventsPanel
+
+struct TVEventsPanel: View {
+    let events: [CalendarEvent]
+    let isLoading: Bool
+    let needsAuth: Bool
+    let isFetchFailed: Bool
+    let lastUpdated: Date?
+
+    private static let maxRows = 4
+
+    var body: some View {
+        TVTile(title: "Coming Up", icon: Icon.calendar, staleSince: isFetchFailed ? lastUpdated : nil) {
+            if isLoading, events.isEmpty {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if needsAuth {
+                TVPlaceholder(icon: Icon.connect, message: "Connect Google Calendar in the Sonas iPhone app")
+            } else if events.isEmpty {
+                TVPlaceholder(icon: "calendar.badge.checkmark", message: "Nothing scheduled")
+            } else {
+                VStack(alignment: .leading, spacing: Layout.spacingM) {
+                    ForEach(events.prefix(Self.maxRows)) { event in
+                        TVEventRow(event: event)
+                    }
+                    if events.count > Self.maxRows {
+                        Text("+\(events.count - Self.maxRows) more")
+                            .font(.timestamp)
+                            .foregroundStyle(Color.secondaryLabel)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct TVEventRow: View {
+    let event: CalendarEvent
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Layout.spacingM) {
+            Circle()
+                .fill(event.calendarColorHex.map { Color(hex: $0) } ?? Color.accent)
+                .frame(width: 14, height: 14)
+                .padding(.top, 10)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(event.title)
+                    .font(.rowTitle)
+                    .foregroundStyle(Color.panelForeground)
+                    .lineLimit(1)
+                Text(event.formattedDateRange)
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.secondaryLabel)
+                    .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(event.title), \(event.formattedDateRange)")
+    }
+}
+
+// MARK: - TVLocationPanel
+
+struct TVLocationPanel: View {
+    let vm: LocationViewModel
+
+    private static let maxRows = 4
+
+    var body: some View {
+        TVTile(title: "Family", icon: Icon.location) {
+            if vm.isLoading, vm.members.isEmpty {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if vm.members.isEmpty {
+                TVPlaceholder(icon: Icon.locationUnavailable, message: "Share location from the Sonas iPhone app")
+            } else {
+                VStack(alignment: .leading, spacing: Layout.spacingM) {
+                    ForEach(vm.members.prefix(Self.maxRows)) { member in
+                        HStack(spacing: Layout.spacingM) {
+                            Circle()
+                                .fill(member.isStale ? Color.secondaryLabel : Color.successGreen)
+                                .frame(width: 14, height: 14)
+                                .accessibilityHidden(true)
+                            Text(member.displayName)
+                                .font(.rowTitle)
+                                .foregroundStyle(Color.panelForeground)
+                                .lineLimit(1)
+                            Spacer(minLength: Layout.spacingS)
+                            Text(member.location?.ageLabel ?? "Unavailable")
+                                .font(.rowDetail)
+                                .foregroundStyle(Color.secondaryLabel)
+                                .lineLimit(1)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "unavailable")")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - TVNowPlayingPanel
+
+struct TVNowPlayingPanel: View {
+    let track: TVCurrentTrack?
+
+    var body: some View {
+        HStack(spacing: Layout.spacingM) {
+            artwork
+            if let track {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(track.title)
+                        .font(.rowTitle)
+                        .foregroundStyle(Color.panelForeground)
+                        .lineLimit(1)
+                    Text(track.artistName)
+                        .font(.rowDetail)
+                        .foregroundStyle(Color.secondaryLabel)
+                        .lineLimit(1)
+                }
+            } else {
+                Text("Nothing playing")
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.secondaryLabel)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Layout.spacingM)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.panelBackground)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(track.map { "Now playing: \($0.title) by \($0.artistName)" } ?? "Nothing playing")
+    }
+
+    private var artwork: some View {
+        Group {
+            if let url = track?.albumArtURL {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.divider
+                }
+            } else {
+                ZStack {
+                    Color.divider
+                    Image(systemName: Icon.jam).foregroundStyle(Color.accent)
+                }
+            }
+        }
+        .frame(width: 72, height: 72)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityHidden(true)
+    }
+}

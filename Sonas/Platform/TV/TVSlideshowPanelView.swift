@@ -1,33 +1,30 @@
-import Combine
 import SwiftUI
 
 // MARK: - TVSlideshowPanelView (T026)
 
+/// Full-bleed photo slideshow tile. Advances every 10 seconds; the caption
+/// sits on a gradient scrim so it stays legible over any photo, in either theme.
 struct TVSlideshowPanelView: View {
     @State private var selectedIndex = 0
     @State private var imageData: Data?
-    @State private var startDate = Date()
 
     let vm: PhotoViewModel
 
-    private var currentIndex: Int {
-        guard !vm.photos.isEmpty else { return 0 }
-        let elapsed = Date().timeIntervalSince(startDate)
-        return Int((elapsed / 10).truncatingRemainder(dividingBy: Double(vm.photos.count)))
-    }
+    private static let interval: TimeInterval = 10
 
     var body: some View {
-        PanelView(title: "Photos", icon: "photo.fill") {
+        ZStack(alignment: .bottomLeading) {
+            Color.panelBackground
             photoContent
+            caption
         }
-        .onReceive(Timer.publish(every: 10, on: .main, in: .common).autoconnect()) { _ in
-            selectedIndex = currentIndex
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onReceive(Timer.publish(every: Self.interval, on: .main, in: .common).autoconnect()) { _ in
+            guard !vm.photos.isEmpty else { return }
+            selectedIndex = (selectedIndex + 1) % vm.photos.count
         }
         .task(id: selectedIndex) {
             await loadCurrentPhoto()
-        }
-        .onAppear {
-            startDate = Date()
         }
         .accessibilityLabel("Family Photos")
         .accessibilityValue("Photo \(selectedIndex + 1) of \(vm.photos.count)")
@@ -41,25 +38,41 @@ struct TVSlideshowPanelView: View {
                 .scaledToFill()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-                .transition(.opacity)
-                .animation(.easeInOut(duration: 0.25), value: selectedIndex)
         } else if vm.isLoading {
             ProgressView()
         } else {
-            Text("No photos available")
-                .font(.title2)
-                .foregroundStyle(.secondary)
+            TVPlaceholder(icon: Icon.photos, message: "Choose a shared album in the Sonas iPhone app")
         }
     }
-}
 
-extension TVSlideshowPanelView {
+    /// Fixed dark scrim: text over a photo is always white regardless of theme.
+    private var caption: some View {
+        HStack(spacing: Layout.spacingS) {
+            Image(systemName: Icon.photos)
+                .accessibilityHidden(true)
+            Text(vm.selectedAlbumName ?? "Family Photos")
+                .lineLimit(1)
+        }
+        .font(.callout.weight(.medium))
+        .foregroundStyle(Color.white)
+        .padding(Layout.panelPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
+        )
+        .opacity(imageData == nil ? 0 : 1)
+        .accessibilityHidden(true)
+    }
+
     private func loadCurrentPhoto() async {
         guard !vm.photos.isEmpty else {
             imageData = nil
             return
         }
-        imageData = nil
-        imageData = try? await vm.loadFullImage(for: vm.photos[selectedIndex])
+        let index = min(selectedIndex, vm.photos.count - 1)
+        let data = try? await vm.loadFullImage(for: vm.photos[index])
+        withAnimation(.easeInOut(duration: 0.6)) {
+            imageData = data
+        }
     }
 }

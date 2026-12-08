@@ -25,6 +25,23 @@ enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Compact label for tight UI such as the tvOS footer chip.
+    var shortTitle: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        case .auto: "Auto"
+        }
+    }
+
+    /// The next mode in the cycle system -> light -> dark -> auto -> system.
+    var next: AppearanceMode {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self) ?? 0
+        return all[(index + 1) % all.count]
+    }
+
     /// Hour (24h clock) at which `.auto` switches to light.
     static let autoLightStartHour = 7
     /// Hour (24h clock) at which `.auto` switches to dark.

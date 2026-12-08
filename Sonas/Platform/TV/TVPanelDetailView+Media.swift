@@ -47,7 +47,7 @@ struct TVMemberRow: View {
         HStack(spacing: 16) {
             Image(systemName: member.isStale ? "location.slash.fill" : "location.fill")
                 .font(.title2)
-                .foregroundStyle(member.isStale ? .secondary : Color.accent)
+                .foregroundStyle(member.isStale ? Color.secondaryLabel : Color.accent)
                 .frame(width: 36)
             VStack(alignment: .leading, spacing: 4) {
                 Text(member.displayName)
@@ -55,12 +55,12 @@ struct TVMemberRow: View {
                 if let loc = member.location {
                     Text(loc.ageLabel)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondaryLabel)
                         .lineLimit(2)
                 } else {
                     Text("Location unavailable")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondaryLabel)
                 }
             }
         }
@@ -157,14 +157,14 @@ struct TVJamDetailView: View {
                     .padding(.horizontal, 80)
                 Text(track.artistName)
                     .font(.title2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryLabel)
             } else {
                 Image(systemName: "music.note.slash")
                     .font(.system(size: 80))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryLabel)
                 Text("Nothing Playing")
                     .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondaryLabel)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -1,0 +1,132 @@
+import SwiftUI
+
+// MARK: - TVCardButtonStyle
+
+/// Focus treatment for tvOS tiles: an amber ring, a modest lift and a deeper shadow.
+///
+/// Replaces `.buttonStyle(.card)`, whose pale system highlight fought the navy panels. The style
+/// is cross-platform (the TV views are also compiled into the iOS target), so it uses only
+/// the `isFocused` environment value, which is simply always false off tvOS.
+struct TVCardButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TVCardBody(configuration: configuration)
+    }
+}
+
+private struct TVCardBody: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Layout.panelCornerRadius)
+        configuration.label
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.accent, lineWidth: isFocused ? 6 : 0))
+            .scaleEffect(isFocused ? 1.03 : (configuration.isPressed ? 0.98 : 1))
+            .shadow(
+                color: .black.opacity(isFocused ? 0.45 : 0.15),
+                radius: isFocused ? 28 : 8,
+                x: 0,
+                y: isFocused ? 14 : 4
+            )
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+}
+
+// MARK: - TVChipButtonStyle
+
+/// Small pill button (appearance / unit toggles).
+struct TVChipButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TVChipBody(configuration: configuration)
+    }
+}
+
+private struct TVChipBody: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .font(.callout.weight(.medium))
+            .foregroundStyle(isFocused ? Color.onStatusFill : Color.panelForeground)
+            .padding(.horizontal, Layout.spacingM)
+            .padding(.vertical, Layout.spacingS)
+            .background(isFocused ? Color.accent : Color.panelBackground, in: Capsule())
+            .scaleEffect(isFocused ? 1.06 : 1)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+}
+
+// MARK: - TVTile
+
+/// Panel chrome for TV tiles: icon + title header and padded content on the panel surface.
+/// Unlike `PanelView` it never shows an overlay badge (a nested button inside a focusable tile
+/// can never receive focus), and its content fills the tile.
+struct TVTile<Content: View>: View {
+    let title: String
+    let icon: String
+    var staleSince: Date?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Layout.spacingM) {
+            HStack(spacing: Layout.spacingS) {
+                Image(systemName: icon)
+                    .foregroundStyle(Color.accent)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.panelTitle)
+                    .foregroundStyle(Color.panelForeground)
+                Spacer()
+                if let staleSince {
+                    Label {
+                        Text(staleSince, format: .relative(presentation: .named))
+                    } icon: {
+                        Image(systemName: Icon.offline)
+                    }
+                    .font(.timestamp)
+                    .foregroundStyle(Color.errorRed)
+                    .accessibilityLabel("Offline, last updated \(staleSince.formatted(.relative(presentation: .named)))")
+                }
+            }
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .padding(Layout.panelPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.panelBackground)
+    }
+}
+
+// MARK: - Placeholder
+
+/// Quiet empty / info message inside a tile.
+struct TVPlaceholder: View {
+    let icon: String
+    let message: String
+
+    var body: some View {
+        VStack(spacing: Layout.spacingS) {
+            Image(systemName: icon)
+                .font(.largeTitle)
+                .foregroundStyle(Color.secondaryLabel)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.callout)
+                .foregroundStyle(Color.secondaryLabel)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - Units
+
+enum TVUnits {
+    /// "72°" in the user's chosen unit (no unit letter; the footer chip shows °C / °F).
+    static func temperature(_ celsius: Double, useFahrenheit: Bool) -> String {
+        let value = useFahrenheit ? celsius * 9 / 5 + 32 : celsius
+        return "\(Int(value.rounded()))°"
+    }
+}

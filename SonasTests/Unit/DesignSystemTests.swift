@@ -109,4 +109,16 @@ struct AppearanceModeTests {
             #expect(AppearanceMode(rawValue: mode.rawValue) == mode)
         }
     }
+
+    @Test
+    func `next cycles through every mode and wraps`() {
+        var mode = AppearanceMode.system
+        var seen: [AppearanceMode] = []
+        for _ in AppearanceMode.allCases {
+            seen.append(mode)
+            mode = mode.next
+        }
+        #expect(seen == AppearanceMode.allCases)
+        #expect(mode == .system)
+    }
 }

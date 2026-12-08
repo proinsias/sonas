@@ -66,18 +66,41 @@ final class TVShell {
         )
     }
 
+    /// Initial load of everything. Call once; use `runRefreshLoop()` afterwards.
     func loadAll() async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.weatherVM.start() }
             group.addTask { await self.locationVM.start() }
             group.addTask { await self.photoVM.load() }
         }
+        await refreshCalendar()
+        await refreshNowPlaying()
+        writeTopShelfSnapshot()
+    }
 
-        isCalendarLoading = true
+    /// Keeps a wall-mounted display fresh: Now Playing every minute, calendar every 5 minutes.
+    /// (Weather and location refresh themselves via their view models.)
+    func runRefreshLoop() async {
+        var tick = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(60))
+            tick += 1
+            await refreshNowPlaying()
+            if tick.isMultiple(of: 5) {
+                await refreshCalendar()
+                writeTopShelfSnapshot()
+            }
+        }
+    }
+
+    func refreshCalendar() async {
+        // Only show the spinner on the very first load; later refreshes keep the current list visible.
+        if calendarEvents.isEmpty { isCalendarLoading = true }
         do {
             calendarEvents = try await calendarService.fetchUpcomingEvents(hours: 48)
             calendarLastUpdated = .now
             calendarFetchFailed = false
+            calendarNeedsAuth = false
         } catch {
             calendarNeedsAuth = calendarService.needsReauth
             if !calendarService.needsReauth {
@@ -85,8 +108,10 @@ final class TVShell {
             }
         }
         isCalendarLoading = false
+    }
+
+    func refreshNowPlaying() async {
         currentTrack = try? await spotifyService.fetchCurrentlyPlaying()
-        writeTopShelfSnapshot()
     }
 
     func writeTopShelfSnapshot() {
@@ -129,72 +154,29 @@ final class TVShell {
 
 // MARK: - TVShellView
 
+/// The tvOS home screen.
+///
+/// Designed to be useful with no input (big clock, weather, rotating photos, what's next) and
+/// fully navigable with the remote: every tile is focusable and opens a detail screen.
+///
+///     ┌───────────────────────────────┬───────────────┐
+///     │ clock + weather (hero)        │ Coming Up     │
+///     ├───────────────────────────────┤ Family        │
+///     │ photo slideshow               │ Now Playing   │
+///     └───────────────────────────────┴ [theme][unit] ┘
 struct TVShellView: View {
     @State private var shell = TVShell.makeDefault()
     @State private var selectedPanel: AppSection?
+    @State private var config = AppConfiguration.shared
     @FocusState private var focusedPanel: AppSection?
 
     var body: some View {
         NavigationStack {
-            Grid(horizontalSpacing: 20, verticalSpacing: 20) {
-                GridRow {
-                    TVClockPanel()
-
-                    Button { selectedPanel = .weather } label: {
-                        TVWeatherPanel(vm: shell.weatherVM)
-                    }
-                    .tvCardStyle()
-                    .accessibilityIdentifier("WeatherPanel")
-                    .focused($focusedPanel, equals: .weather)
-
-                    Button { selectedPanel = .calendar } label: {
-                        TVEventsPanel(
-                            events: shell.calendarEvents,
-                            isLoading: shell.isCalendarLoading,
-                            needsAuth: shell.calendarNeedsAuth,
-                            isFetchFailed: shell.calendarFetchFailed,
-                            lastUpdated: shell.calendarLastUpdated
-                        ) { Task { await shell.loadAll() } }
-                    }
-                    .tvCardStyle()
-                    .accessibilityIdentifier("EventsPanel")
-                    .focused($focusedPanel, equals: .calendar)
-                }
-
-                GridRow {
-                    Button { selectedPanel = .tasks } label: {
-                        TVTasksPanel()
-                    }
-                    .tvCardStyle()
-                    .accessibilityIdentifier("TasksPanel")
-                    .focused($focusedPanel, equals: .tasks)
-
-                    Button { selectedPanel = .location } label: {
-                        TVLocationPanel(vm: shell.locationVM)
-                    }
-                    .tvCardStyle()
-                    .accessibilityIdentifier("LocationPanel")
-                    .focused($focusedPanel, equals: .location)
-
-                    Button { selectedPanel = .jam } label: {
-                        TVSpotifyJamPanel(track: shell.currentTrack)
-                    }
-                    .tvCardStyle()
-                    .accessibilityIdentifier("JamPanel")
-                    .focused($focusedPanel, equals: .jam)
-                }
-
-                GridRow {
-                    Button { selectedPanel = .photos } label: {
-                        TVSlideshowPanelView(vm: shell.photoVM)
-                    }
-                    .tvCardStyle()
-                    .accessibilityIdentifier("PhotosPanel")
-                    .gridCellColumns(3)
-                    .focused($focusedPanel, equals: .photos)
-                }
+            HStack(alignment: .top, spacing: Layout.gridSpacing) {
+                leftColumn
+                rightColumn.frame(width: 700)
             }
-            .padding(40)
+            .padding(Layout.screenInsets)
             .background(Color.dashboardBackground.ignoresSafeArea())
             .navigationDestination(item: $selectedPanel) { section in
                 TVPanelDetailView(section: section, shell: shell)
@@ -203,197 +185,87 @@ struct TVShellView: View {
         .task {
             focusedPanel = focusedPanel ?? .weather
             await shell.loadAll()
+            await shell.runRefreshLoop()
         }
     }
-}
 
-// MARK: - Inline Panel Views
+    // MARK: Columns
 
-private struct TVClockPanel: View {
-    var body: some View {
-        PanelView(title: "Now", icon: Icon.clock) {
-            TimelineView(.everyMinute) { ctx in
-                VStack(spacing: 8) {
-                    Text(ctx.date, format: .dateTime.hour().minute())
-                        .font(.system(size: 56, weight: .thin, design: .rounded))
-                    Text(ctx.date, format: .dateTime.weekday(.wide).month().day())
-                        .font(.headline)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+    private var leftColumn: some View {
+        VStack(spacing: Layout.gridSpacing) {
+            tile(.weather, id: "WeatherPanel") {
+                TVHeroPanel(vm: shell.weatherVM, useFahrenheit: config.useFahrenheit)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            tile(.photos, id: "PhotosPanel") {
+                TVSlideshowPanelView(vm: shell.photoVM)
             }
         }
     }
-}
 
-private struct TVWeatherPanel: View {
-    let vm: WeatherViewModel
-
-    var body: some View {
-        PanelView(title: "Weather", icon: Icon.weather, lastUpdated: vm.liveDataFailed ? vm.lastUpdated : nil) {
-            if let snapshot = vm.snapshot {
-                VStack(spacing: 4) {
-                    Text("\(Int(snapshot.temperature.rounded()))°")
-                        .font(.system(size: 48, weight: .light))
-                    Text(snapshot.conditionDescription)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity)
-            } else if vm.isLoading {
-                ProgressView()
-            } else {
-                Text("--°")
-                    .font(.system(size: 48, weight: .light))
-                    .foregroundStyle(.secondary)
+    private var rightColumn: some View {
+        VStack(spacing: Layout.gridSpacing) {
+            tile(.calendar, id: "EventsPanel") {
+                TVEventsPanel(
+                    events: shell.calendarEvents,
+                    isLoading: shell.isCalendarLoading,
+                    needsAuth: shell.calendarNeedsAuth,
+                    isFetchFailed: shell.calendarFetchFailed,
+                    lastUpdated: shell.calendarLastUpdated
+                )
             }
-        }
-        .staleIfNeeded(lastUpdated: vm.liveDataFailed ? vm.lastUpdated : nil) {
-            Task { await vm.refresh() }
-        }
-    }
-}
 
-private struct TVEventsPanel: View {
-    let events: [CalendarEvent]
-    let isLoading: Bool
-    let needsAuth: Bool
-    let isFetchFailed: Bool
-    let lastUpdated: Date?
-    let onRetry: () -> Void
-
-    var body: some View {
-        PanelView(title: "Coming Up", icon: Icon.calendar, lastUpdated: isFetchFailed ? lastUpdated : nil) {
-            if isLoading {
-                ProgressView()
-            } else if needsAuth {
-                Text("Connect Google Calendar")
-                    .font(.rowDetail)
-                    .foregroundStyle(.secondary)
-            } else if events.isEmpty {
-                Text("No upcoming events")
-                    .font(.rowDetail)
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(events.prefix(3)) { event in
-                        Text(event.title)
-                            .font(.subheadline)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            tile(.location, id: "LocationPanel") {
+                TVLocationPanel(vm: shell.locationVM)
             }
-        }
-        .staleIfNeeded(lastUpdated: isFetchFailed ? lastUpdated : nil, onRetry: onRetry)
-    }
-}
 
-private struct TVTasksPanel: View {
-    var body: some View {
-        PanelView(title: "Tasks", icon: Icon.tasks) {
-            Text("—")
-                .font(.title)
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-private struct TVLocationPanel: View {
-    let vm: LocationViewModel
-
-    var body: some View {
-        PanelView(title: "Family", icon: Icon.location) {
-            if vm.isLoading {
-                ProgressView()
-            } else if vm.members.isEmpty {
-                Text("—")
-                    .font(.title)
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(vm.members.prefix(3)) { member in
-                        HStack(spacing: 6) {
-                            Image(systemName: member.isStale ? "location.slash" : "location.fill")
-                                .font(.rowDetail)
-                                .foregroundStyle(member.isStale ? .secondary : Color.accent)
-                            Text(member.displayName)
-                                .font(.subheadline)
-                                .lineLimit(1)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            tile(.jam, id: "JamPanel") {
+                TVNowPlayingPanel(track: shell.currentTrack)
             }
+            .fixedSize(horizontal: false, vertical: true)
+
+            preferenceChips
         }
     }
-}
 
-// MARK: - tvOS-specific button style helper
-
-private extension View {
-    @ViewBuilder
-    func tvCardStyle() -> some View {
-        #if os(tvOS)
-            buttonStyle(.card)
-        #else
-            self
-        #endif
-    }
-
-    @ViewBuilder
-    func staleIfNeeded(lastUpdated: Date?, onRetry: @escaping () -> Void) -> some View {
-        if let lastUpdated {
-            staleDataBadge(lastUpdated: lastUpdated, onRetry: onRetry)
-        } else {
-            self
-        }
-    }
-}
-
-private struct TVSpotifyJamPanel: View {
-    let track: TVCurrentTrack?
-
-    var body: some View {
-        PanelView(title: "Now Playing", icon: Icon.jam) {
-            if let track {
-                HStack(spacing: 12) {
-                    AsyncImage(url: track.albumArtURL) { phase in
-                        switch phase {
-                        case .empty:
-                            Image(systemName: "music.note")
-                                .font(.title)
-                                .foregroundStyle(Color.accent)
-                        case let .success(image):
-                            image
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 56, height: 56)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                        case .failure:
-                            Image(systemName: "music.note")
-                                .font(.title)
-                                .foregroundStyle(Color.accent)
-                        @unknown default:
-                            EmptyView()
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(track.title)
-                            .font(.headline)
-                            .lineLimit(2)
-                        Text(track.artistName)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text("Nothing playing")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+    /// Theme and temperature-unit toggles. Apple TV has no Settings screen of its own for these.
+    private var preferenceChips: some View {
+        HStack(spacing: Layout.spacingM) {
+            Button {
+                config.appearanceMode = config.appearanceMode.next
+            } label: {
+                Label("Theme: \(config.appearanceMode.shortTitle)", systemImage: "circle.lefthalf.filled")
             }
+            .accessibilityInfo("Theme", hint: "Cycle between system, light, dark and automatic")
+            .accessibilityValue(config.appearanceMode.title)
+            .accessibilityIdentifier("AppearanceButton")
+
+            Button {
+                config.useFahrenheit.toggle()
+            } label: {
+                Label(config.useFahrenheit ? "°F" : "°C", systemImage: "thermometer.medium")
+            }
+            .accessibilityInfo("Temperature unit", hint: "Switch between Celsius and Fahrenheit")
+            .accessibilityValue(config.useFahrenheit ? "Fahrenheit" : "Celsius")
+            .accessibilityIdentifier("UnitButton")
+
+            Spacer(minLength: 0)
         }
+        .buttonStyle(TVChipButtonStyle())
+        .padding(.top, Layout.spacingXS)
+    }
+
+    // MARK: Tile helper
+
+    private func tile(
+        _ section: AppSection,
+        id: String,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        Button { selectedPanel = section } label: { content() }
+            .buttonStyle(TVCardButtonStyle())
+            .accessibilityIdentifier(id)
+            .focused($focusedPanel, equals: section)
     }
 }
