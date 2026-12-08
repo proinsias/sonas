@@ -172,98 +172,38 @@ final class TVShell {
 ///     │ Now Playing      │ [theme][°] │               │
 ///     └──────────────────┴────────────┴───────────────┘
 ///
-/// The Apple TV screensaver is disabled so the dashboard stays up; to protect the panel from
-/// burn-in the dashboard shifts a few points each minute and, after `TVBurnInSchedule.idleInterval`
-/// without input, a full-screen ambient animation runs (see `TVAmbientView`).
+/// The Apple TV screensaver is disabled so the dashboard stays up; `burnInProtected` shifts the
+/// layout a few points each minute and, after `BurnInSchedule.idleInterval` without input, runs a
+/// full-screen ambient animation (see `AmbientView`).
 struct TVShellView: View {
     @State private var shell = TVShell.makeDefault()
     @State private var selectedPanel: AppSection?
     @State private var config = AppConfiguration.shared
     @FocusState private var focusedPanel: AppSection?
 
-    // Burn-in protection
-    private let schedule = TVBurnInSchedule.standard
-    @State private var lastActivity = Date.now
-    @State private var ambientStartedAt: Date?
-    @State private var pixelShift = CGSize.zero
-
-    private var isAmbient: Bool {
-        ambientStartedAt != nil
-    }
-
     var body: some View {
-        ZStack {
-            NavigationStack {
-                HStack(alignment: .top, spacing: Layout.gridSpacing) {
-                    leftColumn
-                    rightColumn.frame(width: 700)
-                }
-                .padding(Layout.screenInsets)
-                .offset(pixelShift)
-                .animation(.easeInOut(duration: 2), value: pixelShift)
-                .background(Color.dashboardBackground.ignoresSafeArea())
-                .navigationDestination(item: $selectedPanel) { section in
-                    TVPanelDetailView(section: section, shell: shell)
-                }
+        NavigationStack {
+            HStack(alignment: .top, spacing: Layout.gridSpacing) {
+                leftColumn
+                rightColumn.frame(width: 700)
             }
-            // Unfocusable while the ambient layer is up so the remote can't move focus beneath it.
-            .disabled(isAmbient)
-
-            if isAmbient {
-                TVAmbientView(photoVM: shell.photoVM) { endAmbient() }
-                    .transition(.opacity)
-                    .zIndex(1)
+            .padding(Layout.screenInsets)
+            .background(Color.dashboardBackground.ignoresSafeArea())
+            .navigationDestination(item: $selectedPanel) { section in
+                TVPanelDetailView(section: section, shell: shell)
             }
         }
-        .animation(.easeInOut(duration: 0.8), value: isAmbient)
-        .onChange(of: focusedPanel) { _, _ in noteActivity() }
-        .onChange(of: selectedPanel) { _, _ in noteActivity() }
-        #if os(tvOS)
-            .onMoveCommand { _ in noteActivity() }
-        #endif
-            .task {
-                focusedPanel = focusedPanel ?? .weather
-                await shell.loadAll()
-                await shell.runRefreshLoop()
-            }
-            .task { await runBurnInLoop() }
-            .onAppear { setScreensaverDisabled(true) }
-            .onDisappear { setScreensaverDisabled(false) }
-    }
-
-    // MARK: Burn-in protection
-
-    private func noteActivity() {
-        lastActivity = .now
-    }
-
-    private func endAmbient() {
-        ambientStartedAt = nil
-        lastActivity = .now
-    }
-
-    /// Checks every few seconds whether to start or end the ambient animation, and rotates the
-    /// dashboard's pixel shift once a minute.
-    private func runBurnInLoop() async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(5))
-            let now = Date.now
-            if let started = ambientStartedAt {
-                if schedule.shouldEnd(now: now, startedAt: started) { endAmbient() }
-            } else if schedule.shouldStart(now: now, lastActivity: lastActivity) {
-                ambientStartedAt = now
-            }
-            let minute = Int(now.timeIntervalSinceReferenceDate / 60)
-            pixelShift = schedule.pixelShift(minuteIndex: minute)
+        // Screensaver off + pixel shift + ambient animation after 10 idle minutes.
+        .burnInProtected(
+            photoVM: shell.photoVM,
+            activity: [focusedPanel?.rawValue, selectedPanel?.rawValue, config.appearanceMode.rawValue,
+                       String(config.useFahrenheit)] as [String?]
+        )
+        .task {
+            focusedPanel = focusedPanel ?? .weather
+            await shell.loadAll()
+            await shell.runRefreshLoop()
         }
-    }
-
-    /// Keeps the dashboard on screen instead of letting the Apple TV start its screensaver.
-    /// (The Apple TV can still go to sleep per Settings > General > Sleep After.)
-    private func setScreensaverDisabled(_ disabled: Bool) {
-        #if os(tvOS)
-            UIApplication.shared.isIdleTimerDisabled = disabled
-        #endif
     }
 
     // MARK: Columns
@@ -316,7 +256,6 @@ struct TVShellView: View {
         VStack(alignment: .leading, spacing: Layout.spacingS) {
             Button {
                 config.appearanceMode = config.appearanceMode.next
-                noteActivity()
             } label: {
                 Label("Theme: \(config.appearanceMode.shortTitle)", systemImage: "circle.lefthalf.filled")
             }
@@ -326,7 +265,6 @@ struct TVShellView: View {
 
             Button {
                 config.useFahrenheit.toggle()
-                noteActivity()
             } label: {
                 Label(config.useFahrenheit ? "°F" : "°C", systemImage: "thermometer.medium")
             }

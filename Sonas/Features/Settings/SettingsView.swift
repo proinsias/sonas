@@ -32,6 +32,7 @@ struct SettingsView: View {
                 photoAlbumSection
                 temperatureSection
                 appearanceSection
+                displaySection
             }
             .navigationTitle("Settings")
             #if !os(macOS)
@@ -341,6 +342,29 @@ private extension SettingsView {
         }
     }
 
+    /// Wall-mounted iPad option (hidden on iPhone, Mac and tvOS).
+    @ViewBuilder
+    var displaySection: some View {
+        #if os(iOS)
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                Section {
+                    Toggle("Always-on display", isOn: $config.alwaysOnDisplay)
+                        .accessibilityInfo(
+                            "Always-on display",
+                            hint: "Keeps the iPad awake and protects the screen from burn-in"
+                        )
+                } header: {
+                    Text("Display")
+                } footer: {
+                    Text(
+                        "For a wall-mounted iPad: never auto-locks, shifts the layout slightly each minute, and "
+                            + "shows a photo and clock animation after 10 idle minutes. Tap to return."
+                    )
+                }
+            }
+        #endif
+    }
+
     var temperatureSection: some View {
         Section("Temperature") {
             Toggle("Use Fahrenheit", isOn: $config.useFahrenheit)
@@ -379,3 +403,4 @@ private struct LocationSearchView: View {
         }
     }
 }
+

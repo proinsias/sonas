@@ -1,11 +1,12 @@
 import SwiftUI
 
-// MARK: - TVBurnInSchedule
+// MARK: - BurnInSchedule
 
-/// Timing and motion rules for burn-in protection on a TV that is never allowed to sleep.
+/// Timing and motion rules for burn-in protection on a display that is never allowed to sleep
+/// (Apple TV, or a wall-mounted iPad with "Always-on display" enabled).
 ///
 /// Pure value logic (no SwiftUI state) so it is unit-testable.
-struct TVBurnInSchedule: Equatable {
+struct BurnInSchedule: Equatable {
     /// Seconds without remote input before the ambient animation starts.
     var idleInterval: TimeInterval = 10 * 60
     /// How long the ambient animation runs before returning to the dashboard.
@@ -37,11 +38,11 @@ struct TVBurnInSchedule: Equatable {
     }
 }
 
-// MARK: - TVAmbientMotion
+// MARK: - AmbientMotion
 
 /// Smooth, never-repeating-for-long drift of a rectangle inside a container (a Lissajous path),
 /// used to move the ambient clock across the whole screen.
-enum TVAmbientMotion {
+enum AmbientMotion {
     /// Top-left origin for `content` inside `container` at time `t` (seconds). Always fully
     /// on-screen: 0 <= x <= container.width - content.width, likewise for y.
     static func origin(at t: TimeInterval, container: CGSize, content: CGSize) -> CGPoint {
@@ -54,13 +55,13 @@ enum TVAmbientMotion {
     }
 }
 
-// MARK: - TVAmbientView
+// MARK: - AmbientView
 
 /// Full-screen burn-in protection: a slowly zooming family photo (if any) under a clock that
 /// drifts across the whole screen. Every pixel changes continuously. Any remote press dismisses it.
 ///
 /// Uses fixed black/white rather than the palette so it is identical (and dim) in both themes.
-struct TVAmbientView: View {
+struct AmbientView: View {
     let photoVM: PhotoViewModel
     let onDismiss: () -> Void
 
@@ -99,17 +100,17 @@ struct TVAmbientView: View {
         .onExitCommand { onDismiss() }
         .onPlayPauseCommand { onDismiss() }
         #endif
-        .accessibilityLabel("Screen saver. Press any button to return to Sonas.")
+        .accessibilityLabel("Screen saver. Tap or press any button to return to Sonas.")
     }
 
     @ViewBuilder
     private func photoLayer(size: CGSize) -> some View {
-        if let data = photoData, let image = UIImage(data: data) {
+        if let data = photoData, let image = PlatformImage(data: data) {
             TimelineView(.animation) { context in
                 // Slow zoom that restarts with each photo (Ken Burns), kept dim.
                 let progress = context.date.timeIntervalSince(startedAt)
                     .truncatingRemainder(dividingBy: Self.photoInterval) / Self.photoInterval
-                Image(uiImage: image)
+                platformImage(image)
                     .resizable()
                     .scaledToFill()
                     .frame(width: size.width, height: size.height)
@@ -120,9 +121,17 @@ struct TVAmbientView: View {
         }
     }
 
+    private func platformImage(_ image: PlatformImage) -> Image {
+        #if os(macOS)
+            Image(nsImage: image)
+        #else
+            Image(uiImage: image)
+        #endif
+    }
+
     private func clockLayer(container: CGSize) -> some View {
         TimelineView(.animation(minimumInterval: 1 / 15)) { context in
-            let origin = TVAmbientMotion.origin(
+            let origin = AmbientMotion.origin(
                 at: context.date.timeIntervalSince(startedAt),
                 container: container,
                 content: Self.clockSize

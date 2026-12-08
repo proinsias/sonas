@@ -3,9 +3,9 @@ import CoreGraphics
 import Foundation
 import Testing
 
-@Suite("TV burn-in protection")
-struct TVBurnInTests {
-    private let schedule = TVBurnInSchedule(idleInterval: 600, duration: 90, maxShift: 6)
+@Suite("Burn-in protection")
+struct BurnInTests {
+    private let schedule = BurnInSchedule(idleInterval: 600, duration: 90, maxShift: 6)
     private let t0 = Date(timeIntervalSinceReferenceDate: 1_000_000)
 
     @Test
@@ -35,7 +35,7 @@ struct TVBurnInTests {
     func `ambient clock always stays fully on screen`(t: Double) {
         let container = CGSize(width: 1920, height: 1080)
         let content = CGSize(width: 520, height: 220)
-        let origin = TVAmbientMotion.origin(at: t, container: container, content: content)
+        let origin = AmbientMotion.origin(at: t, container: container, content: content)
         #expect(origin.x >= 0 && origin.x <= container.width - content.width)
         #expect(origin.y >= 0 && origin.y <= container.height - content.height)
     }
@@ -44,8 +44,8 @@ struct TVBurnInTests {
     func `ambient clock moves over time`() {
         let container = CGSize(width: 1920, height: 1080)
         let content = CGSize(width: 520, height: 220)
-        let a = TVAmbientMotion.origin(at: 0, container: container, content: content)
-        let b = TVAmbientMotion.origin(at: 10, container: container, content: content)
+        let a = AmbientMotion.origin(at: 0, container: container, content: content)
+        let b = AmbientMotion.origin(at: 10, container: container, content: content)
         #expect(a != b)
     }
 }

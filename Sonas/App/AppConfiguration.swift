@@ -119,6 +119,20 @@ final class AppConfiguration {
         }
     }
 
+    /// iPad only: keep the screen on and protect it from burn-in (pixel shift + ambient animation).
+    /// For a wall-mounted iPad. Default off so a normally used iPad still auto-locks.
+    var alwaysOnDisplay: Bool {
+        get {
+            access(keyPath: \.alwaysOnDisplay)
+            return defaults.bool(forKey: Keys.alwaysOnDisplay)
+        }
+        set {
+            withMutation(keyPath: \.alwaysOnDisplay) {
+                defaults.set(newValue, forKey: Keys.alwaysOnDisplay)
+            }
+        }
+    }
+
     /// Temperature unit: true = Fahrenheit, false = Celsius
     var useFahrenheit: Bool {
         get {
@@ -150,6 +164,7 @@ private enum Keys {
     static let albumName = "sonas.photos.albumName"
     static let useFahrenheit = "sonas.weather.fahrenheit"
     static let appearanceMode = "sonas.appearance.mode"
+    static let alwaysOnDisplay = "sonas.display.alwaysOn"
 }
 
 // MARK: - Keychain helper (minimal; wraps Security framework)

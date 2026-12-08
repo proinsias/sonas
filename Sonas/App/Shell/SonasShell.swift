@@ -18,6 +18,7 @@ struct SonasShell: View {
     var offline: OfflineStatus?
 
     @SceneStorage("selectedSection") private var selectedSection: AppSection?
+    @State private var config = AppConfiguration.shared
 
     // Shared ViewModels so every section sees the same state.
     @State private var dashboardVM = DashboardViewModel.makeDefault()
@@ -28,6 +29,15 @@ struct SonasShell: View {
 
     private var section: AppSection {
         selectedSection ?? .dashboard
+    }
+
+    /// "Always-on display" is an iPad-only setting; Mac windows never use it.
+    private var alwaysOn: Bool {
+        #if os(iOS)
+            config.alwaysOnDisplay
+        #else
+            false
+        #endif
     }
 
     var body: some View {
@@ -44,6 +54,8 @@ struct SonasShell: View {
             }
         }
         .tint(Color.accent)
+        // Wall-mounted iPad: screen stays on, so shift + ambient animation protect it from burn-in.
+        .burnInProtected(photoVM: photoVM, enabled: alwaysOn, activity: AnyHashable(section.rawValue))
         .onAppear {
             if selectedSection == nil { selectedSection = .dashboard }
         }
