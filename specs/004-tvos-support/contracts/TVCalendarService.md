@@ -14,7 +14,7 @@ service wraps the existing `GoogleCalendarClient` and applies identical error ha
 
 ### Scenario 1 — Authenticated fetch returns upcoming events
 
-**Given** a valid Google OAuth token is stored for this device  
+**Given** a Google refresh token has been published to the shared keychain by the iPhone/Mac app  
 **When** `fetchUpcomingEvents(hours: 48)` is called  
 **Then**
 
@@ -37,7 +37,7 @@ func test_given_googleConnected_when_fetchUpcomingEvents_then_returnsSortedEvent
 
 ### Scenario 2 — Unauthenticated: graceful disabled state
 
-**Given** no Google OAuth token is stored (first launch or signed-out state)  
+**Given** no Google refresh token is in the shared keychain (never connected, or signed out on the phone)  
 **When** `fetchUpcomingEvents(hours: 48)` is called  
 **Then**
 
@@ -79,7 +79,7 @@ func test_given_networkError_when_fetchUpcomingEvents_then_throwsFetchFailed() a
 
 ---
 
-### Scenario 4 — Token expired: `needsReauth` set true, caller can re-trigger device flow
+### Scenario 4 — Token rejected: `needsReauth` set true; the TV shows instructions to reconnect on iPhone/Mac
 
 **Given** the stored Google OAuth token has expired (server returns 401)  
 **When** `fetchUpcomingEvents(hours: 48)` is called  

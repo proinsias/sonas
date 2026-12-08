@@ -29,6 +29,9 @@ Represents the track currently playing on Spotify, decoded from the Spotify Web 
 
 ### `TVDeviceAuthState`
 
+> **Unused (2026-12):** Google's device flow doesn't allow the Calendar scope; the TV uses the keychain handoff
+> (`GoogleCredentialStore`) instead. Kept for reference.
+
 State machine for the OAuth 2.0 Device Authorization Grant flow.
 
 - `.idle` — No auth in progress
@@ -67,9 +70,9 @@ Written by the main app to a shared `AppGroup` `UserDefaults` container. Read by
 protocol TVCalendarServiceProtocol: AnyObject, Sendable {
     /// Fetch upcoming calendar events within the next N hours using Google Calendar REST only.
     func fetchUpcomingEvents(hours: Int) async throws -> [CalendarEvent]
-    /// True when a valid Google OAuth token is stored for this device.
+    /// True when the iPhone/Mac app has published a Google refresh token to the shared keychain.
     var isGoogleConnected: Bool { get }
-    /// True when the token has expired and the device-flow re-auth is needed.
+    /// True when no refresh token exists or Google rejected it; the user must (re)connect on iPhone/Mac.
     var needsReauth: Bool { get }
 }
 ```

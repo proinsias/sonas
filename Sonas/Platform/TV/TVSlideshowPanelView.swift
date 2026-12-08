@@ -41,7 +41,10 @@ struct TVSlideshowPanelView: View {
         } else if vm.isLoading {
             ProgressView()
         } else {
-            TVPlaceholder(icon: Icon.photos, message: "No photos available")
+            TVPlaceholder(
+                icon: Icon.photos,
+                message: vm.selectedAlbumName == nil ? "Select to choose a photo album" : "No photos in this album"
+            )
         }
     }
 

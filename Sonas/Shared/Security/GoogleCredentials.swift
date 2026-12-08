@@ -1,0 +1,147 @@
+import Foundation
+
+// MARK: - GoogleCredentialStore
+
+/// Holds the Google OAuth **refresh token** in the shared, iCloud-synchronizable keychain.
+///
+/// Why this exists: Apple TV cannot run Google Sign-In, and Google's device-code flow (the usual
+/// answer for TVs) does not permit the Calendar scope — only `openid`, `email`, `profile` and the
+/// Drive file scopes. So the iPhone/Mac app, which *can* sign in with `calendar.readonly`, publishes
+/// its refresh token here (see `SharedKeychain`) and the Apple TV exchanges it for short-lived
+/// access tokens with `GoogleAccessTokenProvider`.
+///
+/// Refresh tokens issued to an iOS OAuth client are valid for that same client ID on any platform,
+/// and refreshing needs no client secret, so the TV simply reuses the iOS `GIDClientID`.
+enum GoogleCredentialStore {
+    static let service = "sonas.google.refreshToken"
+
+    static var refreshToken: String? {
+        SharedKeychain.load(service: service)
+    }
+
+    static var hasRefreshToken: Bool {
+        refreshToken != nil
+    }
+
+    /// Stores (or, with `nil`, removes) the refresh token. Skips the write when unchanged so the
+    /// keychain isn't rewritten — and re-synced — on every calendar refresh.
+    static func save(refreshToken newValue: String?) {
+        guard newValue != refreshToken else { return }
+        SharedKeychain.save(newValue, service: service)
+    }
+}
+
+// MARK: - GoogleTokenError
+
+enum GoogleTokenError: LocalizedError, Equatable {
+    /// No refresh token is stored: the user hasn't signed in to Google on iPhone/Mac yet.
+    case notConnected
+    /// Google rejected the refresh token (revoked, expired or the account password changed).
+    case revoked
+    /// `GIDClientID` is missing from Info.plist.
+    case missingClientID
+    case requestFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notConnected: "Google Calendar isn't connected."
+        case .revoked: "Google access was revoked. Sign in to Google again in Sonas on your iPhone."
+        case .missingClientID: "Missing configuration: GIDClientID in Info.plist."
+        case let .requestFailed(reason): "Could not refresh the Google token: \(reason)"
+        }
+    }
+}
+
+// MARK: - GoogleAccessTokenProvider
+
+/// Exchanges the stored refresh token for access tokens and caches them until shortly before expiry.
+actor GoogleAccessTokenProvider {
+    static let shared = GoogleAccessTokenProvider()
+
+    private let session: URLSession
+    private let clientIDProvider: @Sendable () -> String?
+    private let refreshTokenProvider: @Sendable () -> String?
+    private let now: @Sendable () -> Date
+
+    private var cached: (token: String, expiresAt: Date)?
+
+    /// Refresh this long before the real expiry so a request in flight never uses a dead token.
+    private static let expirySkew: TimeInterval = 60
+
+    init(
+        session: URLSession = .shared,
+        clientID: @escaping @Sendable () -> String? = {
+            Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String
+        },
+        refreshToken: @escaping @Sendable () -> String? = { GoogleCredentialStore.refreshToken },
+        now: @escaping @Sendable () -> Date = { .now }
+    ) {
+        self.session = session
+        clientIDProvider = clientID
+        refreshTokenProvider = refreshToken
+        self.now = now
+    }
+
+    /// A valid access token, refreshing if needed.
+    /// - Throws: `GoogleTokenError`.
+    func accessToken() async throws -> String {
+        if let cached, cached.expiresAt > now() { return cached.token }
+
+        guard let refreshToken = refreshTokenProvider(), !refreshToken.isEmpty else {
+            throw GoogleTokenError.notConnected
+        }
+        guard let clientID = clientIDProvider(), !clientID.isEmpty,
+              !clientID.hasPrefix("YOUR_")
+        else {
+            throw GoogleTokenError.missingClientID
+        }
+        guard let url = URL(string: "https://oauth2.googleapis.com/token") else {
+            throw GoogleTokenError.requestFailed("bad URL")
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Self.formBody([
+            "client_id": clientID,
+            "refresh_token": refreshToken,
+            "grant_type": "refresh_token"
+        ])
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw GoogleTokenError.requestFailed(error.localizedDescription)
+        }
+
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if let token = json?["access_token"] as? String {
+            let lifetime = (json?["expires_in"] as? Double) ?? 3600
+            cached = (token, now().addingTimeInterval(max(lifetime - Self.expirySkew, 0)))
+            return token
+        }
+        // `invalid_grant` is the documented answer for a revoked/expired refresh token.
+        if (json?["error"] as? String) == "invalid_grant" { throw GoogleTokenError.revoked }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        throw GoogleTokenError.requestFailed("HTTP \(status)")
+    }
+
+    /// Drops the cached token (e.g. after the API answered 401) so the next call refreshes.
+    func invalidate() {
+        cached = nil
+    }
+
+    /// `application/x-www-form-urlencoded` body with every value percent-encoded.
+    static func formBody(_ fields: [String: String]) -> Data {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        let pairs = fields.keys.sorted().map { key -> String in
+            let value = fields[key]?.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+            return "\(key)=\(value)"
+        }
+        return Data(pairs.joined(separator: "&").utf8)
+    }
+}

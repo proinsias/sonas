@@ -1,0 +1,108 @@
+import Foundation
+import Security
+
+// MARK: - SharedKeychain
+
+/// Minimal wrapper around the Security framework for the few secrets Sonas keeps
+/// (Todoist token, Google refresh token).
+///
+/// Items are stored **iCloud-Keychain-synchronizable** *and* in a **shared keychain access group**.
+/// Both are required for a secret entered once on the iPhone to reach the Apple TV:
+///
+/// - `kSecAttrSynchronizable` makes the item sync between devices signed into the same Apple ID.
+/// - Synchronizable items only sync between apps in the *same access group*. The iOS, Mac and tvOS
+///   apps have different bundle identifiers (so different default groups); without a common group
+///   the item would sync to the TV but be invisible to the TV app.
+///
+/// The group's full name (`<TeamID>.<bundle prefix>.sonas.shared`) is injected into each target's
+/// Info.plist as `SonasKeychainGroup` (see `project.yml.template`), so no Team ID is hard-coded.
+///
+/// If the group or the synchronizable attribute is refused (an unsigned test host without keychain
+/// entitlements, or a signed-out device) we fall back to a plain device-local item so the secret
+/// still persists for the current app.
+enum SharedKeychain {
+    private static let account = "sonas"
+
+    /// Resolved access group, or nil when the build has no group configured (tests, unsigned builds).
+    static var accessGroup: String? {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "SonasKeychainGroup") as? String,
+              !value.isEmpty,
+              !value.contains("$(") // unexpanded build variable
+        else { return nil }
+        return value
+    }
+
+    /// Saves `value` for `service`; `nil` deletes every copy (local and synchronizable).
+    static func save(_ value: String?, service: String) {
+        // Remove every existing copy first (any group we can see, local or synchronizable).
+        let any = kSecAttrSynchronizableAny
+        SecItemDelete(baseQuery(service: service, group: nil, synchronizable: any) as CFDictionary)
+        if let group = accessGroup {
+            SecItemDelete(baseQuery(service: service, group: group, synchronizable: any) as CFDictionary)
+        }
+        guard let value else { return }
+
+        let data = Data(value.utf8)
+        // Preferred: shared group + synchronizable. Then progressively weaker fallbacks.
+        let attempts: [(group: String?, synchronizable: Bool)] = [
+            (accessGroup, true),
+            (nil, true),
+            (nil, false)
+        ]
+        for attempt in attempts {
+            var query = baseQuery(service: service, group: attempt.group, synchronizable: attempt.synchronizable)
+            query[kSecValueData as String] = data
+            if SecItemAdd(query as CFDictionary, nil) == errSecSuccess { return }
+        }
+    }
+
+    /// Services already re-saved this launch (one-time migration of items stored by earlier
+    /// versions without the shared group).
+    private nonisolated(unsafe) static var migrated: Set<String> = []
+
+    /// Returns the stored value for `service`, searching the shared group first and then any
+    /// copy this app can see.
+    static func load(service: String) -> String? {
+        var found: String?
+        if let group = accessGroup {
+            found = read(baseQuery(service: service, group: group, synchronizable: kSecAttrSynchronizableAny))
+        }
+        if found == nil {
+            found = read(baseQuery(service: service, group: nil, synchronizable: kSecAttrSynchronizableAny))
+        }
+        guard let value = found else { return nil }
+        // Re-save once so legacy items move into the shared, synchronizable form.
+        if migrated.insert(service).inserted { save(value, service: service) }
+        return value
+    }
+
+    // MARK: Private
+
+    private static func baseQuery(service: String, group: String?, synchronizable: Any) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecAttrSynchronizable as String: synchronizable
+        ]
+        if let group {
+            query[kSecAttrAccessGroup as String] = group
+            #if os(macOS)
+                // Access groups and iCloud sync only exist in the data-protection keychain on macOS.
+                query[kSecUseDataProtectionKeychain as String] = true
+            #endif
+        }
+        return query
+    }
+
+    private static func read(_ base: [String: Any]) -> String? {
+        var query = base
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data
+        else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}

@@ -15,7 +15,8 @@ struct TVPanelDetailView: View {
             case .calendar:
                 TVCalendarDetailView(
                     events: shell.calendarEvents,
-                    isLoading: shell.isCalendarLoading
+                    isLoading: shell.isCalendarLoading,
+                    needsAuth: shell.calendarNeedsAuth
                 )
                 .navigationTitle("Coming Up")
                 .accessibilityIdentifier("CalendarDetailView")
@@ -209,12 +210,15 @@ private struct TVForecastDayView: View {
 private struct TVCalendarDetailView: View {
     let events: [CalendarEvent]
     let isLoading: Bool
+    let needsAuth: Bool
 
     var body: some View {
         Group {
             if isLoading {
                 ProgressView("Loading events…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if needsAuth {
+                connectInstructions
             } else if events.isEmpty {
                 VStack(spacing: 20) {
                     Image(systemName: "calendar.badge.checkmark")
@@ -236,6 +240,32 @@ private struct TVCalendarDetailView: View {
                 }
             }
         }
+    }
+}
+
+extension TVCalendarDetailView {
+    /// Apple TV can't sign in to Google (Google's TV sign-in flow doesn't offer the Calendar
+    /// scope), so the phone does it and the TV picks the credential up from iCloud Keychain.
+    fileprivate var connectInstructions: some View {
+        VStack(spacing: Layout.spacingM) {
+            Image(systemName: Icon.connect)
+                .font(.system(size: 72))
+                .foregroundStyle(Color.accent)
+                .accessibilityHidden(true)
+            Text("Connect Google Calendar")
+                .font(.title2.weight(.semibold))
+            Text(
+                "Open Sonas on your iPhone or Mac, go to Settings and connect Google Calendar. "
+                    + "This Apple TV picks it up automatically through iCloud Keychain "
+                    + "(same Apple ID, iCloud Keychain turned on)."
+            )
+            .font(.callout)
+            .foregroundStyle(Color.secondaryLabel)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 900)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("CalendarConnectInstructions")
     }
 }
 

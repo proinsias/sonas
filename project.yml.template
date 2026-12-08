@@ -60,6 +60,10 @@ targets:
         # Photo permissions
         NSPhotoLibraryUsageDescription: 'Sonas reads your iCloud Shared Album to display family photos.'
         # Google Sign-In — replace with the OAuth 2.0 Client ID from console.cloud.google.com
+        # Shared keychain access group (iOS + tvOS + macOS must use the same value).
+        # Lets a Todoist token / Google refresh token saved on the iPhone sync to the Apple TV
+        # through iCloud Keychain. See Sonas/Shared/Security/SharedKeychain.swift.
+        SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
         GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
         # Spotify — replace with your Spotify Client ID from developer.spotify.com/dashboard
         SPTClientID: 'YOUR_SPOTIFY_CLIENT_ID'
@@ -105,6 +109,9 @@ targets:
         SUPPORTS_MACCATALYST: NO
     entitlements:
       path: Sonas/Sonas.entitlements
+      properties:
+        keychain-access-groups:
+          - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     capabilities:
       - BackgroundModes
     # WeatherKit and CloudKit/iCloud capabilities require a paid Apple Developer account.
@@ -116,6 +123,9 @@ targets:
       - package: GoogleSignIn
       - package: SpotifyiOS
         platformFilter: ios
+      # Embeds the watch app (and, through it, the complications extension) in the iOS app, so it
+      # installs on the paired watch together with the iPhone app.
+      - target: WatchSonas
     scheme:
       environmentVariables:
         USE_MOCK_LOCATION: '1'
@@ -190,6 +200,7 @@ targets:
       - path: Sonas/Platform/WatchComplications
       - path: Sonas/Shared/Models/WatchSnapshot.swift
       - path: Sonas/Shared/Models/WatchSnapshotStorage.swift
+      - path: Sonas/Shared/Models/ComplicationTimeline.swift
       - path: Sonas/Shared/Extensions/TemperatureFormat.swift
     info:
       path: WatchSonas/Complications-Info.plist
@@ -253,11 +264,18 @@ targets:
         CFBundleDisplayName: Sonas
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
+        NSPhotoLibraryUsageDescription: 'Sonas shows photos from the album you choose as a slideshow.'
+        # Same OAuth client as the iOS app: the TV refreshes the Google token the iPhone published.
+        GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
+        SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.tv
     entitlements:
       path: TVSonas/TVSonas.entitlements
+      properties:
+        keychain-access-groups:
+          - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
       []
     capabilities:
@@ -337,12 +355,18 @@ targets:
         NSLocationWhenInUseUsageDescription: 'Sonas shows your family members on a map.'
         NSPhotoLibraryUsageDescription: 'Sonas reads your iCloud Shared Album to display family photos.'
         GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
+        SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
         LSApplicationCategoryType: 'public.app-category.lifestyle'
         LSUIElement: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.mac
         ENABLE_HARDENED_RUNTIME: YES
+    entitlements:
+      path: MacSonas/MacSonas.entitlements
+      properties:
+        keychain-access-groups:
+          - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
       - package: GoogleSignIn
   # ─── macOS UI Tests ───────────────────────────────────────────────────────────

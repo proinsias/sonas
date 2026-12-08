@@ -47,6 +47,14 @@ final class PhotoViewModel {
         }
     }
 
+    /// Persists the chosen album and reloads the photos from it.
+    func selectAlbum(_ album: AlbumItem) async {
+        AppConfiguration.shared.selectedAlbumIdentifier = album.id
+        AppConfiguration.shared.selectedAlbumName = album.name
+        selectedAlbumName = album.name
+        await reload()
+    }
+
     func reload() async {
         await load()
     }

@@ -37,15 +37,79 @@ struct WatchSnapshot: Codable, Equatable, Sendable {
 
     /// At most `maxMembers` people (the watch shows a short list).
     var members: [Member]
-    var nextEvent: Event?
+    /// Upcoming events, soonest first, at most `maxEvents`. Carrying several (not just the next one)
+    /// lets the watch — and its complications, which can't ask the iPhone for anything — move on to the
+    /// following event by themselves when one ends, until the iPhone next syncs.
+    var events: [Event]
     var weather: Weather?
     var useFahrenheit: Bool
     var updatedAt: Date
 
     static let maxMembers = 4
+    static let maxEvents = 8
 
     /// Key under which the encoded snapshot travels in the WatchConnectivity context dictionary.
     static let contextKey = "sonas.watch.snapshot"
+
+    init(members: [Member], events: [Event], weather: Weather?, useFahrenheit: Bool, updatedAt: Date) {
+        self.members = members
+        self.events = Array(events.prefix(Self.maxEvents))
+        self.weather = weather
+        self.useFahrenheit = useFahrenheit
+        self.updatedAt = updatedAt
+    }
+
+    /// Convenience for a single known event (previews, tests).
+    init(members: [Member], nextEvent: Event?, weather: Weather?, useFahrenheit: Bool, updatedAt: Date) {
+        self.init(
+            members: members,
+            events: nextEvent.map { [$0] } ?? [],
+            weather: weather,
+            useFahrenheit: useFahrenheit,
+            updatedAt: updatedAt
+        )
+    }
+
+    // MARK: Events
+
+    /// The first event that has not finished by `date` (so a running event counts as "next").
+    func upcomingEvent(at date: Date = .now) -> Event? {
+        events.first { $0.end > date }
+    }
+
+    /// The first event in `events`, ignoring the clock — what the iPhone considered next when it synced.
+    var nextEvent: Event? { events.first }
+
+    // MARK: Codable
+
+    private enum CodingKeys: String, CodingKey {
+        case members, events, nextEvent, weather, useFahrenheit, updatedAt
+    }
+
+    /// Tolerates snapshots persisted by earlier versions, which stored a single `nextEvent`.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        members = try container.decode([Member].self, forKey: .members)
+        if let events = try container.decodeIfPresent([Event].self, forKey: .events) {
+            self.events = events
+        } else if let legacy = try container.decodeIfPresent(Event.self, forKey: .nextEvent) {
+            events = [legacy]
+        } else {
+            events = []
+        }
+        weather = try container.decodeIfPresent(Weather.self, forKey: .weather)
+        useFahrenheit = try container.decode(Bool.self, forKey: .useFahrenheit)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(members, forKey: .members)
+        try container.encode(events, forKey: .events)
+        try container.encodeIfPresent(weather, forKey: .weather)
+        try container.encode(useFahrenheit, forKey: .useFahrenheit)
+        try container.encode(updatedAt, forKey: .updatedAt)
+    }
 
     // MARK: Coding
 

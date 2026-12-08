@@ -65,6 +65,39 @@ struct WatchSnapshotTests {
     }
 
     @Test
+    func `carries several upcoming events soonest first and caps them`() {
+        let events = (1 ... 12).map { event("E\($0)", start: TimeInterval($0) * 600) }.reversed()
+        let snap = WatchSnapshot.make(members: [], events: Array(events), weather: nil, useFahrenheit: false, now: now)
+        #expect(snap.events.count == WatchSnapshot.maxEvents)
+        #expect(snap.events.map(\.title).first == "E1")
+        #expect(snap.events == snap.events.sorted { $0.start < $1.start })
+    }
+
+    @Test
+    func `upcoming event advances when the first one ends`() {
+        let snap = WatchSnapshot.make(
+            members: [],
+            events: [event("First", start: 60, length: 600), event("Second", start: 1800, length: 600)],
+            weather: nil, useFahrenheit: false, now: now
+        )
+        #expect(snap.upcomingEvent(at: now)?.title == "First")
+        #expect(snap.upcomingEvent(at: now.addingTimeInterval(700))?.title == "Second")
+        #expect(snap.upcomingEvent(at: now.addingTimeInterval(3000)) == nil)
+    }
+
+    @Test
+    func `decodes a legacy snapshot that stored a single nextEvent`() throws {
+        let json = """
+        {"members":[],"nextEvent":{"title":"Old","start":100,"end":200,"isAllDay":false},
+         "useFahrenheit":false,"updatedAt":50}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .deferredToDate
+        let snap = try decoder.decode(WatchSnapshot.self, from: Data(json.utf8))
+        #expect(snap.events.map(\.title) == ["Old"])
+    }
+
+    @Test
     func `round trips through JSON`() throws {
         let snap = WatchSnapshot.make(
             members: [member("Alice", age: 10)], events: [event("Soon", start: 60)],
@@ -117,5 +150,55 @@ struct WatchSnapshotStorageTests {
         #expect(WatchSnapshotStorage.load(from: defaults) == nil)
         WatchSnapshotStorage.save(Data("not json".utf8), to: defaults)
         #expect(WatchSnapshotStorage.load(from: defaults) == nil)
+    }
+}
+
+@Suite("ComplicationTimeline")
+struct ComplicationTimelineTests {
+    private let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private func snapshot(events: [WatchSnapshot.Event], updated: Date? = nil) -> WatchSnapshot {
+        WatchSnapshot(members: [], events: events, weather: nil, useFahrenheit: false, updatedAt: updated ?? now)
+    }
+
+    @Test
+    func `starts now, is sorted, unique and capped`() {
+        let dates = ComplicationTimeline.dates(for: snapshot(events: []), now: now)
+        #expect(dates.first == now)
+        #expect(dates == dates.sorted())
+        #expect(Set(dates).count == dates.count)
+        #expect(dates.count <= ComplicationTimeline.maxEntries)
+    }
+
+    @Test
+    func `schedules an entry exactly when each event ends`() {
+        let end1 = now.addingTimeInterval(1234)
+        let end2 = now.addingTimeInterval(5000)
+        let events = [
+            WatchSnapshot.Event(title: "A", start: now, end: end1, isAllDay: false),
+            WatchSnapshot.Event(title: "B", start: end1, end: end2, isAllDay: false)
+        ]
+        let dates = ComplicationTimeline.dates(for: snapshot(events: events), now: now)
+        #expect(dates.contains(end1))
+        #expect(dates.contains(end2))
+    }
+
+    @Test
+    func `ignores events that already ended or end beyond the horizon`() {
+        let past = now.addingTimeInterval(-60)
+        let far = now.addingTimeInterval(ComplicationTimeline.horizon + 3600)
+        let events = [
+            WatchSnapshot.Event(title: "Done", start: past.addingTimeInterval(-60), end: past, isAllDay: false),
+            WatchSnapshot.Event(title: "Far", start: now, end: far, isAllDay: false)
+        ]
+        let dates = ComplicationTimeline.dates(for: snapshot(events: events), now: now)
+        #expect(!dates.contains(past))
+        #expect(!dates.contains(far))
+    }
+
+    @Test
+    func `schedules the moment weather data goes stale`() {
+        let dates = ComplicationTimeline.dates(for: snapshot(events: []), now: now)
+        #expect(dates.contains(now.addingTimeInterval(ComplicationTimeline.weatherStaleAfter + 1)))
     }
 }

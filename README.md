@@ -87,6 +87,22 @@ fresh data loads in the background.
 
 There is no custom backend. All data is fetched on-device directly from Apple frameworks or third-party REST APIs.
 
+### Apple TV, Apple Watch and credentials
+
+- **Google Calendar on Apple TV** is a handoff, not a sign-in on the TV: Google's TV (device-code) sign-in does not
+  allow the Calendar scope. Connect Google Calendar in Sonas on iPhone or Mac; it publishes the refresh token to the
+  shared iCloud Keychain and the Apple TV picks it up (same Apple ID, iCloud Keychain on; allow a few minutes).
+- **Todoist on Apple TV** uses the same shared keychain, or the token can be typed on the TV.
+- **Photos on Apple TV**: choose the album on the TV itself (Photos tile, or Play/Pause in the viewer); album
+  identifiers are device-specific, so the iPhone's choice doesn't carry over.
+- **Apple Watch** gets its data from the iPhone over WatchConnectivity and is embedded in the iOS app.
+- **Capabilities to provision** (Apple Developer account → Identifiers): App Group `group.com.sonas.watch` (watch app
+  and complications; constant `WatchSnapshotStorage.appGroupID`) and `group.com.sonas.topshelf` (Top Shelf); the keychain
+  group `<TeamID>.<bundle prefix>.sonas.shared` is derived from `bundleIdPrefix` automatically
+  (`$(AppIdentifierPrefix)`) for iOS, tvOS and macOS. App Group IDs are global, so if `group.com.sonas.*` is already
+  taken, pick your own (for example `group.<your prefix>.sonas.watch`) and change it in `WatchSnapshotStorage.swift` and
+  the two `project.yml.template` entries.
+
 ## Developer Guides
 
 See the [Quickstart](specs/001-family-command-center/quickstart.md) guide for how to build and modify this application.
@@ -125,7 +141,7 @@ There is no `tests-unit-tv`: all shared business logic is exercised by `tests-un
 | Layer                  | Isolation mechanism                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------ |
 | CloudKit location data | Each family uses its own container (`iCloud.<bundle-id>`), tied to their Apple Developer account |
-| Google Calendar tokens | OAuth tokens are stored per-user in Keychain; each device holds only its own token               |
+| Google Calendar tokens | OAuth tokens are stored per-user in Keychain; the refresh token syncs only to your own Apple TV   |
 | Todoist API tokens     | Stored in device Keychain; entered at runtime per user                                           |
 | Photos                 | User selects their own iCloud Shared Album from within Settings                                  |
 | Spotify tokens         | Managed by Spotify SDK per user                                                                  |

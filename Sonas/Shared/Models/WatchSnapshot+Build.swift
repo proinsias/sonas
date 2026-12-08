@@ -8,7 +8,7 @@ extension WatchSnapshot {
     // MARK: Building
 
     /// Builds a snapshot from the iPhone's dashboard state.
-    /// The next event is the first not-yet-ended event, soonest first.
+    /// Carries the next `maxEvents` not-yet-ended events, soonest first.
     static func make(
         members: [FamilyMember],
         events: [CalendarEvent],
@@ -16,9 +16,10 @@ extension WatchSnapshot {
         useFahrenheit: Bool,
         now: Date = .now
     ) -> WatchSnapshot {
-        let next = events
+        let upcoming = events
             .filter { $0.endDate > now }
-            .min { $0.startDate < $1.startDate }
+            .sorted { $0.startDate < $1.startDate }
+            .prefix(maxEvents)
         return WatchSnapshot(
             members: members.prefix(maxMembers).map {
                 Member(
@@ -28,7 +29,7 @@ extension WatchSnapshot {
                     recordedAt: $0.location?.recordedAt
                 )
             },
-            nextEvent: next.map {
+            events: upcoming.map {
                 Event(title: $0.title, start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay)
             },
             weather: weather.map {

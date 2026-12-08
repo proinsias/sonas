@@ -74,7 +74,7 @@ struct WatchDashboardView: View {
     private var eventPage: some View {
         VStack(alignment: .leading, spacing: 6) {
             pageTitle("Next up", icon: Icon.calendar)
-            if let event = snapshot?.nextEvent {
+            if let event = snapshot?.upcomingEvent() {
                 Text(event.title)
                     .font(.headline)
                     .foregroundStyle(Color.panelForeground)

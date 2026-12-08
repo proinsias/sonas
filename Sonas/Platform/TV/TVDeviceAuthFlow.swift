@@ -1,5 +1,12 @@
 import Foundation
 
+// NOTE — NOT USED BY THE APP.
+// This implements Google's OAuth device-code flow, but that flow only allows the scopes `openid`,
+// `email`, `profile` and the Drive file scopes. `calendar.readonly` is rejected with `invalid_scope`,
+// so it cannot sign the Apple TV in to Google Calendar. The TV instead reuses the refresh token the
+// iPhone/Mac app publishes to the shared keychain (see `GoogleCredentialStore`). This file and
+// `TVDeviceAuthView` can be deleted together with `TVDeviceAuthFlowTests`.
+
 // MARK: - TVDeviceAuthState (T012)
 
 enum TVDeviceAuthState: Equatable {

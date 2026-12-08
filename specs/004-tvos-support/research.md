@@ -18,7 +18,19 @@ not accessible on Apple TV regardless of approach.
   burden.
 - Returning only EventKit events on tvOS (skipping Google): rejected — EventKit is unavailable; this is not an option.
 
-## Decision 2 — Google Calendar Auth on tvOS: OAuth 2.0 Device Authorization Grant
+## Decision 2 — Google Calendar Auth on tvOS: iCloud-Keychain handoff (revised 2026-12)
+
+> **Revision.** The original decision (below, struck through in spirit) was the OAuth 2.0 device flow. It cannot work
+> for Calendar: Google's "TVs and Limited Input devices" flow only accepts the scopes `openid`, `email`, `profile`,
+> `drive.appdata` and `drive.file`; asking for `calendar.readonly` fails with `invalid_scope`
+> (<https://developers.google.com/identity/protocols/oauth2/limited-input-device>). **New decision:** the iOS/Mac app
+> signs in with Google Sign-In (which supports the scope) and publishes the refresh token to an iCloud-synchronizable
+> keychain item in a shared access group; `TVCalendarService` exchanges it for access tokens via
+> `GoogleAccessTokenProvider` (refresh needs no client secret for an iOS client). The original "credential sharing via
+> iCloud Keychain" alternative is therefore now the chosen option. `TVDeviceAuthFlow`/`TVDeviceAuthView` remain in the
+> tree but are unused.
+
+### Original decision (superseded): OAuth 2.0 Device Authorization Grant
 
 **Decision**: Implement the OAuth 2.0 Device Authorization Grant flow manually in `TVDeviceAuthFlow.swift`. Endpoints:
 `POST https://oauth2.googleapis.com/device/code` (get device_code + user_code), then poll

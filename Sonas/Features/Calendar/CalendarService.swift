@@ -63,9 +63,12 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
     }
 
     private let session: URLSession
+    /// Supplies and invalidates access tokens for `fetchEvents(from:to:)` (the tvOS path).
+    private let tokenProvider: GoogleAccessTokenProvider
 
-    init(session: URLSession = .shared) {
+    init(session: URLSession = .shared, tokenProvider: GoogleAccessTokenProvider = .shared) {
         self.session = session
+        self.tokenProvider = tokenProvider
     }
 
     /// Fetch events from Google Calendar REST v3 for the given time window.
@@ -106,12 +109,26 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         return decoded.items.map { $0.toCalendarEvent() }
     }
 
+    /// Fetches with a token minted from the shared refresh token (see `GoogleCredentialStore`).
     func fetchEvents(from start: Date, to end: Date) async throws -> [CalendarEvent] {
-        let token = UserDefaults.standard.string(forKey: "google_access_token") ?? ""
-        guard !token.isEmpty else {
-            throw CalendarServiceError.googleAuthFailed(NSError(domain: "GoogleCalendar", code: 401))
+        let token: String
+        do {
+            token = try await tokenProvider.accessToken()
+        } catch let error as GoogleTokenError {
+            switch error {
+            case .notConnected, .revoked, .missingClientID:
+                throw CalendarServiceError.googleAuthFailed(error)
+            case .requestFailed:
+                throw CalendarServiceError.fetchFailed(error)
+            }
         }
-        return try await fetchEvents(accessToken: token, timeMin: start, timeMax: end)
+        do {
+            return try await fetchEvents(accessToken: token, timeMin: start, timeMax: end)
+        } catch CalendarServiceError.googleAuthFailed(let error) {
+            // The API rejected a token we believed valid: drop it so the next attempt refreshes.
+            await tokenProvider.invalidate()
+            throw CalendarServiceError.googleAuthFailed(error)
+        }
     }
 }
 
@@ -257,6 +274,7 @@ private struct GoogleCalendarItem: Decodable {
 
         func disconnectGoogleAccount() async {
             GIDSignIn.sharedInstance.signOut()
+            GoogleCredentialStore.save(refreshToken: nil)
             isGoogleConnected = false
             needsGoogleReconnect = false
             SonasLogger.calendar.info("CalendarService: Google account disconnected")
@@ -313,6 +331,8 @@ private struct GoogleCalendarItem: Decodable {
 
             do {
                 let refreshedUser = try await user.refreshTokensIfNeeded()
+                // Hand the refresh token to the Apple TV (shared iCloud Keychain); see GoogleCredentialStore.
+                GoogleCredentialStore.save(refreshToken: refreshedUser.refreshToken.tokenString)
                 let token = refreshedUser.accessToken.tokenString
                 return try await googleClient.fetchEvents(accessToken: token, timeMin: start, timeMax: end)
             } catch let calendarError as CalendarServiceError {

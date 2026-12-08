@@ -14,23 +14,35 @@ protocol TVCalendarServiceProtocol: AnyObject, Sendable {
 @MainActor
 final class TVCalendarService: TVCalendarServiceProtocol {
     private let client: TVCalendarClientProtocol
-    private let tokenKey = "google_access_token"
+    /// True when connection state comes from the shared keychain (production). Tests that inject
+    /// `isConnected` pin the state instead.
+    private let readsSharedCredentials: Bool
 
     private(set) var isGoogleConnected: Bool = false
     private(set) var needsReauth: Bool = false
 
+    /// Production initialiser. The Apple TV can't sign in to Google itself (Google's device flow
+    /// doesn't allow the Calendar scope), so "connected" means the iPhone/Mac app has published
+    /// a refresh token to the shared iCloud Keychain — see `GoogleCredentialStore`.
     init(client: TVCalendarClientProtocol = GoogleCalendarClient()) {
         self.client = client
-        isGoogleConnected = UserDefaults.standard.string(forKey: tokenKey) != nil
+        readsSharedCredentials = true
+        isGoogleConnected = GoogleCredentialStore.hasRefreshToken
     }
 
     init(client: TVCalendarClientProtocol, isConnected: Bool) {
         self.client = client
+        readsSharedCredentials = false
         isGoogleConnected = isConnected
     }
 
     func fetchUpcomingEvents(hours: Int = 48) async throws -> [CalendarEvent] {
+        // The iPhone may have signed in (or the keychain item may have synced) since the last poll.
+        if readsSharedCredentials { isGoogleConnected = GoogleCredentialStore.hasRefreshToken }
+
         guard isGoogleConnected else {
+            // Surfaces the "connect Google Calendar" prompt instead of a generic fetch failure.
+            needsReauth = true
             throw CalendarServiceError.googleAuthFailed(
                 NSError(domain: "TVCS", code: -1)
             )

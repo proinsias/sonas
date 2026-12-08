@@ -17,17 +17,18 @@ Two platform constraints drive the only new service implementations:
 - **SpotifyiOS SDK is iOS-only** → new `TVSpotifyReadService` polls the Spotify Web API for the currently playing track
   (display-only; no playback control).
 
-Google Calendar authentication on tvOS uses the OAuth 2.0 Device Authorization Grant flow (`TVDeviceAuthFlow` +
-`TVDeviceAuthView`). All other services (WeatherKit, PhotoKit, CloudKit location) are available on tvOS and are reused
+Google Calendar on tvOS reuses the refresh token the iPhone/Mac app publishes to the shared iCloud Keychain
+(`GoogleCredentialStore` + `GoogleAccessTokenProvider`); the OAuth device flow (`TVDeviceAuthFlow`, `TVDeviceAuthView`)
+is **not used** because Google's device flow does not allow the Calendar scope. All other services (WeatherKit, PhotoKit, CloudKit location) are available on tvOS and are reused
 without modification.
 
 ## Technical Context
 
 **Language/Version**: Swift 6.0 / SwiftUI, tvOS 18+  
 **Primary Dependencies**: SwiftUI, WeatherKit (tvOS 16+), PhotoKit (tvOS 10+), CloudKit, CoreLocation (read-only on
-tvOS), GoogleSignIn-iOS 7.1.0 (token storage only; device-flow replaces browser-based OAuth); Spotify Web API (REST; no
+tvOS), GoogleSignIn-iOS 7.1.0 (iOS/Mac only; the TV just refreshes the token the phone published); Spotify Web API (REST; no
 SDK dependency)  
-**Storage**: Shared `CacheService` (SwiftData); `@AppStorage` for device-flow credential  
+**Storage**: Shared `CacheService` (SwiftData); shared iCloud Keychain (`SharedKeychain`) for the Google refresh token and Todoist token  
 **Testing**: XCTest + Swift Testing; new `TVSonasUITests` XCGen target; contract tests for `TVCalendarService` and
 `TVSpotifyReadService` in `SonasTests`  
 **Target Platform**: tvOS 18+ (this feature only); iOS, macOS, watchOS targets unaffected  
@@ -36,8 +37,9 @@ SDK dependency)
 under 5 s (SC-002); data never > 5 min stale during active session (SC-003); stable and responsive after 8 h continuous
 display (SC-004); all UI interactions ≤ 100 ms (Constitution §IV)  
 **Constraints**: No new third-party packages; SpotifyiOS SDK excluded from TVSonas target; EventKit excluded from tvOS
-build; location publishing disabled on tvOS (read-only consumer); Google OAuth uses device-flow only (no browser
-redirect); Tasks panel display-only (no Todoist write operations on TV)  
+build; location publishing disabled on tvOS (read-only consumer); Google access on TV is a keychain handoff from the phone (no
+sign-in UI on the TV); Tasks panel shows Todoist data via the shared `TodoistService` (token from the shared keychain or
+entered on the TV)  
 **Scale/Scope**: Family use (≤ 10 members); 6 panels + detail views + Top Shelf extension; 1 new XCGen target
 
 ## Constitution Check
@@ -108,8 +110,11 @@ Sonas/Platform/TV/
 ├── TVSlideshowPanelView.swift        (new — TimelineView auto-advancing photo slideshow)
 ├── TVCalendarService.swift           (new — Google REST-only calendar for tvOS)
 ├── TVSpotifyReadService.swift        (new — Spotify Web API polling, read-only)
-├── TVDeviceAuthFlow.swift            (new — OAuth 2.0 Device Authorization Grant)
-└── TVDeviceAuthView.swift            (new — on-screen code + URL display)
+├── TVDeviceAuthFlow.swift            (new — OAuth 2.0 device grant; UNUSED, see research Decision 2)
+├── TVDeviceAuthView.swift            (new — on-screen code + URL display; UNUSED)
+├── TVAlbumPickerView.swift           (new — per-TV photo album choice)
+├── TVTasksViews.swift                (new — Todoist tile, detail and token fallback)
+└── (shared) Sonas/Shared/Security/   SharedKeychain, GoogleCredentials
 
 TVTopShelfExtension/
 ├── TVSonasTopShelfExtension.swift    (new target entry point)

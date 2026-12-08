@@ -1,13 +1,6 @@
-@preconcurrency import Photos
 import SwiftUI
 
 // MARK: - AlbumPickerView
-
-struct AlbumItem: Identifiable {
-    let id: String
-    let name: String
-    let count: Int
-}
 
 struct AlbumPickerView: View {
     var photoVM: PhotoViewModel
@@ -30,9 +23,7 @@ struct AlbumPickerView: View {
                 } else {
                     List(albums) { album in
                         Button {
-                            AppConfiguration.shared.selectedAlbumIdentifier = album.id
-                            AppConfiguration.shared.selectedAlbumName = album.name
-                            Task { await photoVM.reload() }
+                            Task { await photoVM.selectAlbum(album) }
                             isPresented = false
                         } label: {
                             HStack {
@@ -63,37 +54,7 @@ struct AlbumPickerView: View {
     }
 
     private func loadAlbums() async {
-        let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        guard status == .authorized || status == .limited else {
-            isLoading = false
-            return
-        }
-
-        var result: [AlbumItem] = []
-
-        let userAlbums = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil)
-        userAlbums.enumerateObjects { collection, _, _ in
-            let count = PHAsset.fetchAssets(in: collection, options: nil).count
-            // swiftlint:disable:next empty_count
-            if count > 0, let title = collection.localizedTitle { // SONAS-001
-                result.append(AlbumItem(id: collection.localIdentifier, name: title, count: count))
-            }
-        }
-
-        let smartAlbums = PHAssetCollection.fetchAssetCollections(
-            with: .smartAlbum,
-            subtype: .smartAlbumUserLibrary,
-            options: nil,
-        )
-        smartAlbums.enumerateObjects { collection, _, _ in
-            let count = PHAsset.fetchAssets(in: collection, options: nil).count
-            // swiftlint:disable:next empty_count
-            if count > 0, let title = collection.localizedTitle { // SONAS-001
-                result.append(AlbumItem(id: collection.localIdentifier, name: title, count: count))
-            }
-        }
-
-        albums = result.sorted { $0.name < $1.name }
+        albums = (try? await AlbumCatalog.load()) ?? []
         isLoading = false
     }
 }

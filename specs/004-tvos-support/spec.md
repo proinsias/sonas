@@ -160,9 +160,9 @@ Shelf area shows a recent family photo and the next upcoming event name and time
 - **FR-011**: The location panel detail view MUST show a full-screen map with family member location pins, always
   visible without any unlock step (family-trust model; no privacy gate on the TV).
 - **FR-012**: Service panels for integrations that require sign-in MUST display a user-friendly prompt or graceful
-  disabled state when the user is not authenticated. For Google Calendar specifically, the sign-in flow MUST use the
-  device activation method: display a short code and a URL on the TV screen that the user enters on any other device to
-  complete authorisation.
+  disabled state when the user is not authenticated. For Google Calendar specifically, the TV MUST NOT ask for a
+  sign-in itself: it uses the credential published by the iPhone/Mac app through the shared iCloud Keychain (see
+  Assumptions), and when none exists MUST show instructions to connect Google Calendar in Sonas on iPhone or Mac.
 - **FR-013**: The app MUST remain stable and not accumulate significant memory when displayed continuously for extended
   periods (ambient/always-on use case).
 
@@ -199,11 +199,16 @@ Shelf area shows a recent family photo and the next upcoming event name and time
   (`#if os(tvOS)`) will be used where tvOS requires different behaviour.
 - WeatherKit and PhotoKit are available on tvOS and work with the same permission model as iOS; entitlements added for
   tvOS follow the same pattern as iOS. EventKit is NOT available on tvOS — calendar data is sourced from Google Calendar
-  REST via `TVCalendarService` instead. PhotoKit's album picker UI (`selectSharedAlbum()`) is unavailable on tvOS; the
-  shared album name is read from `AppConfiguration.shared` (set via iOS/macOS).
-- Google Calendar authentication (GoogleSignIn) on tvOS uses the **device activation flow**: the user is shown a short
-  code and a URL on the TV screen; they visit that URL on any other device (phone, laptop) and enter the code to
-  authorise the TV. This is the standard approach for TV platforms where browser-based OAuth is unavailable.
+  REST via `TVCalendarService` instead. The Apple TV has its **own** photo-album choice (`TVAlbumPickerView`, opened
+  from the empty Photos tile or with Play/Pause in the photo viewer): a `PHAssetCollection.localIdentifier` is only
+  valid on the device that produced it, so the iPhone's selection cannot be reused on the TV.
+- Google Calendar authentication on tvOS is a **handoff from the iPhone/Mac app**, not a device-code flow. (Revised
+  2026-12: Google's OAuth device flow only permits the `openid`, `email`, `profile` and Drive file scopes — a
+  `calendar.readonly` request is rejected with `invalid_scope`.) After signing in with Google Sign-In, the iOS/Mac app
+  stores the refresh token in an iCloud-synchronizable keychain item in the shared access group
+  `$(AppIdentifierPrefix)<bundle prefix>.sonas.shared`; the TV exchanges it for short-lived access tokens
+  (`GoogleAccessTokenProvider`) using the same OAuth client ID. Requires the same Apple ID and iCloud Keychain on both
+  devices.
 - Spotify Jam on tvOS is display-only (showing currently playing track) since direct playback control via Spotify SDK
   may not be supported on tvOS.
 - CloudKit-based location sharing operates the same way on tvOS as on iOS; no separate tvOS entitlement is needed beyond
@@ -219,8 +224,9 @@ Shelf area shows a recent family photo and the next upcoming event name and time
 
 ### Session 2026-04-28
 
-- Q: Which authentication strategy should Google Calendar use on tvOS? → A: Device activation flow — user is shown a
-  code and URL on the TV screen and authorises on any other device.
+- Q: Which authentication strategy should Google Calendar use on tvOS? → A: ~~Device activation flow~~ (superseded
+  2026-12: Google does not allow the Calendar scope on the device flow) → iCloud-Keychain handoff of the refresh token
+  from the iPhone/Mac app.
 - Q: Does the Photos panel on the dashboard auto-advance or show a static photo? → A: Auto-advances through recent
   photos on a timer (slideshow) while the dashboard is idle.
 - Q: Should location data on the TV require an action to reveal, or be always visible? → A: Always visible — family

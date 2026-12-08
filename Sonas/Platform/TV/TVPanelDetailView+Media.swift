@@ -76,9 +76,42 @@ struct TVPhotoDetailView: View {
     let vm: PhotoViewModel
     @State private var selectedIndex = 0
     @State private var imageData: Data?
+    @State private var isChoosingAlbum = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
+        Group {
+            if vm.photos.isEmpty, !vm.isLoading {
+                emptyState
+            } else {
+                viewer
+            }
+        }
+        .fullScreenCover(isPresented: $isChoosingAlbum) {
+            TVAlbumPickerView(photoVM: vm, isPresented: $isChoosingAlbum)
+        }
+        .onChange(of: vm.photos.count) { selectedIndex = 0 }
+    }
+
+    /// No album chosen yet (or it's empty): the first thing to do is pick one.
+    private var emptyState: some View {
+        VStack(spacing: Layout.spacingL) {
+            Image(systemName: Icon.photos)
+                .font(.system(size: 72))
+                .foregroundStyle(Color.secondaryLabel)
+                .accessibilityHidden(true)
+            Text(vm.selectedAlbumName == nil ? "Choose a photo album" : "This album has no photos")
+                .font(.title2.weight(.semibold))
+            Text("Pick the album the slideshow should play. It's remembered on this Apple TV.")
+                .font(.callout)
+                .foregroundStyle(Color.secondaryLabel)
+            Button("Choose Album") { isChoosingAlbum = true }
+                .accessibilityIdentifier("ChooseAlbumButton")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var viewer: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
@@ -106,6 +139,17 @@ struct TVPhotoDetailView: View {
                     .padding(.bottom, 40)
                 }
             }
+
+            VStack {
+                HStack {
+                    Spacer()
+                    Label("Play/Pause: change album", systemImage: "rectangle.stack")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.6))
+                        .padding(Layout.spacingM)
+                }
+                Spacer()
+            }
         }
         .focusable()
         .focused($isFocused)
@@ -117,6 +161,7 @@ struct TVPhotoDetailView: View {
                 default: break
                 }
             }
+            .onPlayPauseCommand { isChoosingAlbum = true }
         #endif
             .task(id: selectedIndex) { await loadCurrentPhoto() }
             .onAppear { isFocused = true }

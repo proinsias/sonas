@@ -3,28 +3,34 @@ import WidgetKit
 
 // MARK: - Entry
 
-/// One point in a complication's timeline: the latest snapshot as of `date`.
+/// One point in a complication's timeline: the latest snapshot, as it should read at `date`.
 struct ComplicationEntry: TimelineEntry {
     let date: Date
     let snapshot: WatchSnapshot?
 
-    /// Data older than this is treated as missing: a complication that confidently shows a
-    /// two-day-old "next event" is worse than one that says it needs a sync.
-    static let staleAfter: TimeInterval = 2 * 60 * 60
+    private func age(_ snapshot: WatchSnapshot) -> TimeInterval {
+        date.timeIntervalSince(snapshot.updatedAt)
+    }
 
+    /// True when there is no snapshot at all, or it is too old to trust for anything.
     var isStale: Bool {
         guard let snapshot else { return true }
-        return date.timeIntervalSince(snapshot.updatedAt) > Self.staleAfter
+        return age(snapshot) > ComplicationTimeline.eventsStaleAfter
     }
 
-    /// The upcoming event, unless it has already finished by `date`.
+    /// The first event that has not finished by `date`. Because the snapshot carries several
+    /// upcoming events, this advances to the following event on its own when one ends.
     var event: WatchSnapshot.Event? {
-        guard !isStale, let event = snapshot?.nextEvent, event.end > date else { return nil }
-        return event
+        guard let snapshot, age(snapshot) <= ComplicationTimeline.eventsStaleAfter else { return nil }
+        return snapshot.upcomingEvent(at: date)
     }
+
+    /// True when calendar data is current but nothing is left on it (as opposed to "never synced").
+    var hasNoMoreEvents: Bool { !isStale && event == nil }
 
     var weather: WatchSnapshot.Weather? {
-        isStale ? nil : snapshot?.weather
+        guard let snapshot, age(snapshot) <= ComplicationTimeline.weatherStaleAfter else { return nil }
+        return snapshot.weather
     }
 
     var members: [WatchSnapshot.Member] {
@@ -38,9 +44,9 @@ struct ComplicationEntry: TimelineEntry {
 
 // MARK: - Provider
 
-/// Reads the snapshot the watch app saved in the App Group. Refreshes at least every 15 minutes, and
-/// sooner when the shown event ends (so "next event" moves on), and whenever the watch app receives
-/// new data from the iPhone (it calls `WidgetCenter.reloadAllTimelines()`).
+/// Reads the snapshot the watch app saved in the App Group and schedules entries for every moment the
+/// content can change (see `ComplicationTimeline`). It is reloaded sooner whenever the watch app
+/// receives new data from the iPhone (`WidgetCenter.reloadAllTimelines()` in `WatchSnapshotStore`).
 struct SnapshotProvider: TimelineProvider {
     func placeholder(in _: Context) -> ComplicationEntry {
         ComplicationEntry(date: .now, snapshot: .sample)
@@ -53,10 +59,11 @@ struct SnapshotProvider: TimelineProvider {
 
     func getTimeline(in _: Context, completion: @escaping (Timeline<ComplicationEntry>) -> Void) {
         let now = Date.now
-        let entry = ComplicationEntry(date: now, snapshot: WatchSnapshotStorage.load())
-        var refresh = now.addingTimeInterval(15 * 60)
-        if let end = entry.event?.end, end > now { refresh = min(refresh, end) }
-        completion(Timeline(entries: [entry], policy: .after(refresh)))
+        let snapshot = WatchSnapshotStorage.load()
+        let dates = ComplicationTimeline.dates(for: snapshot, now: now)
+        let entries = dates.map { ComplicationEntry(date: $0, snapshot: snapshot) }
+        // Ask for a new timeline once the last planned entry is reached.
+        completion(Timeline(entries: entries, policy: .after(dates.last ?? now.addingTimeInterval(900))))
     }
 }
 
@@ -94,7 +101,7 @@ private struct NextEventView: View {
                     Text(timeText(event))
                         .font(.caption)
                 } else {
-                    Text(entry.isStale ? "Open Sonas to sync" : "Nothing scheduled")
+                    Text(entry.hasNoMoreEvents ? "Nothing scheduled" : "Open Sonas to sync")
                         .font(.caption)
                 }
             }

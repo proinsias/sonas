@@ -75,13 +75,20 @@ xcodebuild test \
 To verify shared-container data: attach LLDB to `TVSonasTopShelfExtension` process and inspect
 `UserDefaults(suiteName: "group.com.sonas.topshelf")`.
 
-## Test Google Calendar Device Flow
+## Test Google Calendar (keychain handoff)
 
-1. Launch with `USE_MOCK_CALENDAR=0`.
-2. Navigate to the Calendar panel.
-3. The panel will show the device auth code and URL if not yet authenticated.
-4. On a browser, visit the URL shown and enter the code.
-5. The panel should automatically update to show live calendar events.
+1. Build iOS and tvOS with the same `GIDClientID` and the shared keychain group (`project.yml.template`); use a device
+   or simulator signed into the same Apple ID with iCloud Keychain on.
+2. Launch the TV app with `USE_MOCK_CALENDAR=0`. The Coming Up tile shows "Connect Google Calendar on your iPhone".
+3. In Sonas on iPhone (or Mac) connect Google Calendar in Settings and let the calendar refresh once (that publishes
+   the refresh token to the keychain).
+4. On the TV, within about 5 minutes (the calendar refresh interval), the tile switches to live events.
+   iCloud Keychain sync is not instant; it can take a minute or more.
+
+## Test photo album selection on the TV
+
+1. Open the Photos tile. With no album chosen it offers **Choose Album**; in the photo viewer press Play/Pause.
+2. Pick an album; the slideshow reloads from it. The choice is stored on this Apple TV only.
 
 ## Performance Verification (SC-004 — 8-hour stability)
 

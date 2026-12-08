@@ -8,6 +8,17 @@ external integrations and UI tests for all user stories are required.
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing.
 
+> **Revision 2026-12 — read this first.** The tasks below were completed as originally written, but several
+> were later superseded by the cross-platform redesign. Where a task is marked **Superseded**, the code no longer
+> works the way the task describes; the *Phase 8* section at the end records what replaced it.
+>
+> - T012/T012a/T013 (device-code sign-in) — Google's device flow does not allow the Calendar scope, so it was never
+>   usable. Replaced by the iCloud-Keychain handoff (T040).
+> - T014 — `TVCalendarService` now reads the refresh token via `GoogleCredentialStore`, not `AppStorage`.
+> - T016/T019/T027/T028 — the `LazyVGrid`/`.buttonStyle(.card)` shell was replaced by `TVShellView` (hero, photo
+>   slideshow, Now Playing, side column) with custom focus styles (T041).
+> - T024/T026 — photo detail gained album selection; the slideshow advances every 10 s (not 20 s).
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
@@ -89,18 +100,18 @@ panels show non-fixture data (live weather, real events, real photos, real famil
 
 ### Implementation
 
-- [x] T012 [P] [US1] Implement `TVDeviceAuthState` enum (cases: `idle`, `pendingUserAction`, `polling`, `authorized`,
+- [x] T012 **(Superseded — see T040)** [P] [US1] Implement `TVDeviceAuthState` enum (cases: `idle`, `pendingUserAction`, `polling`, `authorized`,
       `expired`, `failed`) and `TVDeviceAuthFlow` actor (methods: `startFlow()`, `poll()`, `cancel()`; polls
       `oauth2.googleapis.com/token` until authorized or expired) in `Sonas/Platform/TV/TVDeviceAuthFlow.swift`
-- [x] T012a [P] [US1] Write `TVDeviceAuthFlowTests` in `SonasTests/TVDeviceAuthFlowTests.swift` — 6 scenarios covering
+- [x] T012a **(Superseded — see T040)** [P] [US1] Write `TVDeviceAuthFlowTests` in `SonasTests/TVDeviceAuthFlowTests.swift` — 6 scenarios covering
       all state transitions: `given_idle_when_startFlowSucceeds_then_pendingUserAction`,
       `given_pendingUserAction_when_pollCalled_then_stateIsPolling`, `given_polling_when_tokenReceived_then_authorized`,
       `given_polling_when_expiresAtElapsed_then_expired`, `given_polling_when_networkError_then_failed`,
       `given_anyState_when_cancelCalled_then_idle`; run and confirm all FAIL before T012 implementation
-- [x] T013 [P] [US1] Implement `TVDeviceAuthView` — displays `user_code` and `accounts.google.com/device` URL as large
+- [x] T013 **(Superseded — see T040)** [P] [US1] Implement `TVDeviceAuthView` — displays `user_code` and `accounts.google.com/device` URL as large
       TV-legible text with a spinner while `TVDeviceAuthFlow` polls in `Sonas/Platform/TV/TVDeviceAuthView.swift`; shown
       by `TVCalendarService` when `needsReauth` is true
-- [x] T014 [US1] Implement `TVCalendarServiceProtocol` and `TVCalendarService` (wraps the existing
+- [x] T014 **(Superseded — see T040/T041)** [US1] Implement `TVCalendarServiceProtocol` and `TVCalendarService` (wraps the existing
       `GoogleCalendarClient`; stores/reads OAuth token via `AppStorage`; exposes `isGoogleConnected` and `needsReauth`;
       triggers `TVDeviceAuthFlow` when token is absent) in `Sonas/Platform/TV/TVCalendarService.swift`; run
       `TVCalendarServiceTests` and confirm all PASS
@@ -108,7 +119,7 @@ panels show non-fixture data (live weather, real events, real photos, real famil
       `api.spotify.com/v1/me/player/currently-playing` every 30 s; reads cached Spotify token from `AppStorage`; returns
       `TVCurrentTrack?`; returns `nil` without throwing when unauthenticated) in
       `Sonas/Platform/TV/TVSpotifyReadService.swift`; run `TVSpotifyReadServiceTests` and confirm all PASS
-- [x] T016 [US1] Implement `TVShell` in `Sonas/Platform/TV/TVShell.swift` — initialises and holds all ViewModels
+- [x] T016 **(Superseded — see T040/T041)** [US1] Implement `TVShell` in `Sonas/Platform/TV/TVShell.swift` — initialises and holds all ViewModels
       (`WeatherViewModel`, `EventsViewModel` backed by `TVCalendarService`, `LocationViewModel`, `PhotoViewModel`,
       `TasksViewModel`, `JamViewModel`/`TVSpotifyReadService`); wires USE*MOCK*\* env var checks to match the existing
       `WeatherViewModel.makeDefault()` factory pattern on all VMs; displays a `LazyVGrid(columns: 3)` with
@@ -135,7 +146,7 @@ press Select to expand a panel, press Menu/Back to return with the same panel fo
 
 ### Implementation
 
-- [x] T019 [US2] Add `.focusable()` and `.buttonStyle(.card)` to each panel tile in `TVShell` and wrap the grid in a
+- [x] T019 **(Superseded — see T040/T041)** [US2] Add `.focusable()` and `.buttonStyle(.card)` to each panel tile in `TVShell` and wrap the grid in a
       `NavigationStack` in `Sonas/Platform/TV/TVShell.swift`; bind a `@State selectedPanel: AppSection?` that triggers
       navigation to `TVPanelDetailView`
 - [x] T020 [US2] Implement `TVPanelDetailView` in `Sonas/Platform/TV/TVPanelDetailView.swift` — switches on `AppSection`
@@ -169,10 +180,10 @@ has advanced to a different photo.
 - [x] T026 [US3] Implement `TVSlideshowPanelView` in `Sonas/Platform/TV/TVSlideshowPanelView.swift` using
       `TimelineView(.periodic(from: .now, by: 20))` to auto-advance `selectedIndex` over `PhotoViewModel.photos`;
       displays current photo full-bleed within the panel tile; uses `PhotoViewModel` injected from `TVShell`
-- [x] T027 [US3] Implement `TVSpotifyJamPanel` as a private sub-view in `Sonas/Platform/TV/TVShell.swift` — shows track
+- [x] T027 **(Superseded — see T040/T041)** [US3] Implement `TVSpotifyJamPanel` as a private sub-view in `Sonas/Platform/TV/TVShell.swift` — shows track
       name, artist, and async-loaded album art from `TVSpotifyReadService`; shows a tasteful idle state ("Nothing
       playing") when `TVCurrentTrack` is nil; displayed as the 7th panel (Spotify Jam position)
-- [x] T028 [US3] Update `TVShell`'s `LazyVGrid` in `Sonas/Platform/TV/TVShell.swift` to use the final 7-panel layout:
+- [x] T028 **(Superseded — see T040/T041)** [US3] Update `TVShell`'s `LazyVGrid` in `Sonas/Platform/TV/TVShell.swift` to use the final 7-panel layout:
       Clock + Weather + Calendar (row 1), Tasks + Location + Jam (row 2), Photos spanning all 3 columns (row 3); replace
       the placeholder `PhotoGalleryView` tile with `TVSlideshowPanelView`
 - [x] T029 [US3] Verify 10-foot UI legibility: build and run on tvOS Simulator at 1080p, screenshot `TVShell` at full
@@ -233,6 +244,34 @@ the Top Shelf shows a photo image and event title/time.
       `TVSpotifyReadServiceTests` (3) all pass; zero test failures permitted
 - [x] T039 [P] Run `xcodebuild test -scheme TVSonas` (UI tests) and confirm `TVDashboardUITests`, `TVNavigationUITests`,
       and `TVSlideshowUITests` all pass; fix any failures
+
+---
+
+## Phase 8: Design, Reliability and Cross-Platform Follow-up (2026-12)
+
+**Purpose**: Work done after the original feature, recorded so this file matches the code. Nothing here has been
+compiled or run in CI; verify on real hardware.
+
+- [x] T040 Google Calendar on tvOS via keychain handoff: `Sonas/Shared/Security/SharedKeychain.swift` (iCloud-synchronizable
+      items in the shared access group), `GoogleCredentials.swift` (`GoogleCredentialStore`, `GoogleAccessTokenProvider`),
+      iOS/Mac `CalendarService` publishes the refresh token, `GoogleCalendarClient.fetchEvents(from:to:)` mints tokens,
+      `TVCalendarService` reads connection state from the keychain. Replaces T012–T014. `TVDeviceAuthFlow`/`TVDeviceAuthView`
+      are unused and can be deleted together with `TVDeviceAuthFlowTests`.
+- [x] T041 tvOS shell rework: `TVShellView`, `TVComponents`, `TVPanels`, `TVTasksViews`; adaptive light/dark palette
+      with Auto-by-time-of-day; Theme and °C/°F chips on the home screen.
+- [x] T042 Todoist on tvOS: `TasksViewModel`/`TodoistService` compiled into the TV target; token arrives through the
+      shared keychain or is entered on the TV (`TVTodoistConnectView`). Amends FR-002.
+- [x] T043 Burn-in protection (FR-002a): `BurnInSchedule`, `AmbientView`, `burnInProtected()`; disables the idle timer so
+      the tvOS screensaver does not start; also available on iPad (`alwaysOnDisplay`).
+- [x] T044 tvOS photo album selection: `AlbumCatalog` (shared), `TVAlbumPickerView`, `PhotoViewModel.selectAlbum`; the
+      TV keeps its own choice (local identifiers are device-specific).
+- [x] T045 watchOS: `WatchSnapshot` pushed by `WatchSync` (WatchConnectivity); watch app embedded in the iOS target
+      (`Sonas` depends on `WatchSonas` in `project.yml.template`); App Group `group.com.sonas.watch`.
+- [x] T046 Watch complications (`SonasComplications` WidgetKit extension): the snapshot carries up to 8 upcoming events
+      and `ComplicationTimeline` pre-schedules entries at each event end, so "next event" advances without the iPhone.
+- [ ] T047 On-device verification (not possible in the authoring environment): build all targets; provision App Group
+      `group.com.sonas.watch` and keychain group `<TeamID>.<prefix>.sonas.shared`; confirm iCloud Keychain sync
+      iPhone → Apple TV for Todoist and Google; focus order with a Siri Remote; complication timeline on a watch.
 
 ---
 
