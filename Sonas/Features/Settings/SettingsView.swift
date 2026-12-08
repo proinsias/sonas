@@ -28,6 +28,7 @@ struct SettingsView: View {
                 spotifySection
                 photoAlbumSection
                 temperatureSection
+                appearanceSection
             }
             .navigationTitle("Settings")
             #if !os(macOS)
@@ -323,6 +324,17 @@ private extension SettingsView {
     }
 
     // MARK: - Temperature Unit
+
+    var appearanceSection: some View {
+        Section("Appearance") {
+            Picker("Theme", selection: $config.appearanceMode) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .accessibilityInfo("Theme", hint: "Choose light, dark, automatic by time of day, or follow the system")
+        }
+    }
 
     var temperatureSection: some View {
         Section("Temperature") {

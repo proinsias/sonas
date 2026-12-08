@@ -104,6 +104,21 @@ final class AppConfiguration {
 
     // MARK: Display preferences
 
+    // MARK: Appearance
+
+    /// Light / dark / system / auto-by-time-of-day. Default `.system`.
+    var appearanceMode: AppearanceMode {
+        get {
+            access(keyPath: \.appearanceMode)
+            return defaults.string(forKey: Keys.appearanceMode).flatMap(AppearanceMode.init(rawValue:)) ?? .system
+        }
+        set {
+            withMutation(keyPath: \.appearanceMode) {
+                defaults.set(newValue.rawValue, forKey: Keys.appearanceMode)
+            }
+        }
+    }
+
     /// Temperature unit: true = Fahrenheit, false = Celsius
     var useFahrenheit: Bool {
         get {
@@ -134,6 +149,7 @@ private enum Keys {
     static let albumIdentifier = "sonas.photos.albumID"
     static let albumName = "sonas.photos.albumName"
     static let useFahrenheit = "sonas.weather.fahrenheit"
+    static let appearanceMode = "sonas.appearance.mode"
 }
 
 // MARK: - Keychain helper (minimal; wraps Security framework)

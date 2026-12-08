@@ -189,6 +189,7 @@ targets:
       - path: Sonas/Shared/Mocks/PhotoServiceMock.swift
       - path: Sonas/App/AppSection.swift
       - path: Sonas/App/AppConfiguration.swift
+      - path: Sonas/App/AppearanceMode.swift
       - path: Sonas/Platform/TV/TVSlideshowPanelView.swift
       - path: Sonas/Features/Calendar/CalendarService.swift
       - path: Sonas/Features/Weather

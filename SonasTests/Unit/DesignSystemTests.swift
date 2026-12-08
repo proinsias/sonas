@@ -1,17 +1,19 @@
 @testable import Sonas
 import Foundation
+import SwiftUI
 import Testing
+#if canImport(UIKit)
+    import UIKit
+#endif
 
-/// Verifies the palette's WCAG 2.1 contrast claims instead of trusting code comments.
-@Suite("Design system contrast")
+/// Verifies the palette's WCAG 2.1 contrast claims in BOTH themes instead of trusting comments.
+@Suite("Design system")
 struct DesignSystemTests {
     /// WCAG 2.1 relative luminance of an sRGB hex colour such as "#1A2B4A".
     private static func luminance(_ hex: String) -> Double {
-        let digits = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        let value = UInt64(digits, radix: 16) ?? 0
-        let channels = [16, 8, 0].map { shift -> Double in
-            let c = Double((value >> UInt64(shift)) & 0xFF) / 255
-            return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        let rgb = rgbComponents(fromHex: hex)
+        let channels = [rgb.red, rgb.green, rgb.blue].map { c in
+            c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
     }
@@ -22,34 +24,89 @@ struct DesignSystemTests {
         return (hi + 0.05) / (lo + 0.05)
     }
 
+    private static let schemes: [ColorScheme] = [.light, .dark]
+
     @Test
     func `contrast helper matches known values`() {
         #expect(abs(Self.contrast("#000000", "#FFFFFF") - 21) < 0.01)
         #expect(abs(Self.contrast("#777777", "#777777") - 1) < 0.001)
     }
 
-    @Test(arguments: [
-        ("panelForeground", Palette.panelForeground),
-        ("secondaryLabel", Palette.secondaryLabel),
-        ("accent", Palette.accent),
-        ("errorRed", Palette.errorRed),
-        ("successGreen", Palette.successGreen),
-        ("infoBadge", Palette.infoBadge)
-    ])
-    func `text colours meet AA on panel background`(name: String, hex: String) {
-        let ratio = Self.contrast(hex, Palette.panelBackground)
-        #expect(ratio >= 4.5, "\(name) is \(ratio):1 on panelBackground")
+    @Test(arguments: [ColorScheme.light, ColorScheme.dark])
+    func `text colours meet AA on panel background`(scheme: ColorScheme) {
+        let bg = Palette.panelBackground.hex(for: scheme)
+        let text: [(String, ThemeHex)] = [
+            ("panelForeground", Palette.panelForeground),
+            ("secondaryLabel", Palette.secondaryLabel),
+            ("accent", Palette.accent),
+            ("errorRed", Palette.errorRed),
+            ("successGreen", Palette.successGreen),
+            ("infoBadge", Palette.infoBadge)
+        ]
+        for (name, theme) in text {
+            let ratio = Self.contrast(theme.hex(for: scheme), bg)
+            #expect(ratio >= 4.5, "\(name) is \(ratio):1 on panelBackground (\(scheme))")
+        }
+    }
+
+    @Test(arguments: [ColorScheme.light, ColorScheme.dark])
+    func `labels meet AA on dashboard background`(scheme: ColorScheme) {
+        let bg = Palette.dashboardBackground.hex(for: scheme)
+        #expect(Self.contrast(Palette.panelForeground.hex(for: scheme), bg) >= 4.5)
+        #expect(Self.contrast(Palette.secondaryLabel.hex(for: scheme), bg) >= 4.5)
+    }
+
+    @Test(arguments: [ColorScheme.light, ColorScheme.dark])
+    func `text on status fills meets AA`(scheme: ColorScheme) {
+        let fg = Palette.onStatusFill.hex(for: scheme)
+        #expect(Self.contrast(fg, Palette.errorRed.hex(for: scheme)) >= 4.5)
+        #expect(Self.contrast(fg, Palette.accent.hex(for: scheme)) >= 4.5)
+    }
+
+    #if canImport(UIKit)
+        /// The rendered dynamic UIColor must match the Palette value in each trait collection.
+        @Test(arguments: [UIUserInterfaceStyle.light, UIUserInterfaceStyle.dark])
+        func `dynamic colours resolve to palette values`(style: UIUserInterfaceStyle) {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let scheme: ColorScheme = style == .light ? .light : .dark
+            let theme = Palette.panelBackground
+            var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+            UIColor.sonas(theme).resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
+            let expected = rgbComponents(fromHex: theme.hex(for: scheme))
+            #expect(abs(Double(r) - expected.red) < 0.002)
+            #expect(abs(Double(g) - expected.green) < 0.002)
+            #expect(abs(Double(b) - expected.blue) < 0.002)
+        }
+    #endif
+}
+
+@Suite("AppearanceMode")
+struct AppearanceModeTests {
+    private static func date(hour: Int) -> (Date, Calendar) {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        let d = cal.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: hour)) ?? .now
+        return (d, cal)
     }
 
     @Test
-    func `secondary label meets AA on dashboard background`() {
-        #expect(Self.contrast(Palette.secondaryLabel, Palette.dashboardBackground) >= 4.5)
+    func `fixed modes ignore the time`() {
+        let (d, cal) = Self.date(hour: 3)
+        #expect(AppearanceMode.system.colorScheme(at: d, calendar: cal) == nil)
+        #expect(AppearanceMode.light.colorScheme(at: d, calendar: cal) == .light)
+        #expect(AppearanceMode.dark.colorScheme(at: d, calendar: cal) == .dark)
+    }
+
+    @Test(arguments: [(0, ColorScheme.dark), (6, .dark), (7, .light), (12, .light), (18, .light), (19, .dark), (23, .dark)])
+    func `auto switches at 7am and 7pm`(hour: Int, expected: ColorScheme) {
+        let (d, cal) = Self.date(hour: hour)
+        #expect(AppearanceMode.auto.colorScheme(at: d, calendar: cal) == expected)
     }
 
     @Test
-    func `text on status fills meets AA`() {
-        // Toast: dark text on a solid errorRed fill.
-        #expect(Self.contrast(Palette.dashboardBackground, Palette.errorRed) >= 4.5)
-        #expect(Self.contrast(Palette.dashboardBackground, Palette.accent) >= 4.5)
+    func `raw values round trip`() {
+        for mode in AppearanceMode.allCases {
+            #expect(AppearanceMode(rawValue: mode.rawValue) == mode)
+        }
     }
 }

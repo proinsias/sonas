@@ -64,8 +64,8 @@ struct MacShell: View {
             Spacer()
         }
         .padding(.vertical, 4)
-        .background(Color.yellow.opacity(0.8))
-        .foregroundStyle(.black)
+        .background(Color.accent)
+        .foregroundStyle(Color.onStatusFill)
     }
 
     @ViewBuilder
