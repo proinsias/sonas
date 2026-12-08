@@ -10,6 +10,21 @@ enum PanelState<T> {
     case stale(T, lastUpdated: Date) // Cached data shown offline with timestamp badge
 }
 
+// MARK: - Header accessory
+
+private struct PanelAccessoryKey: EnvironmentKey {
+    static let defaultValue: AnyView? = nil
+}
+
+extension EnvironmentValues {
+    /// Optional trailing control shown in every `PanelView` header below this point in the tree
+    /// (e.g. the iPhone dashboard's "show all" chevron). Set on a single panel, not a container.
+    var panelAccessory: AnyView? {
+        get { self[PanelAccessoryKey.self] }
+        set { self[PanelAccessoryKey.self] = newValue }
+    }
+}
+
 // MARK: - PanelView
 
 /// Base chrome wrapper for all Sonas dashboard panels.
@@ -20,6 +35,7 @@ struct PanelView<Content: View>: View {
     let icon: String
     let lastUpdated: Date?
     @ViewBuilder let content: () -> Content
+    @Environment(\.panelAccessory) private var accessory
 
     init(
         title: String,
@@ -66,6 +82,10 @@ struct PanelView<Content: View>: View {
                     .font(.timestamp)
                     .foregroundStyle(Color.secondaryLabel)
                     .accessibilityLabel("Last updated \(lastUpdated.formatted(.relative(presentation: .named)))")
+            }
+
+            if let accessory {
+                accessory
             }
         }
         .padding(.horizontal, Layout.panelPadding)

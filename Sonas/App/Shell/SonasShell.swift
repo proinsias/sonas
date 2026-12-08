@@ -54,6 +54,7 @@ struct SonasShell: View {
             }
         }
         .tint(Color.accent)
+        .syncsToWatch(locationVM: dashboardVM.locationVM, eventsVM: dashboardVM.eventsVM, weatherVM: weatherVM)
         // Wall-mounted iPad: screen stays on, so shift + ambient animation protect it from burn-in.
         .burnInProtected(photoVM: photoVM, enabled: alwaysOn, activity: AnyHashable(section.rawValue))
         .onAppear {

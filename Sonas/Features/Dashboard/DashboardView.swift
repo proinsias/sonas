@@ -53,19 +53,33 @@ struct DashboardView: View {
     /// Mac window) instead of a fixed 3 that squeezed each card to ~220 pt.
     private static let adaptiveColumns = [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 24, alignment: .top)]
 
+    /// True when `SonasShell`'s split view hosts this dashboard (iPad / Mac). An iPhone — including a
+    /// Max in landscape, which is regular width but compact height — needs its own NavigationStack.
+    private var isHostedByShell: Bool {
+        isRegularWidth && isRegularHeight
+    }
+
+    private static let landscapePhoneColumns = [
+        GridItem(.adaptive(minimum: 300, maximum: 520), spacing: 16, alignment: .top)
+    ]
+
     var body: some View {
-        if isRegularWidth {
-            // iPad Regular Width: Content is hosted in NavigationSplitView detail column
+        if isHostedByShell {
+            // iPad / Mac: Content is hosted in NavigationSplitView detail column
             dashboardContent
                 .navigationTitle("Sonas")
                 .onReceive(NotificationCenter.default.publisher(for: .sonasRefreshRequested)) { _ in
                     Task { await viewModel.refreshAll() }
                 }
         } else {
-            // iPhone / iPad Compact Width: Use standard NavigationStack and TabBar
+            // iPhone / compact iPad: own NavigationStack. Cards link through to expanded detail screens.
             NavigationStack {
                 dashboardContent
                     .navigationTitle("Sonas")
+                    .navigationDestination(for: AppSection.self) { section in
+                        phoneDetail(for: section)
+                    }
+                    .syncsToWatch(locationVM: viewModel.locationVM, eventsVM: viewModel.eventsVM, weatherVM: weatherVM)
                 #if !os(macOS)
                     .navigationBarTitleDisplayMode(.inline)
                 #endif
@@ -99,11 +113,11 @@ struct DashboardView: View {
 
     @ViewBuilder
     private var dashboardContent: some View {
-        if isRegularWidth, isRegularHeight {
+        if isHostedByShell {
             // iPad / Mac — adaptive multi-column grid (research.md §Decision 8)
             wideLayout
-        } else if isRegularWidth {
-            // Large iPhone landscape — 2-column
+        } else if !isRegularHeight {
+            // iPhone landscape — adaptive grid (2 columns on most phones)
             twoColumnLayout
         } else {
             // iPhone portrait — single column
@@ -128,21 +142,14 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Two-column (iPhone landscape)
+    // MARK: - Landscape phone
 
     private var twoColumnLayout: some View {
-        ScrollView {
-            LazyVGrid(
-                columns: [.init(.flexible()), .init(.flexible())],
-                spacing: 24,
-            ) {
-                ClockPanelView()
-                LocationPanelView(viewModel: viewModel.locationVM)
-                EventsPanelView(viewModel: viewModel.eventsVM)
-                WeatherPanelView(viewModel: weatherVM)
-                PhotoGalleryView(viewModel: photoVM)
-                TasksPanelView(viewModel: tasksVM)
-                JamPanelView(viewModel: jamVM).gridCellColumns(2)
+        RefreshableScrollView {
+            await viewModel.refreshAll()
+        } content: {
+            LazyVGrid(columns: Self.landscapePhoneColumns, spacing: 16) {
+                phonePanels
             }
             .padding(16)
         }
@@ -155,28 +162,91 @@ struct DashboardView: View {
             await viewModel.refreshAll()
         } content: {
             VStack(spacing: 16) {
-                ClockPanelView()
-
-                LocationPanelView(viewModel: viewModel.locationVM)
-                    .accessibilityIdentifier("LocationPanel")
-
-                EventsPanelView(viewModel: viewModel.eventsVM)
-                    .accessibilityIdentifier("EventsPanel")
-
-                WeatherPanelView(viewModel: weatherVM)
-                    .accessibilityIdentifier("WeatherPanel")
-
-                TasksPanelView(viewModel: tasksVM)
-                    .accessibilityIdentifier("TasksPanel")
-
-                PhotoGalleryView(viewModel: photoVM)
-                    .accessibilityIdentifier("PhotosPanel")
-
-                JamPanelView(viewModel: jamVM)
-                    .accessibilityIdentifier("JamPanel")
+                phonePanels
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
+    }
+
+    /// The phone's panel stack, in glance order: hero (time + weather), what's next, where everyone
+    /// is, then the longer lists. Each card has a chevron into an expanded detail screen.
+    @ViewBuilder
+    private var phonePanels: some View {
+        NavigationLink(value: AppSection.weather) {
+            HomeHeroView(weatherVM: weatherVM)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Open weather")
+
+        EventsPanelView(viewModel: viewModel.eventsVM)
+            .expandable(to: .calendar)
+            .accessibilityIdentifier("EventsPanel")
+
+        LocationPanelView(viewModel: viewModel.locationVM)
+            .expandable(to: .location)
+            .accessibilityIdentifier("LocationPanel")
+
+        TasksPanelView(viewModel: tasksVM)
+            .expandable(to: .tasks)
+            .accessibilityIdentifier("TasksPanel")
+
+        WeatherPanelView(viewModel: weatherVM)
+            .expandable(to: .weather)
+            .accessibilityIdentifier("WeatherPanel")
+
+        PhotoGalleryView(viewModel: photoVM)
+            .expandable(to: .photos)
+            .accessibilityIdentifier("PhotosPanel")
+
+        JamPanelView(viewModel: jamVM)
+            .expandable(to: .jam)
+            .accessibilityIdentifier("JamPanel")
+    }
+
+    // MARK: - Phone detail screens
+
+    /// One panel on its own, expanded (every event, taller lists), pushed from a card's chevron.
+    @ViewBuilder
+    private func phoneDetail(for section: AppSection) -> some View {
+        ScrollView {
+            Group {
+                switch section {
+                case .calendar: EventsPanelView(viewModel: viewModel.eventsVM)
+                case .location: LocationPanelView(viewModel: viewModel.locationVM)
+                case .tasks: TasksPanelView(viewModel: tasksVM)
+                case .weather: WeatherPanelView(viewModel: weatherVM)
+                case .photos: PhotoGalleryView(viewModel: photoVM)
+                case .jam: JamPanelView(viewModel: jamVM)
+                case .dashboard, .settings: EmptyView()
+                }
+            }
+            .environment(\.panelDensity, .expanded)
+            .padding(16)
+        }
+        .navigationTitle(section.title)
+        #if !os(macOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+            .background(Color.dashboardBackground.ignoresSafeArea())
+    }
+}
+
+// MARK: - expandable
+
+private extension View {
+    /// Adds a "show all" chevron to this panel's header that pushes `section` onto the enclosing
+    /// NavigationStack.
+    func expandable(to section: AppSection) -> some View {
+        environment(\.panelAccessory, AnyView(
+            NavigationLink(value: section) {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.secondaryLabel)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Show all \(section.title)")
+        ))
     }
 }
