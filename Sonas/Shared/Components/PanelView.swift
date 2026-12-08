@@ -13,7 +13,7 @@ enum PanelState<T> {
 // MARK: - Header accessory
 
 private struct PanelAccessoryKey: EnvironmentKey {
-    static let defaultValue: AnyView? = nil
+    static var defaultValue: AnyView? { nil }
 }
 
 extension EnvironmentValues {

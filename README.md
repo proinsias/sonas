@@ -42,8 +42,18 @@ uvx --from md-toc md_toc --in-place github -- README.md
 
 <!-- editorconfig-checker enable -->
 
-The layout adapts automatically: a single column on iPhone, three columns on iPad and Mac. iPad support includes sidebar
-navigation, keyboard shortcuts, pointer interaction, and multi-window multitasking.
+The layout adapts to each device:
+
+- **iPhone** — a glance-ordered single column (time and weather hero first); each card's chevron opens a full-screen
+  detail view. Landscape uses an adaptive grid.
+- **iPad and Mac** — a shared sidebar shell. The Dashboard is an adaptive grid; every other section shows one panel
+  expanded. Settings is a sidebar section (⌘,). iPad has an opt-in _Always-on display_ mode (screen stays on, with
+  burn-in protection) for wall mounting.
+- **Apple TV** — a glanceable home screen (clock and weather hero, photo slideshow, events, tasks, family, now
+  playing) that is fully navigable with the remote. The screensaver is disabled; a pixel shift and an ambient
+  animation protect the display.
+- **Apple Watch** — pages for time and weather, family and the next event, fed by the iPhone, plus complications.
+- **Appearance** — System, Light, Dark or Auto (light 07:00–19:00) on every platform except watchOS (dark only).
 
 ## Platform Support
 

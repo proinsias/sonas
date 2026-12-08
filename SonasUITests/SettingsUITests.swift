@@ -37,8 +37,9 @@ final class SettingsUITests: XCTestCase {
         let setLocationButton = app.buttons["Set Home Location"]
         XCTAssertTrue(setLocationButton.waitForExistence(timeout: 2))
 
-        // Close settings
-        app.buttons["Done"].tap()
+        // Close settings (iPad shows Settings inline in the split view, with no Done button)
+        let done = app.buttons["Done"]
+        if done.exists { done.tap() }
     }
 
     // MARK: - T094.2: Todoist token entry invokes TaskService.connectTodoist

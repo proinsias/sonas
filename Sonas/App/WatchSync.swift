@@ -80,6 +80,9 @@ import SwiftUI
         }
 
         private func push() {
+            // At launch the view models are still empty; sending that would replace the watch's last
+            // good snapshot with nothing. Wait until there is at least some location or weather data.
+            guard !locationVM.members.isEmpty || weatherVM.snapshot != nil else { return }
             WatchSync.shared.send(
                 WatchSnapshot.make(
                     members: locationVM.members,

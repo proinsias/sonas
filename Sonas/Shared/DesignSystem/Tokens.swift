@@ -52,7 +52,7 @@ enum PanelDensity {
 }
 
 private struct PanelDensityKey: EnvironmentKey {
-    static let defaultValue = PanelDensity.compact
+    static var defaultValue: PanelDensity { .compact }
 }
 
 extension EnvironmentValues {
