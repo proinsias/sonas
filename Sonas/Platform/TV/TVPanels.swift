@@ -90,7 +90,7 @@ struct TVEventsPanel: View {
             if isLoading, events.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if needsAuth {
-                TVPlaceholder(icon: Icon.connect, message: "Connect Google Calendar in the Sonas iPhone app")
+                TVPlaceholder(icon: Icon.connect, message: "Google Calendar isn't connected")
             } else if events.isEmpty {
                 TVPlaceholder(icon: "calendar.badge.checkmark", message: "Nothing scheduled")
             } else {

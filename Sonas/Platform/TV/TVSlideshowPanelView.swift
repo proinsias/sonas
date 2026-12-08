@@ -41,7 +41,7 @@ struct TVSlideshowPanelView: View {
         } else if vm.isLoading {
             ProgressView()
         } else {
-            TVPlaceholder(icon: Icon.photos, message: "Choose a shared album in the Sonas iPhone app")
+            TVPlaceholder(icon: Icon.photos, message: "No photos available")
         }
     }
 
