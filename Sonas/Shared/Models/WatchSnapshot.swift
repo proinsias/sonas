@@ -25,6 +25,7 @@ struct WatchSnapshot: Codable, Equatable, Sendable {
     struct Event: Codable, Equatable, Sendable {
         let title: String
         let start: Date
+        let end: Date
         let isAllDay: Bool
     }
 
@@ -45,42 +46,6 @@ struct WatchSnapshot: Codable, Equatable, Sendable {
 
     /// Key under which the encoded snapshot travels in the WatchConnectivity context dictionary.
     static let contextKey = "sonas.watch.snapshot"
-
-    // MARK: Building
-
-    /// Builds a snapshot from the iPhone's dashboard state.
-    /// The next event is the first not-yet-ended event, soonest first.
-    static func make(
-        members: [FamilyMember],
-        events: [CalendarEvent],
-        weather: WeatherSnapshot?,
-        useFahrenheit: Bool,
-        now: Date = .now
-    ) -> WatchSnapshot {
-        let next = events
-            .filter { $0.endDate > now }
-            .min { $0.startDate < $1.startDate }
-        return WatchSnapshot(
-            members: members.prefix(maxMembers).map {
-                Member(
-                    id: $0.id,
-                    name: $0.displayName,
-                    placeName: $0.location?.placeName,
-                    recordedAt: $0.location?.recordedAt
-                )
-            },
-            nextEvent: next.map { Event(title: $0.title, start: $0.startDate, isAllDay: $0.isAllDay) },
-            weather: weather.map {
-                Weather(
-                    temperatureCelsius: $0.temperature,
-                    symbolName: $0.conditionSymbolName,
-                    conditionDescription: $0.conditionDescription
-                )
-            },
-            useFahrenheit: useFahrenheit,
-            updatedAt: now
-        )
-    }
 
     // MARK: Coding
 

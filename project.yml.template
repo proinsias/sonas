@@ -45,6 +45,7 @@ targets:
           - '**/*.md'
           - 'Platform/TV/TVSonasApp.swift'
           - 'Platform/Watch/**'
+          - 'Platform/WatchComplications/**'
           - 'Platform/macOS/**'
     info:
       path: Sonas/Info.plist
@@ -172,6 +173,40 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.watch
+    entitlements:
+      path: WatchSonas/WatchSonas.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.sonas.watch
+    dependencies:
+      - target: SonasComplications
+  # ─── watchOS Complications (WidgetKit extension) ─────────────────────────────
+  # Reads the snapshot the watch app saves in the shared App Group (group.com.sonas.watch).
+  SonasComplications:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: '11.0'
+    sources:
+      - path: Sonas/Platform/WatchComplications
+      - path: Sonas/Shared/Models/WatchSnapshot.swift
+      - path: Sonas/Shared/Models/WatchSnapshotStorage.swift
+      - path: Sonas/Shared/Extensions/TemperatureFormat.swift
+    info:
+      path: WatchSonas/Complications-Info.plist
+      properties:
+        CFBundleDisplayName: Sonas
+        CFBundleShortVersionString: '$(MARKETING_VERSION)'
+        CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.watch.complications
+    entitlements:
+      path: WatchSonas/Complications.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.sonas.watch
   # ─── tvOS App ─────────────────────────────────────────────────────────────────
   TVSonas:
     type: application

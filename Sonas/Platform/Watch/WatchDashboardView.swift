@@ -162,7 +162,12 @@ struct WatchDashboardView: View {
                 .init(id: "1", name: "Alice", placeName: "Home", recordedAt: .now),
                 .init(id: "2", name: "Bob", placeName: "School", recordedAt: .now.addingTimeInterval(-3600))
             ],
-            nextEvent: .init(title: "Soccer practice", start: .now.addingTimeInterval(5400), isAllDay: false),
+            nextEvent: .init(
+                title: "Soccer practice",
+                start: .now.addingTimeInterval(5400),
+                end: .now.addingTimeInterval(9000),
+                isAllDay: false
+            ),
             weather: .init(temperatureCelsius: 21, symbolName: "cloud.sun.fill", conditionDescription: "Partly cloudy"),
             useFahrenheit: false,
             updatedAt: .now

@@ -57,6 +57,14 @@ struct WatchSnapshotTests {
     }
 
     @Test
+    func `next event carries its end time for complications`() {
+        let snap = WatchSnapshot.make(
+            members: [], events: [event("Soon", start: 600, length: 1800)], weather: nil, useFahrenheit: false, now: now
+        )
+        #expect(snap.nextEvent?.end == now.addingTimeInterval(2400))
+    }
+
+    @Test
     func `round trips through JSON`() throws {
         let snap = WatchSnapshot.make(
             members: [member("Alice", age: 10)], events: [event("Soon", start: 60)],
@@ -71,5 +79,43 @@ struct WatchSnapshotTests {
         #expect(!m.isStale(now: now.addingTimeInterval(299)))
         #expect(m.isStale(now: now.addingTimeInterval(300)))
         #expect(WatchSnapshot.Member(id: "b", name: "B", placeName: nil, recordedAt: nil).isStale(now: now))
+    }
+}
+
+@Suite("WatchSnapshotStorage")
+struct WatchSnapshotStorageTests {
+    private func makeDefaults() -> UserDefaults {
+        let name = "WatchSnapshotStorageTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    private let snapshot = WatchSnapshot(
+        members: [.init(id: "1", name: "Alice", placeName: "Home", recordedAt: Date(timeIntervalSince1970: 1))],
+        nextEvent: .init(
+            title: "Soccer",
+            start: Date(timeIntervalSince1970: 100),
+            end: Date(timeIntervalSince1970: 200),
+            isAllDay: false
+        ),
+        weather: .init(temperatureCelsius: 20, symbolName: "sun.max.fill", conditionDescription: "Clear"),
+        useFahrenheit: true,
+        updatedAt: Date(timeIntervalSince1970: 50)
+    )
+
+    @Test
+    func `saved snapshot loads back identically`() throws {
+        let defaults = makeDefaults()
+        WatchSnapshotStorage.save(try snapshot.encoded(), to: defaults)
+        #expect(WatchSnapshotStorage.load(from: defaults) == snapshot)
+    }
+
+    @Test
+    func `missing or corrupt data loads as nil`() {
+        let defaults = makeDefaults()
+        #expect(WatchSnapshotStorage.load(from: defaults) == nil)
+        WatchSnapshotStorage.save(Data("not json".utf8), to: defaults)
+        #expect(WatchSnapshotStorage.load(from: defaults) == nil)
     }
 }

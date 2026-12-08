@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import WatchConnectivity
+import WidgetKit
 
 // MARK: - WatchSnapshotStore
 
@@ -12,13 +13,11 @@ final class WatchSnapshotStore: NSObject {
     private(set) var snapshot: WatchSnapshot?
 
     private let defaults: UserDefaults
-    private static let defaultsKey = "sonas.watch.lastSnapshot"
 
-    init(defaults: UserDefaults = .standard) {
+    /// Persists to the App Group so the complications extension reads the same data.
+    init(defaults: UserDefaults = WatchSnapshotStorage.sharedDefaults) {
         self.defaults = defaults
-        if let data = defaults.data(forKey: Self.defaultsKey) {
-            snapshot = try? WatchSnapshot.decode(data)
-        }
+        snapshot = WatchSnapshotStorage.load(from: defaults)
         super.init()
     }
 
@@ -36,7 +35,9 @@ final class WatchSnapshotStore: NSObject {
               let decoded = try? WatchSnapshot.decode(data)
         else { return }
         snapshot = decoded
-        defaults.set(data, forKey: Self.defaultsKey)
+        WatchSnapshotStorage.save(data, to: defaults)
+        // Ask the system to refresh every complication on the watch face with the new data.
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
