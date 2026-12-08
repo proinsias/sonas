@@ -13,7 +13,7 @@ struct PhotoGalleryView: View {
     var body: some View {
         PanelView(title: "Photos", icon: Icon.photos) {
             content
-                .panelContentFrame()
+                .panelContentFrame(expandedScale: 2.6)
         }
         .task { await viewModel.load() }
         .sheet(isPresented: $isFullScreen) {
@@ -29,7 +29,7 @@ struct PhotoGalleryView: View {
     private var content: some View {
         if viewModel.isLoading {
             LoadingStateView(rows: 1, showsLargeBlock: true)
-                .panelContentFrame()
+                .panelContentFrame(expandedScale: 2.6)
         } else if let error = viewModel.error {
             ErrorStateView(error: error) { Task { await viewModel.reload() } }
         } else if viewModel.photos.isEmpty, viewModel.selectedAlbumName == nil {
@@ -56,7 +56,7 @@ struct PhotoGalleryView: View {
     private func carouselPhoto(for index: Int) -> some View {
         let photo = viewModel.photos[index]
         return AsyncPhotoView(photo: photo, viewModel: viewModel)
-            .panelContentFrame()
+            .panelContentFrame(expandedScale: 2.6)
             .clipped()
             .clipShape(RoundedRectangle(cornerRadius: 8))
     }

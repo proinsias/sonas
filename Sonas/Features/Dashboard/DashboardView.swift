@@ -31,8 +31,30 @@ struct DashboardView: View {
         _jamVM = State(initialValue: jamVM)
     }
 
+    /// macOS has no size classes (the environment values are nil there), but a Mac window is always
+    /// a regular-width, regular-height canvas.
+    private var isRegularWidth: Bool {
+        #if os(macOS)
+            true
+        #else
+            hSizeClass == .regular
+        #endif
+    }
+
+    private var isRegularHeight: Bool {
+        #if os(macOS)
+            true
+        #else
+            vSizeClass == .regular
+        #endif
+    }
+
+    /// Cards flow into as many columns as fit (2 on an iPad with the sidebar open, 3-4 on a wide
+    /// Mac window) instead of a fixed 3 that squeezed each card to ~220 pt.
+    private static let adaptiveColumns = [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 24, alignment: .top)]
+
     var body: some View {
-        if hSizeClass == .regular {
+        if isRegularWidth {
             // iPad Regular Width: Content is hosted in NavigationSplitView detail column
             dashboardContent
                 .navigationTitle("Sonas")
@@ -77,34 +99,30 @@ struct DashboardView: View {
 
     @ViewBuilder
     private var dashboardContent: some View {
-        switch (hSizeClass, vSizeClass) {
-        case (.regular, .regular):
-            // iPad / Mac — 3-column grid (research.md §Decision 8)
-            threeColumnLayout
-        case (.regular, .compact):
-            // iPhone landscape — 2-column
+        if isRegularWidth, isRegularHeight {
+            // iPad / Mac — adaptive multi-column grid (research.md §Decision 8)
+            wideLayout
+        } else if isRegularWidth {
+            // Large iPhone landscape — 2-column
             twoColumnLayout
-        default:
+        } else {
             // iPhone portrait — single column
             singleColumnLayout
         }
     }
 
-    // MARK: - Three-column grid (iPad / Mac)
+    // MARK: - Adaptive grid (iPad / Mac)
 
-    private var threeColumnLayout: some View {
+    private var wideLayout: some View {
         ScrollView {
-            LazyVGrid(
-                columns: [.init(.flexible()), .init(.flexible()), .init(.flexible())],
-                spacing: 24,
-            ) {
+            LazyVGrid(columns: Self.adaptiveColumns, spacing: 24) {
                 ClockPanelView()
                 LocationPanelView(viewModel: viewModel.locationVM).accessibilityIdentifier("LocationPanel")
                 EventsPanelView(viewModel: viewModel.eventsVM).accessibilityIdentifier("EventsPanel")
                 WeatherPanelView(viewModel: weatherVM).accessibilityIdentifier("WeatherPanel")
                 PhotoGalleryView(viewModel: photoVM).accessibilityIdentifier("PhotosPanel")
                 TasksPanelView(viewModel: tasksVM).accessibilityIdentifier("TasksPanel")
-                JamPanelView(viewModel: jamVM).gridCellColumns(2).accessibilityIdentifier("JamPanel")
+                JamPanelView(viewModel: jamVM).accessibilityIdentifier("JamPanel")
             }
             .padding(16)
         }

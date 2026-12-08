@@ -151,13 +151,3 @@ struct TVPlaceholder: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
-
-// MARK: - Units
-
-enum TVUnits {
-    /// "72°" in the user's chosen unit (no unit letter; the footer chip shows °C / °F).
-    static func temperature(_ celsius: Double, useFahrenheit: Bool) -> String {
-        let value = useFahrenheit ? celsius * 9 / 5 + 32 : celsius
-        return "\(Int(value.rounded()))°"
-    }
-}

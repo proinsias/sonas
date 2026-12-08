@@ -101,7 +101,7 @@ private struct TVWeatherCurrentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(TVUnits.temperature(snapshot.temperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
+                Text(TemperatureFormat.string(celsius: snapshot.temperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
                     .font(.system(size: 96, weight: .thin))
                 Image(systemName: snapshot.conditionSymbolName)
                     .font(.system(size: 48))
@@ -110,7 +110,7 @@ private struct TVWeatherCurrentView: View {
             Text(snapshot.conditionDescription)
                 .font(.title2)
                 .foregroundStyle(Color.secondaryLabel)
-            Text("Feels like \(TVUnits.temperature(snapshot.feelsLike, useFahrenheit: AppConfiguration.shared.useFahrenheit))")
+            Text("Feels like \(TemperatureFormat.string(celsius: snapshot.feelsLike, useFahrenheit: AppConfiguration.shared.useFahrenheit))")
                 .font(.headline)
                 .foregroundStyle(Color.secondaryLabel)
         }
@@ -184,10 +184,10 @@ private struct TVForecastDayView: View {
             Image(systemName: day.conditionSymbolName)
                 .font(.title)
                 .foregroundStyle(Color.accent)
-            Text(TVUnits.temperature(day.highTemperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
+            Text(TemperatureFormat.string(celsius: day.highTemperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
                 .font(.title2)
                 .fontWeight(.medium)
-            Text(TVUnits.temperature(day.lowTemperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
+            Text(TemperatureFormat.string(celsius: day.lowTemperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
                 .font(.headline)
                 .foregroundStyle(Color.secondaryLabel)
             if day.precipitationChance > 0.1 {

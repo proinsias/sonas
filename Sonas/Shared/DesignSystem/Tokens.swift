@@ -42,23 +42,58 @@ enum Layout {
     #endif
 }
 
+// MARK: - Panel density
+
+/// How much room a panel has. Dashboard cards are `.compact` (fixed-height summaries); a panel shown
+/// on its own on iPad or Mac (the detail column) is `.expanded` and shows everything it has.
+enum PanelDensity {
+    case compact
+    case expanded
+}
+
+private struct PanelDensityKey: EnvironmentKey {
+    static let defaultValue = PanelDensity.compact
+}
+
+extension EnvironmentValues {
+    var panelDensity: PanelDensity {
+        get { self[PanelDensityKey.self] }
+        set { self[PanelDensityKey.self] = newValue }
+    }
+}
+
 // MARK: - Dynamic-Type-aware panel height
 
 /// Gives panel content a height that grows with Dynamic Type instead of a hard 200 pt clip.
+/// In an `.expanded` panel the height is multiplied by `expandedScale`, or released to its natural
+/// height (with the base as a minimum) when `expandedScale` is nil.
 private struct PanelContentHeight: ViewModifier {
     @ScaledMetric(relativeTo: .body) private var height = Layout.panelContentHeight
+    @Environment(\.panelDensity) private var density
+    let expandedScale: CGFloat?
 
     func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-            .clipped()
+        switch (density, expandedScale) {
+        case let (.expanded, scale?):
+            content
+                .frame(maxWidth: .infinity, minHeight: height * scale, maxHeight: height * scale)
+                .clipped()
+        case (.expanded, nil):
+            content
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+        case (.compact, _):
+            content
+                .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+                .clipped()
+        }
     }
 }
 
 extension View {
-    /// Standard fixed-height content area for a panel. Replaces the literal
-    /// `.frame(minHeight: 200, maxHeight: 200)` previously copied into each panel.
-    func panelContentFrame() -> some View {
-        modifier(PanelContentHeight())
+    /// Standard content area for a panel: fixed height when compact, roomier when expanded.
+    /// Replaces the literal `.frame(minHeight: 200, maxHeight: 200)` previously copied into each panel.
+    /// - Parameter expandedScale: Height multiplier in `.expanded` density; nil = natural height.
+    func panelContentFrame(expandedScale: CGFloat? = nil) -> some View {
+        modifier(PanelContentHeight(expandedScale: expandedScale))
     }
 }

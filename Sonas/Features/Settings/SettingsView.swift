@@ -8,6 +8,9 @@ struct SettingsView: View {
     var eventsVM: EventsViewModel
     var jamVM: JamViewModel
     var photoVM: PhotoViewModel
+    /// True when shown inline in a split-view detail column (iPad / Mac) rather than as a sheet:
+    /// there is nothing to dismiss, so the "Done" button is hidden.
+    var embedded = false
 
     @State private var config = AppConfiguration.shared
     @State private var isSearchingLocation: Bool = false
@@ -37,8 +40,10 @@ struct SettingsView: View {
                 .toolbar {
                     #if !os(macOS)
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("Done") { dismiss() }
-                                .accessibilityInfo("Done", hint: "Close settings")
+                            if !embedded {
+                                Button("Done") { dismiss() }
+                                    .accessibilityInfo("Done", hint: "Close settings")
+                            }
                         }
                     #endif
                 }

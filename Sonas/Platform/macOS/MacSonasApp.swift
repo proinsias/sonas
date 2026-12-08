@@ -23,7 +23,7 @@ struct MacSonasApp: App {
                 }
         }
         .defaultSize(width: 1200, height: 800)
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
         .commands {
             MacSonasCommands()
         }
@@ -31,6 +31,7 @@ struct MacSonasApp: App {
         MenuBarExtra("Sonas", systemImage: "house.fill") {
             MacMenuBarPopoverView()
                 .environment(menuBarState)
+                .sonasAppearance()
         }
         .menuBarExtraStyle(.window)
     }

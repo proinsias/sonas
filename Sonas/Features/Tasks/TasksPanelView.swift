@@ -8,7 +8,7 @@ struct TasksPanelView: View {
     var body: some View {
         PanelView(title: "Tasks", icon: Icon.tasks, lastUpdated: viewModel.lastUpdated) {
             content
-                .panelContentFrame()
+                .panelContentFrame(expandedScale: 2.6)
         }
         .task { await viewModel.start() }
         .onDisappear { viewModel.stop() }

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct EventsPanelView: View {
     @State var viewModel: EventsViewModel
+    @Environment(\.panelDensity) private var density
 
     var body: some View {
         PanelView(title: "Events", icon: Icon.calendar) {
@@ -29,11 +30,11 @@ struct EventsPanelView: View {
         }
     }
 
-    // MARK: - Event list (max 3 shown)
+    // MARK: - Event list (max 3 on the dashboard card; everything when expanded)
 
     private var eventList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(viewModel.events.prefix(3)) { event in
+            ForEach(density == .expanded ? viewModel.events : Array(viewModel.events.prefix(3))) { event in
                 EventRow(event: event)
                     .eventRowContextMenu(event: event)
             }

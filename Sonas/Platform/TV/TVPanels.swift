@@ -47,7 +47,7 @@ struct TVHeroPanel: View {
                     .font(.system(size: 84))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Layout.spacingXS) {
-                    Text(TVUnits.temperature(snapshot.temperature, useFahrenheit: useFahrenheit))
+                    Text(TemperatureFormat.string(celsius: snapshot.temperature, useFahrenheit: useFahrenheit))
                         .font(.system(size: 88, weight: .light, design: .rounded))
                         .foregroundStyle(Color.panelForeground)
                     Text(snapshot.conditionDescription)
@@ -56,8 +56,8 @@ struct TVHeroPanel: View {
                         .lineLimit(1)
                     if let today = vm.forecast.first {
                         Text(
-                            "H \(TVUnits.temperature(today.highTemperature, useFahrenheit: useFahrenheit))"
-                                + "  L \(TVUnits.temperature(today.lowTemperature, useFahrenheit: useFahrenheit))"
+                            "H \(TemperatureFormat.string(celsius: today.highTemperature, useFahrenheit: useFahrenheit))"
+                                + "  L \(TemperatureFormat.string(celsius: today.lowTemperature, useFahrenheit: useFahrenheit))"
                         )
                         .font(.callout)
                         .foregroundStyle(Color.secondaryLabel)
