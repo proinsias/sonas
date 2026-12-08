@@ -29,8 +29,8 @@ Represents the track currently playing on Spotify, decoded from the Spotify Web 
 
 ### `TVDeviceAuthState`
 
-> **Unused (2026-12):** Google's device flow doesn't allow the Calendar scope; the TV uses the keychain handoff
-> (`GoogleCredentialStore`) instead. Kept for reference.
+> **Removed (2026-12):** Google's device flow doesn't allow the Calendar scope; the TV uses the keychain handoff
+> (`GoogleCredentialStore`) instead. The type no longer exists; this entry is kept for history.
 
 State machine for the OAuth 2.0 Device Authorization Grant flow.
 
@@ -100,7 +100,7 @@ Implemented by `TVSpotifyReadService` (production) and `TVSpotifyReadServiceMock
 
 ## State Transitions
 
-### `TVDeviceAuthState` Flow
+### `TVDeviceAuthState` Flow (removed — history only)
 
 ```
 .idle

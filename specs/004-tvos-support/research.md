@@ -27,8 +27,8 @@ not accessible on Apple TV regardless of approach.
 > signs in with Google Sign-In (which supports the scope) and publishes the refresh token to an iCloud-synchronizable
 > keychain item in a shared access group; `TVCalendarService` exchanges it for access tokens via
 > `GoogleAccessTokenProvider` (refresh needs no client secret for an iOS client). The original "credential sharing via
-> iCloud Keychain" alternative is therefore now the chosen option. `TVDeviceAuthFlow`/`TVDeviceAuthView` remain in the
-> tree but are unused.
+> iCloud Keychain" alternative is therefore now the chosen option. The device-flow code (`TVDeviceAuthFlow`,
+> `TVDeviceAuthView`) has been deleted.
 
 ### Original decision (superseded): OAuth 2.0 Device Authorization Grant
 

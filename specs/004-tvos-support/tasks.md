@@ -255,8 +255,8 @@ compiled or run in CI; verify on real hardware.
 - [x] T040 Google Calendar on tvOS via keychain handoff: `Sonas/Shared/Security/SharedKeychain.swift` (iCloud-synchronizable
       items in the shared access group), `GoogleCredentials.swift` (`GoogleCredentialStore`, `GoogleAccessTokenProvider`),
       iOS/Mac `CalendarService` publishes the refresh token, `GoogleCalendarClient.fetchEvents(from:to:)` mints tokens,
-      `TVCalendarService` reads connection state from the keychain. Replaces T012–T014. `TVDeviceAuthFlow`/`TVDeviceAuthView`
-      are unused and can be deleted together with `TVDeviceAuthFlowTests`.
+      `TVCalendarService` reads connection state from the keychain. Replaces T012–T014. The unused device-flow code
+      (`TVDeviceAuthFlow`, `TVDeviceAuthView`, `TVDeviceAuthFlowTests`) has been deleted.
 - [x] T041 tvOS shell rework: `TVShellView`, `TVComponents`, `TVPanels`, `TVTasksViews`; adaptive light/dark palette
       with Auto-by-time-of-day; Theme and °C/°F chips on the home screen.
 - [x] T042 Todoist on tvOS: `TasksViewModel`/`TodoistService` compiled into the TV target; token arrives through the

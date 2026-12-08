@@ -19,7 +19,8 @@ Two platform constraints drive the only new service implementations:
 
 Google Calendar on tvOS reuses the refresh token the iPhone/Mac app publishes to the shared iCloud Keychain
 (`GoogleCredentialStore` + `GoogleAccessTokenProvider`); the OAuth device flow (`TVDeviceAuthFlow`, `TVDeviceAuthView`)
-is **not used** because Google's device flow does not allow the Calendar scope. All other services (WeatherKit, PhotoKit, CloudKit location) are available on tvOS and are reused
+was **removed** because Google's device flow does not allow the Calendar scope. All other services (WeatherKit,
+PhotoKit, CloudKit location) are available on tvOS and are reused
 without modification.
 
 ## Technical Context
@@ -49,8 +50,8 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 ### Pre-Research Check
 
 - [x] **I. Code Quality**: Each new file has a single, clear responsibility: `TVShell` (layout coordinator),
-      `TVCalendarService` (Google REST calendar), `TVSpotifyReadService` (Spotify REST read), `TVDeviceAuthFlow` (OAuth
-      device grant state machine), `TVDeviceAuthView` (code display UI), `TVSlideshowPanelView` (auto-advancing photo),
+      `TVCalendarService` (Google REST calendar), `TVSpotifyReadService` (Spotify REST read), `GoogleAccessTokenProvider`
+      (refresh-token exchange), `TVSlideshowPanelView` (auto-advancing photo),
       `TVTopShelfExtension` (home screen shelf). No new external packages. All public surfaces explicitly typed.
 
 - [x] **II. Test-First**: Acceptance tests identified for all 4 user stories (`TVSonasUITests`: live data on dashboard,
@@ -110,8 +111,6 @@ Sonas/Platform/TV/
 ├── TVSlideshowPanelView.swift        (new — TimelineView auto-advancing photo slideshow)
 ├── TVCalendarService.swift           (new — Google REST-only calendar for tvOS)
 ├── TVSpotifyReadService.swift        (new — Spotify Web API polling, read-only)
-├── TVDeviceAuthFlow.swift            (new — OAuth 2.0 device grant; UNUSED, see research Decision 2)
-├── TVDeviceAuthView.swift            (new — on-screen code + URL display; UNUSED)
 ├── TVAlbumPickerView.swift           (new — per-TV photo album choice)
 ├── TVTasksViews.swift                (new — Todoist tile, detail and token fallback)
 └── (shared) Sonas/Shared/Security/   SharedKeychain, GoogleCredentials
