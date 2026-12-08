@@ -15,6 +15,7 @@ struct MacSonasApp: App {
     var body: some Scene {
         WindowGroup(id: "main") {
             MacShell()
+                .sonasAppearance()
                 .environment(menuBarState)
                 .accessibilityIdentifier("main")
                 .onReceive(NotificationCenter.default.publisher(for: .sonasWindowOpenRequested)) { _ in

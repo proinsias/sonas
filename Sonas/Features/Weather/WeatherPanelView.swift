@@ -15,8 +15,7 @@ struct WeatherPanelView: View {
             lastUpdated: viewModel.lastUpdated,
         ) {
             content
-                .frame(maxWidth: .infinity, minHeight: 200, maxHeight: 200)
-                .clipped()
+                .panelContentFrame()
         }
         .task { await viewModel.start() }
         .onDisappear { viewModel.stop() }

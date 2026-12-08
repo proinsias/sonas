@@ -38,18 +38,18 @@ struct PanelView<Content: View>: View {
             panelHeader
             Divider().background(Color.divider)
             content()
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.horizontal, Layout.panelPadding)
+                .padding(.vertical, Layout.spacingM)
         }
         .background(Color.panelBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .clipShape(RoundedRectangle(cornerRadius: Layout.panelCornerRadius))
         .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 4)
         .panelHoverEffect()
         .accessibilityPanel(label: title)
     }
 
     private var panelHeader: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Layout.spacingS) {
             Image(systemName: icon)
                 .font(.system(.body, design: .default).weight(.medium))
                 .foregroundStyle(Color.accent)
@@ -68,8 +68,8 @@ struct PanelView<Content: View>: View {
                     .accessibilityLabel("Last updated \(lastUpdated.formatted(.relative(presentation: .named)))")
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Layout.panelPadding)
+        .padding(.vertical, Layout.spacingM)
     }
 }
 

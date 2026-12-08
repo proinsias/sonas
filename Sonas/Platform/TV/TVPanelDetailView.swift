@@ -157,7 +157,7 @@ private struct TVWeatherMetric: View {
                 .foregroundStyle(Color.accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                    .font(.caption)
+                    .font(.rowDetail)
                     .foregroundStyle(.secondary)
                 Text(value)
                     .font(.subheadline)
@@ -186,11 +186,11 @@ private struct TVForecastDayView: View {
                 .foregroundStyle(.secondary)
             if day.precipitationChance > 0.1 {
                 Text("\(Int(day.precipitationChance * 100))%")
-                    .font(.caption)
+                    .font(.rowDetail)
                     .foregroundStyle(.blue)
             } else {
                 Text(" ")
-                    .font(.caption)
+                    .font(.rowDetail)
             }
         }
         .frame(maxWidth: .infinity)
@@ -260,7 +260,7 @@ private struct TVCalendarEventRow: View {
                 }
                 if !event.attendees.isEmpty {
                     Text(event.attendees.prefix(3).joined(separator: ", "))
-                        .font(.caption)
+                        .font(.rowDetail)
                         .foregroundStyle(.secondary)
                 }
             }

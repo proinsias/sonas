@@ -12,6 +12,7 @@ struct SonasApp: App {
     var body: some Scene {
         WindowGroup {
             AdaptiveRootView()
+                .sonasAppearance()
                 .onOpenURL { url in
                     // Google OAuth redirect (com.googleusercontent.apps.* scheme)
                     GIDSignIn.sharedInstance.handle(url)

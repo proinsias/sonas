@@ -8,8 +8,7 @@ struct TasksPanelView: View {
     var body: some View {
         PanelView(title: "Tasks", icon: Icon.tasks, lastUpdated: viewModel.lastUpdated) {
             content
-                .frame(maxWidth: .infinity, minHeight: 200, maxHeight: 200)
-                .clipped()
+                .panelContentFrame()
         }
         .task { await viewModel.start() }
         .onDisappear { viewModel.stop() }
@@ -149,11 +148,11 @@ private struct ToastView: View {
         HStack {
             Text(message)
                 .font(.caption)
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onStatusFill)
             Spacer()
             Button("Dismiss", action: onDismiss)
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onStatusFill)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

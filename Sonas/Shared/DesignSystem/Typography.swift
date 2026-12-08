@@ -8,8 +8,13 @@ import SwiftUI
 extension Font {
     // MARK: Panel titles
 
-    /// Large title for panel headers (e.g., "Weather", "Tasks")
-    static let panelTitle: Font = .title2.weight(.semibold)
+    /// Title for panel headers (e.g., "Weather", "Tasks").
+    /// tvOS text styles are already ~2x phone sizes, so a smaller style keeps headers proportionate.
+    #if os(tvOS)
+        static let panelTitle: Font = .title3.weight(.semibold)
+    #else
+        static let panelTitle: Font = .title2.weight(.semibold)
+    #endif
 
     /// Section header within a panel
     static let sectionHeader: Font = .headline
@@ -27,14 +32,28 @@ extension Font {
 
     // MARK: Body and labels
 
-    /// Standard body text for event titles, task names, member names
-    static let body: Font = .body
+    // NOTE: the previous `Font.body` and `Font.caption` redeclarations here simply aliased the
+    // SwiftUI styles of the same name (`static let body: Font = .body`), which shadows the system
+    // member and is self-referential. They are removed; `.font(.body)` / `.font(.caption)` now
+    // resolve to SwiftUI directly. Use the semantic tokens below for new code.
 
-    /// Secondary descriptive text (e.g., "at home", "due tomorrow")
-    static let caption: Font = .caption
+    /// Primary row text (event titles, task names, member names).
+    static let rowTitle: Font = .body
 
-    /// Fine print — timestamps, "Last updated" badges
-    static let timestamp: Font = .caption2
+    /// Secondary row text (due dates, locations, times). Never smaller than `.callout` on tvOS:
+    /// Apple's guidance for 10-foot UI is ~29 pt minimum for anything meant to be read.
+    #if os(tvOS)
+        static let rowDetail: Font = .callout
+    #else
+        static let rowDetail: Font = .caption
+    #endif
+
+    /// Fine print — timestamps, "Last updated" badges.
+    #if os(tvOS)
+        static let timestamp: Font = .footnote
+    #else
+        static let timestamp: Font = .caption2
+    #endif
 
     // MARK: Interactive elements
 

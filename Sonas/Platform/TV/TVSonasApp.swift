@@ -10,6 +10,7 @@ struct TVSonasApp: App {
     var body: some Scene {
         WindowGroup {
             TVDashboardView()
+                .sonasAppearance()
         }
     }
 }

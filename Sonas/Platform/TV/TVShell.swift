@@ -211,7 +211,7 @@ struct TVShellView: View {
 
 private struct TVClockPanel: View {
     var body: some View {
-        PanelView(title: "Now", icon: "clock") {
+        PanelView(title: "Now", icon: Icon.clock) {
             TimelineView(.everyMinute) { ctx in
                 VStack(spacing: 8) {
                     Text(ctx.date, format: .dateTime.hour().minute())
@@ -230,7 +230,7 @@ private struct TVWeatherPanel: View {
     let vm: WeatherViewModel
 
     var body: some View {
-        PanelView(title: "Weather", icon: "cloud.sun.fill", lastUpdated: vm.liveDataFailed ? vm.lastUpdated : nil) {
+        PanelView(title: "Weather", icon: Icon.weather, lastUpdated: vm.liveDataFailed ? vm.lastUpdated : nil) {
             if let snapshot = vm.snapshot {
                 VStack(spacing: 4) {
                     Text("\(Int(snapshot.temperature.rounded()))°")
@@ -264,16 +264,16 @@ private struct TVEventsPanel: View {
     let onRetry: () -> Void
 
     var body: some View {
-        PanelView(title: "Coming Up", icon: "calendar", lastUpdated: isFetchFailed ? lastUpdated : nil) {
+        PanelView(title: "Coming Up", icon: Icon.calendar, lastUpdated: isFetchFailed ? lastUpdated : nil) {
             if isLoading {
                 ProgressView()
             } else if needsAuth {
                 Text("Connect Google Calendar")
-                    .font(.caption)
+                    .font(.rowDetail)
                     .foregroundStyle(.secondary)
             } else if events.isEmpty {
                 Text("No upcoming events")
-                    .font(.caption)
+                    .font(.rowDetail)
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
@@ -292,7 +292,7 @@ private struct TVEventsPanel: View {
 
 private struct TVTasksPanel: View {
     var body: some View {
-        PanelView(title: "Tasks", icon: "checklist") {
+        PanelView(title: "Tasks", icon: Icon.tasks) {
             Text("—")
                 .font(.title)
                 .foregroundStyle(.secondary)
@@ -304,7 +304,7 @@ private struct TVLocationPanel: View {
     let vm: LocationViewModel
 
     var body: some View {
-        PanelView(title: "Family", icon: "location.fill") {
+        PanelView(title: "Family", icon: Icon.location) {
             if vm.isLoading {
                 ProgressView()
             } else if vm.members.isEmpty {
@@ -316,7 +316,7 @@ private struct TVLocationPanel: View {
                     ForEach(vm.members.prefix(3)) { member in
                         HStack(spacing: 6) {
                             Image(systemName: member.isStale ? "location.slash" : "location.fill")
-                                .font(.caption)
+                                .font(.rowDetail)
                                 .foregroundStyle(member.isStale ? .secondary : Color.accent)
                             Text(member.displayName)
                                 .font(.subheadline)
@@ -356,7 +356,7 @@ private struct TVSpotifyJamPanel: View {
     let track: TVCurrentTrack?
 
     var body: some View {
-        PanelView(title: "Now Playing", icon: "music.note") {
+        PanelView(title: "Now Playing", icon: Icon.jam) {
             if let track {
                 HStack(spacing: 12) {
                     AsyncImage(url: track.albumArtURL) { phase in

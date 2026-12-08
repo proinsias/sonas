@@ -25,7 +25,7 @@ struct ErrorStateView: View {
                     .multilineTextAlignment(.center)
 
                 Text(error.message)
-                    .font(.caption)
+                    .font(.rowDetail)
                     .foregroundStyle(Color.secondaryLabel)
                     .multilineTextAlignment(.center)
             }
