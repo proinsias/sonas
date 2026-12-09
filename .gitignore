@@ -84,5 +84,11 @@ Sonas/Info.plist
 Sonas.xcodeproj/
 WatchSonas/Info.plist
 TVSonas/Info.plist
+# XcodeGen output that CI regenerates (it holds each developer's own bundle prefix)
+MacSonas/MacSonas.entitlements
+WatchSonas/*.entitlements
+WatchSonas/Complications-Info.plist
+SonasShareExtension/Info.plist
+SonasShareExtension/SonasShareExtension.entitlements
 .mise.local.toml
 Sonas/GoogleService-Info.plist
