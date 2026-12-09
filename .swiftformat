@@ -2,3 +2,4 @@
 --max-width 120
 --wraparguments before-first
 --disable trailingCommas,wrapMultilineStatementBraces
+--modifierorder override,nonisolated,private,fileprivate,internal,public,static,final

@@ -4,7 +4,7 @@ import TVServices
 // MARK: - TopShelfContentProvider (T032)
 
 final class TopShelfContentProvider: TVTopShelfContentProvider {
-    private nonisolated(unsafe) static let userDefaults = UserDefaults(suiteName: "group.com.sonas.topshelf")
+    nonisolated(unsafe) private static let userDefaults = UserDefaults(suiteName: "group.com.sonas.topshelf")
 
     override func loadTopShelfContent(completionHandler: @escaping (TVTopShelfContent?) -> Void) {
         guard let snapshot = Self.readSnapshot(), !snapshot.isStale else {

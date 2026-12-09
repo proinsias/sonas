@@ -55,12 +55,14 @@ struct TVHeroPanel: View {
                         .foregroundStyle(Color.secondaryLabel)
                         .lineLimit(1)
                     if let today = vm.forecast.first {
-                        Text(
-                            "H \(TemperatureFormat.string(celsius: today.highTemperature, useFahrenheit: useFahrenheit))"
-                                + "  L \(TemperatureFormat.string(celsius: today.lowTemperature, useFahrenheit: useFahrenheit))"
+                        let high = TemperatureFormat.string(
+                            celsius: today.highTemperature,
+                            useFahrenheit: useFahrenheit
                         )
-                        .font(.callout)
-                        .foregroundStyle(Color.secondaryLabel)
+                        let low = TemperatureFormat.string(celsius: today.lowTemperature, useFahrenheit: useFahrenheit)
+                        Text("H \(high)  L \(low)")
+                            .font(.callout)
+                            .foregroundStyle(Color.secondaryLabel)
                     }
                 }
             }

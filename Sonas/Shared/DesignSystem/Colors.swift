@@ -134,24 +134,31 @@ extension Color {
 
 // MARK: - Hex parsing
 
+/// 0...1 sRGB components.
+struct RGBComponents {
+    let red: Double
+    let green: Double
+    let blue: Double
+}
+
 /// Parses "#RRGGBB" into 0...1 sRGB components. Invalid input yields black.
-func rgbComponents(fromHex hex: String) -> (red: Double, green: Double, blue: Double) {
+func rgbComponents(fromHex hex: String) -> RGBComponents {
     let digits = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
     var int: UInt64 = 0
     Scanner(string: digits).scanHexInt64(&int)
-    guard digits.count == 6 else { return (0, 0, 0) }
-    return (
-        Double((int >> 16) & 0xFF) / 255,
-        Double((int >> 8) & 0xFF) / 255,
-        Double(int & 0xFF) / 255
+    guard digits.count == 6 else { return RGBComponents(red: 0, green: 0, blue: 0) }
+    return RGBComponents(
+        red: Double((int >> 16) & 0xFF) / 255,
+        green: Double((int >> 8) & 0xFF) / 255,
+        blue: Double(int & 0xFF) / 255
     )
 }
 
 extension Color {
     /// Static sRGB colour from "#RRGGBB".
     init(hex: String) {
-        let c = rgbComponents(fromHex: hex)
-        self.init(red: c.red, green: c.green, blue: c.blue)
+        let rgb = rgbComponents(fromHex: hex)
+        self.init(red: rgb.red, green: rgb.green, blue: rgb.blue)
     }
 
     /// Colour that resolves to `theme.light` or `theme.dark` depending on the active appearance.
@@ -161,8 +168,8 @@ extension Color {
         #elseif canImport(AppKit)
             self.init(nsColor: NSColor(name: nil) { appearance in
                 let isLight = appearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
-                let c = rgbComponents(fromHex: isLight ? theme.light : theme.dark)
-                return NSColor(srgbRed: c.red, green: c.green, blue: c.blue, alpha: 1)
+                let rgb = rgbComponents(fromHex: isLight ? theme.light : theme.dark)
+                return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
             })
         #else
             // watchOS: dark only.
@@ -176,8 +183,8 @@ extension Color {
         /// Dynamic colour resolving per `userInterfaceStyle`; anything but `.light` gets the dark value.
         static func sonas(_ theme: ThemeHex) -> UIColor {
             UIColor { traits in
-                let c = rgbComponents(fromHex: traits.userInterfaceStyle == .light ? theme.light : theme.dark)
-                return UIColor(red: c.red, green: c.green, blue: c.blue, alpha: 1)
+                let rgb = rgbComponents(fromHex: traits.userInterfaceStyle == .light ? theme.light : theme.dark)
+                return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
             }
         }
     }

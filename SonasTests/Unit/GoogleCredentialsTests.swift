@@ -11,11 +11,11 @@ final class GoogleTokenURLProtocolStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var requestCount = 0
     nonisolated(unsafe) static var lastBody: String?
 
-    override class func canInit(with _: URLRequest) -> Bool {
+    override static func canInit(with _: URLRequest) -> Bool {
         true
     }
 
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
         request
     }
 
@@ -91,7 +91,7 @@ struct GoogleAccessTokenProviderTests {
     func `caches the token until shortly before expiry`() async throws {
         GoogleTokenURLProtocolStub.reset(json: #"{"access_token":"at-1","expires_in":3600}"#)
         let clock = ClockBox(Date(timeIntervalSince1970: 1_000_000))
-        let provider = makeProvider(now: { clock.value })
+        let provider = makeProvider { clock.value }
 
         _ = try await provider.accessToken()
         clock.value = clock.value.addingTimeInterval(1800)

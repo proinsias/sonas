@@ -44,7 +44,6 @@ enum AlbumCatalog {
 
     private static func item(for collection: PHAssetCollection) -> AlbumItem? {
         let count = PHAsset.fetchAssets(in: collection, options: nil).count
-        // swiftlint:disable:next empty_count
         guard count > 0, let title = collection.localizedTitle else { return nil } // SONAS-001
         return AlbumItem(id: collection.localIdentifier, name: title, count: count)
     }

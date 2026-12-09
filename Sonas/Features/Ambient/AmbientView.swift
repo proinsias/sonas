@@ -43,14 +43,14 @@ struct BurnInSchedule: Equatable {
 /// Smooth, never-repeating-for-long drift of a rectangle inside a container (a Lissajous path),
 /// used to move the ambient clock across the whole screen.
 enum AmbientMotion {
-    /// Top-left origin for `content` inside `container` at time `t` (seconds). Always fully
+    /// Top-left origin for `content` inside `container` at `time` (seconds). Always fully
     /// on-screen: 0 <= x <= container.width - content.width, likewise for y.
-    static func origin(at t: TimeInterval, container: CGSize, content: CGSize) -> CGPoint {
+    static func origin(at time: TimeInterval, container: CGSize, content: CGSize) -> CGPoint {
         let freeX = max(0, container.width - content.width)
         let freeY = max(0, container.height - content.height)
         // Different, incommensurate periods (in seconds) on each axis.
-        let px = 0.5 + 0.5 * sin(2 * .pi * t / 47)
-        let py = 0.5 + 0.5 * sin(2 * .pi * t / 31 + 1.3)
+        let px = 0.5 + 0.5 * sin(2 * .pi * time / 47)
+        let py = 0.5 + 0.5 * sin(2 * .pi * time / 31 + 1.3)
         return CGPoint(x: freeX * px, y: freeY * py)
     }
 }

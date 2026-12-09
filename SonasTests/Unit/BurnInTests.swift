@@ -32,10 +32,10 @@ struct BurnInTests {
     }
 
     @Test(arguments: [0.0, 1.0, 12.5, 47.0, 300.0, 86400.0])
-    func `ambient clock always stays fully on screen`(t: Double) {
+    func `ambient clock always stays fully on screen`(time: Double) {
         let container = CGSize(width: 1920, height: 1080)
         let content = CGSize(width: 520, height: 220)
-        let origin = AmbientMotion.origin(at: t, container: container, content: content)
+        let origin = AmbientMotion.origin(at: time, container: container, content: content)
         #expect(origin.x >= 0 && origin.x <= container.width - content.width)
         #expect(origin.y >= 0 && origin.y <= container.height - content.height)
     }
@@ -44,8 +44,8 @@ struct BurnInTests {
     func `ambient clock moves over time`() {
         let container = CGSize(width: 1920, height: 1080)
         let content = CGSize(width: 520, height: 220)
-        let a = AmbientMotion.origin(at: 0, container: container, content: content)
-        let b = AmbientMotion.origin(at: 10, container: container, content: content)
-        #expect(a != b)
+        let start = AmbientMotion.origin(at: 0, container: container, content: content)
+        let later = AmbientMotion.origin(at: 10, container: container, content: content)
+        #expect(start != later)
     }
 }

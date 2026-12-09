@@ -14,6 +14,11 @@ final class WeatherServiceMock: WeatherServiceProtocol, @unchecked Sendable {
 
     // MARK: Fixtures
 
+    /// Today at the given time; falls back to now if the calendar cannot compute it.
+    private static func today(hour: Int, minute: Int) -> Date {
+        Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now
+    }
+
     static let currentFixture = WeatherSnapshot(
         temperature: 18.5,
         feelsLike: 16.2,
@@ -27,22 +32,24 @@ final class WeatherServiceMock: WeatherServiceProtocol, @unchecked Sendable {
         pressureTrend: .steady,
         airQualityIndex: 42,
         aiqCategory: .good,
-        sunriseTime: Calendar.current.date(bySettingHour: 6, minute: 28, second: 0, of: .now)!,
-        sunsetTime: Calendar.current.date(bySettingHour: 20, minute: 14, second: 0, of: .now)!,
+        sunriseTime: Self.today(hour: 6, minute: 28),
+        sunsetTime: Self.today(hour: 20, minute: 14),
         moonPhase: .waxingGibbous,
         fetchedAt: .now,
     )
 
     static let forecastFixtures: [DayForecast] = (0 ..< 7).map { offset in
-        let date = Calendar.current.date(byAdding: .day, value: offset, to: .now)!
+        let date = Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now
+        let symbols = ["sun.max.fill", "cloud.sun.fill", "cloud.fill", "cloud.rain.fill"]
+        let descriptions = ["Sunny", "Partly Cloudy", "Cloudy", "Light Rain"]
         let dateStr = ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: date))
         return DayForecast(
             id: String(dateStr.prefix(10)),
             date: date,
             highTemperature: Double.random(in: 14 ... 22),
             lowTemperature: Double.random(in: 6 ... 13),
-            conditionSymbolName: ["sun.max.fill", "cloud.sun.fill", "cloud.fill", "cloud.rain.fill"].randomElement()!,
-            conditionDescription: ["Sunny", "Partly Cloudy", "Cloudy", "Light Rain"].randomElement()!,
+            conditionSymbolName: symbols.randomElement() ?? "sun.max.fill",
+            conditionDescription: descriptions.randomElement() ?? "Sunny",
             precipitationChance: Double.random(in: 0 ... 0.6),
         )
     }

@@ -58,7 +58,7 @@ enum SharedKeychain {
 
     /// Services already re-saved this launch (one-time migration of items stored by earlier
     /// versions without the shared group).
-    private nonisolated(unsafe) static var migrated: Set<String> = []
+    nonisolated(unsafe) private static var migrated: Set<String> = []
 
     /// Returns the stored value for `service`, searching the shared group first and then any
     /// copy this app can see.

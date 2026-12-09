@@ -51,7 +51,7 @@ import SwiftUI
             LoadingStateView(rows: 3)
         }
         PanelView(title: "Error", icon: Icon.tasks, tint: .tintTasks) {
-            ErrorStateView(error: .networkUnavailable, onRetry: {})
+            ErrorStateView(error: .networkUnavailable) {}
         }
         PanelView(title: "Empty", icon: Icon.jam, tint: .tintJam) {
             EmptyStateView("Connect Spotify", systemImage: Icon.connect, message: "Sign in to start a Jam.") {

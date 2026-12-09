@@ -12,15 +12,15 @@ struct DesignSystemTests {
     /// WCAG 2.1 relative luminance of an sRGB hex colour such as "#1A2B4A".
     private static func luminance(_ hex: String) -> Double {
         let rgb = rgbComponents(fromHex: hex)
-        let channels = [rgb.red, rgb.green, rgb.blue].map { c in
-            c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        let channels = [rgb.red, rgb.green, rgb.blue].map { channel in
+            channel <= 0.03928 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
     }
 
     /// WCAG contrast ratio between two hex colours (always >= 1).
-    static func contrast(_ a: String, _ b: String) -> Double {
-        let (hi, lo) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+    static func contrast(_ first: String, _ second: String) -> Double {
+        let (hi, lo) = (max(luminance(first), luminance(second)), min(luminance(first), luminance(second)))
         return (hi + 0.05) / (lo + 0.05)
     }
 
@@ -97,12 +97,15 @@ struct DesignSystemTests {
             let traits = UITraitCollection(userInterfaceStyle: style)
             let scheme: ColorScheme = style == .light ? .light : .dark
             let theme = Palette.panelBackground
-            var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
-            UIColor.sonas(theme).resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
+            var red: CGFloat = 0
+            var green: CGFloat = 0
+            var blue: CGFloat = 0
+            var alpha: CGFloat = 0
+            UIColor.sonas(theme).resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
             let expected = rgbComponents(fromHex: theme.hex(for: scheme))
-            #expect(abs(Double(r) - expected.red) < 0.002)
-            #expect(abs(Double(g) - expected.green) < 0.002)
-            #expect(abs(Double(b) - expected.blue) < 0.002)
+            #expect(abs(Double(red) - expected.red) < 0.002)
+            #expect(abs(Double(green) - expected.green) < 0.002)
+            #expect(abs(Double(blue) - expected.blue) < 0.002)
         }
     #endif
 }
@@ -112,16 +115,16 @@ struct AppearanceModeTests {
     private static func date(hour: Int) -> (Date, Calendar) {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
-        let d = cal.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: hour)) ?? .now
-        return (d, cal)
+        let day = cal.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: hour)) ?? .now
+        return (day, cal)
     }
 
     @Test
     func `fixed modes ignore the time`() {
-        let (d, cal) = Self.date(hour: 3)
-        #expect(AppearanceMode.system.colorScheme(at: d, calendar: cal) == nil)
-        #expect(AppearanceMode.light.colorScheme(at: d, calendar: cal) == .light)
-        #expect(AppearanceMode.dark.colorScheme(at: d, calendar: cal) == .dark)
+        let (day, cal) = Self.date(hour: 3)
+        #expect(AppearanceMode.system.colorScheme(at: day, calendar: cal) == nil)
+        #expect(AppearanceMode.light.colorScheme(at: day, calendar: cal) == .light)
+        #expect(AppearanceMode.dark.colorScheme(at: day, calendar: cal) == .dark)
     }
 
     @Test(arguments: [
@@ -134,8 +137,8 @@ struct AppearanceModeTests {
         (23, .dark)
     ])
     func `auto switches at 7am and 7pm`(hour: Int, expected: ColorScheme) {
-        let (d, cal) = Self.date(hour: hour)
-        #expect(AppearanceMode.auto.colorScheme(at: d, calendar: cal) == expected)
+        let (day, cal) = Self.date(hour: hour)
+        #expect(AppearanceMode.auto.colorScheme(at: day, calendar: cal) == expected)
     }
 
     @Test

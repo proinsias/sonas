@@ -108,9 +108,9 @@ struct WatchSnapshotTests {
 
     @Test
     func `staleness is computed at display time`() {
-        let m = WatchSnapshot.Member(id: "a", name: "A", placeName: "Home", recordedAt: now)
-        #expect(!m.isStale(now: now.addingTimeInterval(299)))
-        #expect(m.isStale(now: now.addingTimeInterval(300)))
+        let member = WatchSnapshot.Member(id: "a", name: "A", placeName: "Home", recordedAt: now)
+        #expect(!member.isStale(now: now.addingTimeInterval(299)))
+        #expect(member.isStale(now: now.addingTimeInterval(300)))
         #expect(WatchSnapshot.Member(id: "b", name: "B", placeName: nil, recordedAt: nil).isStale(now: now))
     }
 }

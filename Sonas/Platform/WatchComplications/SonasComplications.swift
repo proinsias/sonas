@@ -266,7 +266,7 @@ private struct FamilyView: View {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
                     Image(systemName: "person.2.fill").font(.caption).widgetAccentable()
-                    Text("\(entry.members.count(where: { !$0.isStale(now: entry.date) }))/\(entry.members.count)")
+                    Text("\(entry.members.count { !$0.isStale(now: entry.date) })/\(entry.members.count)")
                         .font(.caption.weight(.semibold))
                 }
             }

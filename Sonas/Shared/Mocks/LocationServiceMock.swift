@@ -54,6 +54,6 @@ final class LocationServiceMock: LocationServiceProtocol, @unchecked Sendable {
             id: "mock-carol",
             displayName: "Carol",
             location: nil, // Simulates "Location unavailable" state
-        ),
+        )
     ]
 }

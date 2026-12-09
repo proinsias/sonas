@@ -49,6 +49,6 @@ final class TaskServiceMock: TaskServiceProtocol, @unchecked Sendable {
             projectID: "proj-2", projectName: "Admin",
             due: nil, priority: .normal, isCompleted: false, isCompleting: false,
             createdAt: .now, orderIndex: 0
-        ),
+        )
     ]
 }
