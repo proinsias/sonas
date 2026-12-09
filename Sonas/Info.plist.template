@@ -52,11 +52,10 @@
     <string>Sonas shares your location with family members via CloudKit.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Sonas reads your iCloud Shared Album to display family photos.</string>
-    <!-- Replace YOUR_SPOTIFY_CLIENT_ID with the client ID from developer.spotify.com/dashboard -->
+    <!-- Replace YOUR_SPOTIFY_CLIENT_ID with the client ID from developer.spotify.com/dashboard,
+        and register the redirect URI sonas-spotify://callback for it. -->
     <key>SPTClientID</key>
     <string>YOUR_SPOTIFY_CLIENT_ID</string>
-    <key>SPTRedirectURL</key>
-    <string>sonas://spotify-callback</string>
     <key>BGTaskSchedulerPermittedIdentifiers</key>
     <array>
         <string>com.sonas.refresh</string>

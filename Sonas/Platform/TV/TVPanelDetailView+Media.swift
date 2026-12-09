@@ -184,10 +184,10 @@ struct TVPhotoDetailView: View {
     }
 }
 
-// MARK: - Jam Detail
+// MARK: - Now Playing Detail
 
-struct TVJamDetailView: View {
-    let track: TVCurrentTrack?
+struct TVNowPlayingDetailView: View {
+    let track: NowPlayingTrack?
 
     var body: some View {
         VStack(spacing: 32) {

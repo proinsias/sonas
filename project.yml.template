@@ -30,9 +30,6 @@ packages:
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     exactVersion: "7.1.0"
-  SpotifyiOS:
-    url: https://github.com/spotify/ios-sdk
-    exactVersion: "1.2.3"
 targets:
   # ─── Main iOS App ────────────────────────────────────────────────────────────
   Sonas:
@@ -65,11 +62,9 @@ targets:
         # through iCloud Keychain. See Sonas/Shared/Security/SharedKeychain.swift.
         SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
         GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
-        # Spotify — replace with your Spotify Client ID from developer.spotify.com/dashboard
+        # Spotify — replace with your Spotify Client ID from developer.spotify.com/dashboard, and
+        # register the redirect URI sonas-spotify://callback for it (see SpotifyConfig).
         SPTClientID: 'YOUR_SPOTIFY_CLIENT_ID'
-        SPTRedirectURL: 'sonas://spotify-callback'
-        LSApplicationQueriesSchemes:
-          - spotify
         # URL Schemes
         CFBundleURLTypes:
           - CFBundleURLSchemes:
@@ -124,8 +119,6 @@ targets:
     #       Sonas/Features/Location/CloudKitAvailability.swift.
     dependencies:
       - package: GoogleSignIn
-      - package: SpotifyiOS
-        platformFilter: ios
       # Embeds the watch app (and, through it, the complications extension) in the iOS app, so it
       # installs on the paired watch together with the iPhone app.
       - target: WatchSonas
@@ -232,7 +225,10 @@ targets:
         excludes:
           - 'Mocks/**'
           - '**/*.md'
-      - path: Sonas/Shared/Mocks/TVSpotifyReadServiceMock.swift
+      - path: Sonas/Shared/Mocks/NowPlayingServiceMock.swift
+      - path: Sonas/Features/NowPlaying
+        excludes:
+          - 'NowPlayingPanelView.swift'
       - path: Sonas/Shared/Mocks/WeatherServiceMock.swift
       - path: Sonas/Shared/Mocks/LocationServiceMock.swift
       - path: Sonas/Shared/Mocks/MockFixtures.swift
@@ -269,7 +265,9 @@ targets:
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
         NSPhotoLibraryUsageDescription: 'Sonas shows photos from the album you choose as a slideshow.'
-        # Same OAuth client as the iOS app: the TV refreshes the Google token the iPhone published.
+        # Same OAuth clients as the iOS app: the TV refreshes the Google and Spotify tokens the
+        # iPhone published.
+        SPTClientID: 'YOUR_SPOTIFY_CLIENT_ID'
         GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
         SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     settings:
@@ -348,7 +346,6 @@ targets:
       - path: Sonas/Shared
         excludes:
           - '**/*.md'
-          - 'Mocks/TVSpotifyReadServiceMock.swift'
       - path: MacSonas/Assets.xcassets
     info:
       path: MacSonas/Info.plist
@@ -359,6 +356,7 @@ targets:
         NSLocationWhenInUseUsageDescription: 'Sonas shows your family members on a map.'
         NSPhotoLibraryUsageDescription: 'Sonas reads your iCloud Shared Album to display family photos.'
         GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
+        SPTClientID: 'YOUR_SPOTIFY_CLIENT_ID'
         SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
         LSApplicationCategoryType: 'public.app-category.lifestyle'
         LSUIElement: false

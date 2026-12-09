@@ -46,16 +46,16 @@ final class PerformanceTests: XCTestCase {
         XCTAssertLessThan(elapsed, 0.5, "Weather view model load must complete within 500ms")
     }
 
-    // MARK: - T090.3: UI transition ≤ 100ms (JamViewModel state transition)
+    // MARK: - T090.3: UI transition ≤ 100ms (NowPlayingViewModel connect and refresh)
 
-    func test_jamStateTransition_isWithin500ms() async {
+    func test_nowPlayingConnectAndRefresh_isWithin500ms() async {
         let start = Date()
-        let vm = JamViewModel(service: JamServiceMock())
-        await vm.startJam()
-        await vm.endJam()
+        let vm = NowPlayingViewModel(service: NowPlayingServiceMock(connected: false))
+        await vm.connect { url, _ in url }
+        await vm.refresh()
         let elapsed = Date().timeIntervalSince(start)
 
         // Constitution §IV: ≤500ms UI interaction baseline (CI-safe; local targets ≤100ms)
-        XCTAssertLessThan(elapsed, 0.5, "Jam state transition must complete within 500ms")
+        XCTAssertLessThan(elapsed, 0.5, "Now Playing connect and refresh must complete within 500ms")
     }
 }

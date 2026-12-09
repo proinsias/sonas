@@ -28,10 +28,10 @@ struct TVPanelDetailView: View {
                 TVPhotoDetailView(vm: shell.photoVM)
                     .navigationTitle("Photos")
                     .accessibilityIdentifier("PhotoDetailView")
-            case .jam:
-                TVJamDetailView(track: shell.currentTrack)
+            case .nowPlaying:
+                TVNowPlayingDetailView(track: shell.nowPlayingVM.track)
                     .navigationTitle("Now Playing")
-                    .accessibilityIdentifier("JamDetailView")
+                    .accessibilityIdentifier("NowPlayingDetailView")
             case .tasks:
                 TVTasksDetailView(vm: shell.tasksVM)
                     .navigationTitle("Tasks")

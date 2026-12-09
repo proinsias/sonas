@@ -33,7 +33,7 @@ final class MacDashboardUITests: XCTestCase {
         let sidebar = app.outlines["Sidebar"].exists ? app.outlines["Sidebar"] : app.tables["Sidebar"]
         XCTAssertTrue(sidebar.waitForExistence(timeout: 5), "Sidebar should exist")
 
-        let sections = ["Dashboard", "Location", "Calendar", "Weather", "Tasks", "Photos", "Jam"]
+        let sections = ["Dashboard", "Location", "Calendar", "Weather", "Tasks", "Photos", "Now Playing"]
         for section in sections {
             XCTAssertTrue(sidebar.buttons[section].firstMatch.exists, "Section \(section) should exist in sidebar")
         }

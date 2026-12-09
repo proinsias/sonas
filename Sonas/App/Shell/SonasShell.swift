@@ -26,7 +26,7 @@ struct SonasShell: View {
     let weatherVM: WeatherViewModel
     let tasksVM: TasksViewModel
     let photoVM: PhotoViewModel
-    let jamVM: JamViewModel
+    let nowPlayingVM: NowPlayingViewModel
 
     @State private var config = AppConfiguration.shared
 
@@ -86,14 +86,14 @@ struct SonasShell: View {
                 weatherVM: weatherVM,
                 tasksVM: tasksVM,
                 photoVM: photoVM,
-                jamVM: jamVM,
+                nowPlayingVM: nowPlayingVM,
                 stackPath: nil
             )
         case .settings:
             SettingsView(
                 tasksVM: tasksVM,
                 eventsVM: dashboardVM.eventsVM,
-                jamVM: jamVM,
+                nowPlayingVM: nowPlayingVM,
                 photoVM: photoVM,
                 embedded: true
             )
@@ -108,8 +108,8 @@ struct SonasShell: View {
             panelDetail(section) { TasksPanelView(viewModel: tasksVM) }
         case .photos:
             panelDetail(section) { PhotoGalleryView(viewModel: photoVM) }
-        case .jam:
-            panelDetail(section) { JamPanelView(viewModel: jamVM) }
+        case .nowPlaying:
+            panelDetail(section) { NowPlayingPanelView(viewModel: nowPlayingVM) }
         }
     }
 

@@ -103,7 +103,7 @@ actor GoogleAccessTokenProvider {
         request.httpMethod = "POST"
         request.timeoutInterval = 20
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Self.formBody([
+        request.httpBody = OAuthForm.body([
             "client_id": clientID,
             "refresh_token": refreshToken,
             "grant_type": "refresh_token"
@@ -132,16 +132,5 @@ actor GoogleAccessTokenProvider {
     /// Drops the cached token (e.g. after the API answered 401) so the next call refreshes.
     func invalidate() {
         cached = nil
-    }
-
-    /// `application/x-www-form-urlencoded` body with every value percent-encoded.
-    static func formBody(_ fields: [String: String]) -> Data {
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._~")
-        let pairs = fields.keys.sorted().map { key -> String in
-            let value = fields[key]?.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
-            return "\(key)=\(value)"
-        }
-        return Data(pairs.joined(separator: "&").utf8)
     }
 }

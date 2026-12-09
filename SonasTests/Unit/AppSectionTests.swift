@@ -28,7 +28,7 @@ struct AppSectionTests {
         #expect(AppSection.weather.keyboardShortcut?.key == "4")
         #expect(AppSection.tasks.keyboardShortcut?.key == "5")
         #expect(AppSection.photos.keyboardShortcut?.key == "6")
-        #expect(AppSection.jam.keyboardShortcut?.key == "7")
+        #expect(AppSection.nowPlaying.keyboardShortcut?.key == "7")
         #expect(AppSection.settings.keyboardShortcut?.key == ",")
     }
 

@@ -9,7 +9,7 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
     case weather
     case tasks
     case photos
-    case jam
+    case nowPlaying
     case settings
 
     var id: String {
@@ -24,7 +24,7 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
         case .weather: "Weather"
         case .tasks: "Tasks"
         case .photos: "Photos"
-        case .jam: "Jam"
+        case .nowPlaying: "Now Playing"
         case .settings: "Settings"
         }
     }
@@ -37,7 +37,7 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
         case .weather: Icon.weather
         case .tasks: Icon.tasks
         case .photos: Icon.photos
-        case .jam: Icon.jam
+        case .nowPlaying: Icon.music
         case .settings: Icon.settings
         }
     }
@@ -52,7 +52,7 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
         case .weather: .tintWeather
         case .tasks: .tintTasks
         case .photos: .tintPhotos
-        case .jam: .tintJam
+        case .nowPlaying: .tintJam
         }
     }
 
@@ -65,7 +65,7 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
             case .weather: KeyboardShortcut("4", modifiers: .command)
             case .tasks: KeyboardShortcut("5", modifiers: .command)
             case .photos: KeyboardShortcut("6", modifiers: .command)
-            case .jam: KeyboardShortcut("7", modifiers: .command)
+            case .nowPlaying: KeyboardShortcut("7", modifiers: .command)
             case .settings: KeyboardShortcut(",", modifiers: .command)
             }
         }

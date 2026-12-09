@@ -45,8 +45,8 @@ final class TVDashboardUITests: XCTestCase {
             "TasksPanel should be visible on the dashboard"
         )
         XCTAssertTrue(
-            app.buttons["JamPanel"].waitForExistence(timeout: 5),
-            "JamPanel should be visible on the dashboard"
+            app.buttons["NowPlayingPanel"].waitForExistence(timeout: 5),
+            "NowPlayingPanel should be visible on the dashboard"
         )
         XCTAssertTrue(
             app.buttons["PhotosPanel"].waitForExistence(timeout: 5),

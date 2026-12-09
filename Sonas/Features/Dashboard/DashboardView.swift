@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - DashboardView (T041 + T093 toolbar button)
 
 // US1: single-column iPhone layout hosting ClockPanelView, LocationPanelView, EventsPanelView.
-// Additional panels (Weather T052, Tasks T060, Photos T068, Jam T076) are integrated in their
+// Additional panels (Weather T052, Tasks T060, Photos T068, Now Playing T076) are integrated in their
 // respective tasks. DashboardView changes MUST be serialised to avoid merge conflicts
 // (see tasks.md Notes — T041, T052, T060, T068, T076, T077, T093).
 
@@ -13,7 +13,7 @@ struct DashboardView: View {
     let weatherVM: WeatherViewModel
     let tasksVM: TasksViewModel
     let photoVM: PhotoViewModel
-    let jamVM: JamViewModel
+    let nowPlayingVM: NowPlayingViewModel
 
     /// The path of the phone `NavigationStack` this dashboard roots, or nil when `SonasShell`'s split
     /// view hosts it as a detail column (iPad / Mac).
@@ -84,7 +84,12 @@ struct DashboardView: View {
                         get: { viewModel.isShowingSettings },
                         set: { if !$0 { viewModel.hideSettings() } },
                     )) {
-                        SettingsView(tasksVM: tasksVM, eventsVM: viewModel.eventsVM, jamVM: jamVM, photoVM: photoVM)
+                        SettingsView(
+                            tasksVM: tasksVM,
+                            eventsVM: viewModel.eventsVM,
+                            nowPlayingVM: nowPlayingVM,
+                            photoVM: photoVM
+                        )
                     }
                     .onReceive(NotificationCenter.default.publisher(for: .sonasRefreshRequested)) { _ in
                         Task { await viewModel.refreshAll() }
@@ -120,7 +125,7 @@ struct DashboardView: View {
                 WeatherPanelView(viewModel: weatherVM).accessibilityIdentifier("WeatherPanel")
                 PhotoGalleryView(viewModel: photoVM).accessibilityIdentifier("PhotosPanel")
                 TasksPanelView(viewModel: tasksVM).accessibilityIdentifier("TasksPanel")
-                JamPanelView(viewModel: jamVM).accessibilityIdentifier("JamPanel")
+                NowPlayingPanelView(viewModel: nowPlayingVM).accessibilityIdentifier("NowPlayingPanel")
             }
             .padding(16)
         }
@@ -183,9 +188,9 @@ struct DashboardView: View {
             .expandable(to: .photos)
             .accessibilityIdentifier("PhotosPanel")
 
-        JamPanelView(viewModel: jamVM)
-            .expandable(to: .jam)
-            .accessibilityIdentifier("JamPanel")
+        NowPlayingPanelView(viewModel: nowPlayingVM)
+            .expandable(to: .nowPlaying)
+            .accessibilityIdentifier("NowPlayingPanel")
     }
 
     // MARK: - Phone detail screens
@@ -201,7 +206,7 @@ struct DashboardView: View {
                 case .tasks: TasksPanelView(viewModel: tasksVM)
                 case .weather: WeatherPanelView(viewModel: weatherVM)
                 case .photos: PhotoGalleryView(viewModel: photoVM)
-                case .jam: JamPanelView(viewModel: jamVM)
+                case .nowPlaying: NowPlayingPanelView(viewModel: nowPlayingVM)
                 case .dashboard, .settings: EmptyView()
                 }
             }

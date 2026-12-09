@@ -34,11 +34,11 @@ enum JamStatus: String, Equatable {
     case ended // Session over, QR removed
 }
 
-// MARK: - TVCurrentTrack
+// MARK: - NowPlayingTrack
 
-/// Represents the track currently playing on Spotify, decoded from the Spotify Web API
-/// `GET /v1/me/player/currently-playing` response. Used by TVSpotifyReadService on tvOS.
-struct TVCurrentTrack: Identifiable, Equatable {
+/// The track currently playing on Spotify, decoded from the Spotify Web API
+/// `GET /v1/me/player/currently-playing` response by `SpotifyNowPlayingService`.
+struct NowPlayingTrack: Identifiable, Equatable {
     let id: String
     let title: String
     let artistName: String

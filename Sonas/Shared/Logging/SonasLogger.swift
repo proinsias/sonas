@@ -17,7 +17,7 @@ enum SonasLogger {
     static let calendar = Logger(subsystem: subsystem, category: "calendar")
     static let tasks = Logger(subsystem: subsystem, category: "tasks")
     static let photos = Logger(subsystem: subsystem, category: "photos")
-    static let jam = Logger(subsystem: subsystem, category: "jam")
+    static let music = Logger(subsystem: subsystem, category: "music")
     static let cache = Logger(subsystem: subsystem, category: "cache")
     static let app = Logger(subsystem: subsystem, category: "app")
     static let ui = Logger(subsystem: subsystem, category: "ui")

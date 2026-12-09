@@ -26,7 +26,7 @@ struct RootLayoutTests {
         (.dashboard, []),
         (.settings, []),
         (.calendar, [.calendar]),
-        (.jam, [.jam])
+        (.nowPlaying, [.nowPlaying])
     ])
     func `selected section maps to the phone stack path`(selection: AppSection?, expected: [AppSection]) {
         #expect(RootLayout.stackPath(for: selection) == expected)

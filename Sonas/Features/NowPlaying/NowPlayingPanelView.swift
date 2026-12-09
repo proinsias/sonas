@@ -1,0 +1,126 @@
+import AuthenticationServices
+import SwiftUI
+
+// MARK: - NowPlayingPanelView
+
+/// What the family's Spotify account is playing (iPhone, iPad and Mac; Apple TV has its own tile).
+struct NowPlayingPanelView: View {
+    let viewModel: NowPlayingViewModel
+
+    @Environment(\.panelDensity) private var density
+
+    var body: some View {
+        PanelView(title: AppSection.nowPlaying.title, icon: Icon.music, tint: AppSection.nowPlaying.tint) {
+            content
+        }
+        // Cancelled when the panel leaves the screen, so revisiting never stacks a second loop.
+        .task { await viewModel.run() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !viewModel.isConfigured {
+            EmptyStateView(
+                "Spotify Not Set Up",
+                systemImage: Icon.music,
+                message: "Add a Spotify client ID to Sonas to see what's playing."
+            )
+        } else if !viewModel.isConnected {
+            EmptyStateView("Connect Spotify", systemImage: Icon.connect, message: "See what's playing on Spotify.") {
+                SpotifyConnectButton(viewModel: viewModel)
+                    .sonasProminentButton()
+            }
+        } else if viewModel.isLoading {
+            LoadingStateView(rows: 1)
+        } else if let track = viewModel.track {
+            trackRow(track)
+        } else if let error = viewModel.error {
+            EmptyStateView(error.title, systemImage: Icon.error, message: error.message, symbolTint: .errorRed) {
+                // Not retryable means Spotify revoked access: the fix is to connect again.
+                if !error.isRetryable {
+                    SpotifyConnectButton(viewModel: viewModel)
+                        .sonasProminentButton()
+                }
+            }
+        } else {
+            EmptyStateView("Nothing Playing", systemImage: Icon.music)
+        }
+    }
+
+    private var artworkSize: CGFloat {
+        density == .expanded ? 120 : 64
+    }
+
+    private func trackRow(_ track: NowPlayingTrack) -> some View {
+        HStack(spacing: Layout.spacingM) {
+            artwork(track.albumArtURL)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(track.title)
+                    .font(.rowTitle.weight(.semibold))
+                    .foregroundStyle(Color.panelForeground)
+                    .lineLimit(2)
+                Text(track.artistName)
+                    .font(.rowDetail)
+                    .foregroundStyle(Color.secondaryLabel)
+                    .lineLimit(1)
+                if !track.isPlaying {
+                    Text("Paused")
+                        .font(.rowDetail)
+                        .foregroundStyle(Color.secondaryLabel)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "\(track.isPlaying ? "Now playing" : "Paused"): \(track.title) by \(track.artistName)"
+        )
+    }
+
+    private func artwork(_ url: URL?) -> some View {
+        Group {
+            if let url {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.divider
+                }
+            } else {
+                ZStack {
+                    Color.divider
+                    Image(systemName: Icon.music).foregroundStyle(AppSection.nowPlaying.tint)
+                }
+            }
+        }
+        .frame(width: artworkSize, height: artworkSize)
+        .clipShape(RoundedRectangle(cornerRadius: Layout.spacingS, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - SpotifyConnectButton
+
+/// Opens Spotify's sign-in page in a system web sheet. Shared by the panel and Settings; style it
+/// at the call site.
+struct SpotifyConnectButton: View {
+    let viewModel: NowPlayingViewModel
+
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+
+    var body: some View {
+        Button("Connect Spotify") {
+            let session = webAuthenticationSession
+            Task {
+                await viewModel.connect { url, scheme in
+                    do {
+                        return try await session.authenticate(using: url, callbackURLScheme: scheme)
+                    } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                        throw CancellationError()
+                    }
+                }
+            }
+        }
+        .disabled(viewModel.isConnecting)
+        .accessibilityInfo("Connect Spotify", hint: "Sign in with your Spotify account")
+    }
+}

@@ -6,7 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     var tasksVM: TasksViewModel
     var eventsVM: EventsViewModel
-    var jamVM: JamViewModel
+    var nowPlayingVM: NowPlayingViewModel
     var photoVM: PhotoViewModel
     /// True when shown inline in a split-view detail column (iPad / Mac) rather than as a sheet:
     /// there is nothing to dismiss, so the "Done" button is hidden.
@@ -276,27 +276,30 @@ private extension SettingsView {
 
     var spotifySection: some View {
         Section("Spotify") {
-            if jamVM.isSpotifyConnected {
+            if !nowPlayingVM.isConfigured {
+                HStack {
+                    Image(systemName: "exclamationmark.circle")
+                        .foregroundStyle(Color.secondaryLabel)
+                        .accessibilityHidden(true)
+                    Text("Not set up: add a Spotify client ID")
+                        .foregroundStyle(Color.secondaryLabel)
+                }
+            } else if nowPlayingVM.isConnected {
                 HStack {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Color.successGreen)
                         .accessibilityHidden(true)
                     Text("Connected")
+                    Spacer()
+                    Button("Disconnect") {
+                        Task { await nowPlayingVM.disconnect() }
+                    }
+                    .foregroundStyle(Color.errorRed)
+                    .accessibilityInfo("Disconnect Spotify", hint: "Sign out of Spotify on every device")
                 }
-            } else if jamVM.isSpotifyInstalled {
-                Button("Connect Spotify") {
-                    Task { await jamVM.connectSpotify() }
-                }
-                .foregroundStyle(Color.accent)
-                .accessibilityInfo("Connect Spotify", hint: "Authenticate with your Spotify account to start jams")
             } else {
-                HStack {
-                    Image(systemName: "exclamationmark.circle")
-                        .foregroundStyle(Color.secondaryLabel)
-                        .accessibilityHidden(true)
-                    Text("Spotify app not installed")
-                        .foregroundStyle(Color.secondaryLabel)
-                }
+                SpotifyConnectButton(viewModel: nowPlayingVM)
+                    .foregroundStyle(Color.accent)
             }
         }
     }

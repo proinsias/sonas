@@ -20,7 +20,7 @@ struct SonasRootView: View {
     @State private var weatherVM = WeatherViewModel.makeDefault()
     @State private var tasksVM = TasksViewModel.makeDefault()
     @State private var photoVM = PhotoViewModel.makeDefault()
-    @State private var jamVM = JamViewModel.makeDefault()
+    @State private var nowPlayingVM = NowPlayingViewModel.makeDefault()
 
     private var layout: RootLayout {
         #if os(macOS)
@@ -50,7 +50,7 @@ struct SonasRootView: View {
                     weatherVM: weatherVM,
                     tasksVM: tasksVM,
                     photoVM: photoVM,
-                    jamVM: jamVM
+                    nowPlayingVM: nowPlayingVM
                 )
             case .stack:
                 DashboardView(
@@ -58,7 +58,7 @@ struct SonasRootView: View {
                     weatherVM: weatherVM,
                     tasksVM: tasksVM,
                     photoVM: photoVM,
-                    jamVM: jamVM,
+                    nowPlayingVM: nowPlayingVM,
                     stackPath: stackPath
                 )
             }

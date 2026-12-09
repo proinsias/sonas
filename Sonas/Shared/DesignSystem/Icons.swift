@@ -14,7 +14,7 @@ enum Icon {
     static let weather = "cloud.sun.fill"
     static let tasks = "checkmark.circle"
     static let photos = "photo.on.rectangle.angled"
-    static let jam = "music.note.list"
+    static let music = "music.note"
     static let settings = "gear"
 
     // MARK: Weather conditions
@@ -67,11 +67,8 @@ enum Icon {
     static let collapse = "arrow.down.right.and.arrow.up.left"
     static let connect = "link"
     static let disconnect = "link.badge.minus"
-    static let install = "arrow.down.app.fill"
 
     // MARK: Spotify
 
-    static let spotifyPlay = "play.fill"
-    static let spotifyStop = "stop.fill"
     static let spotifyQR = "qrcode"
 }

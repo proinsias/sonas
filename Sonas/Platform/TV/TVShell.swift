@@ -8,14 +8,13 @@ import SwiftUI
 @MainActor
 final class TVShell {
     private(set) var calendarEvents: [CalendarEvent] = []
-    private(set) var currentTrack: TVCurrentTrack?
     private(set) var isCalendarLoading = true
     private(set) var calendarNeedsAuth = false
     private(set) var calendarLastUpdated: Date?
     private(set) var calendarFetchFailed = false
 
     private let calendarService: TVCalendarServiceProtocol
-    let spotifyService: any TVSpotifyReadServiceProtocol
+    let nowPlayingVM: NowPlayingViewModel
     let weatherVM: WeatherViewModel
     let locationVM: LocationViewModel
     let photoVM: PhotoViewModel
@@ -23,14 +22,14 @@ final class TVShell {
 
     init(
         calendarService: TVCalendarServiceProtocol,
-        spotifyService: any TVSpotifyReadServiceProtocol,
+        nowPlayingVM: NowPlayingViewModel,
         weatherVM: WeatherViewModel,
         locationVM: LocationViewModel,
         photoVM: PhotoViewModel,
         tasksVM: TasksViewModel
     ) {
         self.calendarService = calendarService
-        self.spotifyService = spotifyService
+        self.nowPlayingVM = nowPlayingVM
         self.weatherVM = weatherVM
         self.locationVM = locationVM
         self.photoVM = photoVM
@@ -40,7 +39,6 @@ final class TVShell {
     static func makeDefault() -> TVShell {
         let useMockWeather = ProcessInfo.processInfo.environment["USE_MOCK_WEATHER"] == "1"
         let useMockCalendar = ProcessInfo.processInfo.environment["USE_MOCK_CALENDAR"] == "1"
-        let useMockJam = ProcessInfo.processInfo.environment["USE_MOCK_JAM"] == "1"
         let useMockLocation = ProcessInfo.processInfo.environment["USE_MOCK_LOCATION"] == "1"
 
         if useMockWeather || useMockLocation, AppConfiguration.shared.homeLocation == nil {
@@ -52,17 +50,13 @@ final class TVShell {
             ? TVCalendarServiceMock()
             : TVCalendarService()
 
-        let spotifyService: any TVSpotifyReadServiceProtocol = useMockJam
-            ? TVSpotifyReadServiceMock()
-            : TVSpotifyReadService()
-
         let locationVM = LocationViewModel(
             service: useMockLocation ? LocationServiceMock() : LocationService()
         )
 
         return TVShell(
             calendarService: calService,
-            spotifyService: spotifyService,
+            nowPlayingVM: NowPlayingViewModel.makeDefault(),
             weatherVM: WeatherViewModel.makeDefault(),
             locationVM: locationVM,
             photoVM: PhotoViewModel.makeDefault(),
@@ -115,8 +109,10 @@ final class TVShell {
         isCalendarLoading = false
     }
 
+    /// Apple TV can't sign in to Spotify; it reads the account connected on the iPhone, iPad or Mac
+    /// (the refresh token syncs through iCloud Keychain).
     func refreshNowPlaying() async {
-        currentTrack = try? await spotifyService.fetchCurrentlyPlaying()
+        await nowPlayingVM.refresh()
     }
 
     func writeTopShelfSnapshot() {
@@ -220,8 +216,8 @@ struct TVShellView: View {
             }
 
             HStack(spacing: Layout.gridSpacing) {
-                tile(.jam, id: "JamPanel") {
-                    TVNowPlayingPanel(track: shell.currentTrack)
+                tile(.nowPlaying, id: "NowPlayingPanel") {
+                    TVNowPlayingPanel(track: shell.nowPlayingVM.track, isConnected: shell.nowPlayingVM.isConnected)
                 }
                 preferenceChips
             }

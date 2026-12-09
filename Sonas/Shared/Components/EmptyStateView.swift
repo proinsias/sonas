@@ -14,7 +14,7 @@ import SwiftUI
 ///
 /// Usage:
 /// ```swift
-/// EmptyStateView("Connect Spotify", systemImage: Icon.connect, message: "Sign in to start a Jam.") {
+/// EmptyStateView("Connect Spotify", systemImage: Icon.connect, message: "See what's playing on Spotify.") {
 ///     Button("Connect") { ... }.sonasProminentButton()
 /// }
 /// ```

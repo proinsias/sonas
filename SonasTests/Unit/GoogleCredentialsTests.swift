@@ -152,7 +152,7 @@ struct GoogleAccessTokenProviderTests {
 
     @Test
     func `form body percent-encodes values and sorts keys`() {
-        let body = GoogleAccessTokenProvider.formBody(["b": "x y&z", "a": "1/2"])
+        let body = OAuthForm.body(["b": "x y&z", "a": "1/2"])
         #expect(String(data: body, encoding: .utf8) == "a=1%2F2&b=x%20y%26z")
     }
 }

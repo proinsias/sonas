@@ -185,7 +185,8 @@ struct TVLocationPanel: View {
 // MARK: - TVNowPlayingPanel
 
 struct TVNowPlayingPanel: View {
-    let track: TVCurrentTrack?
+    let track: NowPlayingTrack?
+    let isConnected: Bool
 
     var body: some View {
         HStack(spacing: Layout.spacingM) {
@@ -202,7 +203,7 @@ struct TVNowPlayingPanel: View {
                         .lineLimit(1)
                 }
             } else {
-                Text("Nothing playing")
+                Text(isConnected ? "Nothing playing" : "Connect Spotify in Sonas on your iPhone")
                     .font(.rowDetail)
                     .foregroundStyle(Color.secondaryLabel)
             }
@@ -212,7 +213,10 @@ struct TVNowPlayingPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.panelBackground)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(track.map { "Now playing: \($0.title) by \($0.artistName)" } ?? "Nothing playing")
+        .accessibilityLabel(
+            track.map { "Now playing: \($0.title) by \($0.artistName)" }
+                ?? (isConnected ? "Nothing playing" : "Spotify not connected")
+        )
     }
 
     private var artwork: some View {
@@ -226,7 +230,7 @@ struct TVNowPlayingPanel: View {
             } else {
                 ZStack {
                     Color.divider
-                    Image(systemName: Icon.jam).foregroundStyle(Color.accent)
+                    Image(systemName: Icon.music).foregroundStyle(Color.accent)
                 }
             }
         }

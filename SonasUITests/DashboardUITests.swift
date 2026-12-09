@@ -37,7 +37,7 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["WeatherPanel"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.otherElements["TasksPanel"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.otherElements["PhotosPanel"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.otherElements["JamPanel"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.otherElements["NowPlayingPanel"].waitForExistence(timeout: 2))
     }
 
     // MARK: - T080.2: All interactive controls reachable via keyboard on Mac
@@ -51,21 +51,13 @@ final class DashboardUITests: XCTestCase {
         #endif
     }
 
-    // MARK: - T080.3: SC-005 — ≤5 taps to reach Jam QR code from dashboard home
+    // MARK: - T080.3: Now Playing shows the family's Spotify track with no taps
 
-    func testStartJamQRCodeWithinFiveTaps() {
-        var tapCount = 0
-
-        // Tap 1: "Start Jam" button
-        let startJamButton = app.buttons["Start Jam"]
-        XCTAssertTrue(startJamButton.waitForExistence(timeout: 3), "Start Jam button must be visible")
-        startJamButton.tap()
-        tapCount += 1
-
-        // QR code should appear without additional taps (total: 1 tap)
-        let qrCode = app.images["JamQRCode"]
-        XCTAssertTrue(qrCode.waitForExistence(timeout: 2), "QR code must appear within 2s of Start Jam tap")
-
-        XCTAssertLessThanOrEqual(tapCount, 5, "Must reach Jam QR in ≤5 taps from dashboard (SC-005); used \(tapCount)")
+    func testNowPlayingShowsCurrentTrack() {
+        XCTAssertTrue(app.otherElements["NowPlayingPanel"].waitForExistence(timeout: 3))
+        // The track row is one combined accessibility element: "Now playing: <title> by <artist>".
+        let track = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Family Playlist")).firstMatch
+        XCTAssertTrue(track.waitForExistence(timeout: 3), "The mocked track should show on the dashboard")
     }
 }

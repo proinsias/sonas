@@ -16,10 +16,6 @@ struct SonasApp: App {
                 .onOpenURL { url in
                     // Google OAuth redirect (com.googleusercontent.apps.* scheme)
                     GIDSignIn.sharedInstance.handle(url)
-                    // Spotify OAuth redirect (sonas:// scheme)
-                    if url.scheme == "sonas" {
-                        NotificationCenter.default.post(name: .spotifyOpenURL, object: url)
-                    }
                 }
         }
         .commands {
