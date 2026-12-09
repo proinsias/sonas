@@ -32,8 +32,8 @@ final class WeatherServiceMock: WeatherServiceProtocol, @unchecked Sendable {
         pressureTrend: .steady,
         airQualityIndex: 42,
         aiqCategory: .good,
-        sunriseTime: Self.today(hour: 6, minute: 28),
-        sunsetTime: Self.today(hour: 20, minute: 14),
+        sunriseTime: WeatherServiceMock.today(hour: 6, minute: 28),
+        sunsetTime: WeatherServiceMock.today(hour: 20, minute: 14),
         moonPhase: .waxingGibbous,
         fetchedAt: .now,
     )

@@ -33,8 +33,8 @@ final class CalendarServiceMock: CalendarServiceProtocol, @unchecked Sendable {
         CalendarEvent(
             id: "mock-event-1",
             title: "Family Dinner",
-            startDate: Self.fromNow(.hour, 3),
-            endDate: Self.fromNow(.hour, 5),
+            startDate: CalendarServiceMock.fromNow(.hour, 3),
+            endDate: CalendarServiceMock.fromNow(.hour, 5),
             isAllDay: false,
             calendarName: "Family",
             source: .iCloud,
@@ -44,8 +44,8 @@ final class CalendarServiceMock: CalendarServiceProtocol, @unchecked Sendable {
         CalendarEvent(
             id: "mock-event-2",
             title: "School Run",
-            startDate: Self.fromNow(.hour, 8),
-            endDate: Self.fromNow(.hour, 9),
+            startDate: CalendarServiceMock.fromNow(.hour, 8),
+            endDate: CalendarServiceMock.fromNow(.hour, 9),
             isAllDay: false,
             calendarName: "Personal",
             source: .google,
@@ -55,8 +55,8 @@ final class CalendarServiceMock: CalendarServiceProtocol, @unchecked Sendable {
         CalendarEvent(
             id: "mock-event-3",
             title: "Weekend Hiking",
-            startDate: Self.fromNow(.day, 1),
-            endDate: Self.fromNow(.day, 1)
+            startDate: CalendarServiceMock.fromNow(.day, 1),
+            endDate: CalendarServiceMock.fromNow(.day, 1)
                 .addingTimeInterval(14400),
             isAllDay: false,
             calendarName: "Family",
