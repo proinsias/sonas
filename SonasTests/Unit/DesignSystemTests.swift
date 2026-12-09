@@ -1,5 +1,5 @@
-@testable import Sonas
 import Foundation
+@testable import Sonas
 import SwiftUI
 import Testing
 #if canImport(UIKit)
@@ -82,7 +82,7 @@ struct DesignSystemTests {
     @Test
     func `section tints are distinct from each other and from status colours`() {
         let reserved = [Palette.accent, Palette.errorRed, Palette.successGreen]
-        let tints = Palette.sectionTints.map { $0.theme }
+        let tints = Palette.sectionTints.map(\.theme)
         #expect(Set(tints.map(\.dark)).count == tints.count)
         #expect(Set(tints.map(\.light)).count == tints.count)
         for tint in tints {
@@ -124,7 +124,15 @@ struct AppearanceModeTests {
         #expect(AppearanceMode.dark.colorScheme(at: d, calendar: cal) == .dark)
     }
 
-    @Test(arguments: [(0, ColorScheme.dark), (6, .dark), (7, .light), (12, .light), (18, .light), (19, .dark), (23, .dark)])
+    @Test(arguments: [
+        (0, ColorScheme.dark),
+        (6, .dark),
+        (7, .light),
+        (12, .light),
+        (18, .light),
+        (19, .dark),
+        (23, .dark)
+    ])
     func `auto switches at 7am and 7pm`(hour: Int, expected: ColorScheme) {
         let (d, cal) = Self.date(hour: hour)
         #expect(AppearanceMode.auto.colorScheme(at: d, calendar: cal) == expected)

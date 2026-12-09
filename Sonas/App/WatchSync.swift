@@ -15,7 +15,7 @@ import SwiftUI
         private let lock = NSLock()
         private var pending: Data?
 
-        private override init() {
+        override private init() {
             super.init()
             guard WCSession.isSupported() else { return }
             WCSession.default.delegate = self
@@ -97,8 +97,7 @@ import SwiftUI
     extension View {
         /// Mirrors the dashboard's location, calendar and weather state to the Apple Watch.
         func syncsToWatch(locationVM: LocationViewModel, eventsVM: EventsViewModel, weatherVM: WeatherViewModel)
-            -> some View
-        {
+            -> some View {
             modifier(SyncsToWatch(locationVM: locationVM, eventsVM: eventsVM, weatherVM: weatherVM))
         }
     }
@@ -106,8 +105,7 @@ import SwiftUI
     extension View {
         /// No Apple Watch pairing on this platform.
         func syncsToWatch(locationVM _: LocationViewModel, eventsVM _: EventsViewModel, weatherVM _: WeatherViewModel)
-            -> some View
-        {
+            -> some View {
             self
         }
     }

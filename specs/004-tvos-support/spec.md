@@ -160,9 +160,9 @@ Shelf area shows a recent family photo and the next upcoming event name and time
 - **FR-011**: The location panel detail view MUST show a full-screen map with family member location pins, always
   visible without any unlock step (family-trust model; no privacy gate on the TV).
 - **FR-012**: Service panels for integrations that require sign-in MUST display a user-friendly prompt or graceful
-  disabled state when the user is not authenticated. For Google Calendar specifically, the TV MUST NOT ask for a
-  sign-in itself: it uses the credential published by the iPhone/Mac app through the shared iCloud Keychain (see
-  Assumptions), and when none exists MUST show instructions to connect Google Calendar in Sonas on iPhone or Mac.
+  disabled state when the user is not authenticated. For Google Calendar specifically, the TV MUST NOT ask for a sign-in
+  itself: it uses the credential published by the iPhone/Mac app through the shared iCloud Keychain (see Assumptions),
+  and when none exists MUST show instructions to connect Google Calendar in Sonas on iPhone or Mac.
 - **FR-013**: The app MUST remain stable and not accumulate significant memory when displayed continuously for extended
   periods (ambient/always-on use case).
 

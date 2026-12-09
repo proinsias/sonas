@@ -20,16 +20,16 @@ Two platform constraints drive the only new service implementations:
 Google Calendar on tvOS reuses the refresh token the iPhone/Mac app publishes to the shared iCloud Keychain
 (`GoogleCredentialStore` + `GoogleAccessTokenProvider`); the OAuth device flow (`TVDeviceAuthFlow`, `TVDeviceAuthView`)
 was **removed** because Google's device flow does not allow the Calendar scope. All other services (WeatherKit,
-PhotoKit, CloudKit location) are available on tvOS and are reused
-without modification.
+PhotoKit, CloudKit location) are available on tvOS and are reused without modification.
 
 ## Technical Context
 
 **Language/Version**: Swift 6.0 / SwiftUI, tvOS 18+  
 **Primary Dependencies**: SwiftUI, WeatherKit (tvOS 16+), PhotoKit (tvOS 10+), CloudKit, CoreLocation (read-only on
-tvOS), GoogleSignIn-iOS 7.1.0 (iOS/Mac only; the TV just refreshes the token the phone published); Spotify Web API (REST; no
-SDK dependency)  
-**Storage**: Shared `CacheService` (SwiftData); shared iCloud Keychain (`SharedKeychain`) for the Google refresh token and Todoist token  
+tvOS), GoogleSignIn-iOS 7.1.0 (iOS/Mac only; the TV just refreshes the token the phone published); Spotify Web API
+(REST; no SDK dependency)  
+**Storage**: Shared `CacheService` (SwiftData); shared iCloud Keychain (`SharedKeychain`) for the Google refresh token
+and Todoist token  
 **Testing**: XCTest + Swift Testing; new `TVSonasUITests` XCGen target; contract tests for `TVCalendarService` and
 `TVSpotifyReadService` in `SonasTests`  
 **Target Platform**: tvOS 18+ (this feature only); iOS, macOS, watchOS targets unaffected  
@@ -38,9 +38,9 @@ SDK dependency)
 under 5 s (SC-002); data never > 5 min stale during active session (SC-003); stable and responsive after 8 h continuous
 display (SC-004); all UI interactions ≤ 100 ms (Constitution §IV)  
 **Constraints**: No new third-party packages; SpotifyiOS SDK excluded from TVSonas target; EventKit excluded from tvOS
-build; location publishing disabled on tvOS (read-only consumer); Google access on TV is a keychain handoff from the phone (no
-sign-in UI on the TV); Tasks panel shows Todoist data via the shared `TodoistService` (token from the shared keychain or
-entered on the TV)  
+build; location publishing disabled on tvOS (read-only consumer); Google access on TV is a keychain handoff from the
+phone (no sign-in UI on the TV); Tasks panel shows Todoist data via the shared `TodoistService` (token from the shared
+keychain or entered on the TV)  
 **Scale/Scope**: Family use (≤ 10 members); 6 panels + detail views + Top Shelf extension; 1 new XCGen target
 
 ## Constitution Check
@@ -50,8 +50,8 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 ### Pre-Research Check
 
 - [x] **I. Code Quality**: Each new file has a single, clear responsibility: `TVShell` (layout coordinator),
-      `TVCalendarService` (Google REST calendar), `TVSpotifyReadService` (Spotify REST read), `GoogleAccessTokenProvider`
-      (refresh-token exchange), `TVSlideshowPanelView` (auto-advancing photo),
+      `TVCalendarService` (Google REST calendar), `TVSpotifyReadService` (Spotify REST read),
+      `GoogleAccessTokenProvider` (refresh-token exchange), `TVSlideshowPanelView` (auto-advancing photo),
       `TVTopShelfExtension` (home screen shelf). No new external packages. All public surfaces explicitly typed.
 
 - [x] **II. Test-First**: Acceptance tests identified for all 4 user stories (`TVSonasUITests`: live data on dashboard,

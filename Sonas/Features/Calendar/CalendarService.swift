@@ -124,7 +124,7 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         }
         do {
             return try await fetchEvents(accessToken: token, timeMin: start, timeMax: end)
-        } catch CalendarServiceError.googleAuthFailed(let error) {
+        } catch let CalendarServiceError.googleAuthFailed(error) {
             // The API rejected a token we believed valid: drop it so the next attempt refreshes.
             await tokenProvider.invalidate()
             throw CalendarServiceError.googleAuthFailed(error)

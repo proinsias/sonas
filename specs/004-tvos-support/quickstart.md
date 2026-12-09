@@ -80,10 +80,10 @@ To verify shared-container data: attach LLDB to `TVSonasTopShelfExtension` proce
 1. Build iOS and tvOS with the same `GIDClientID` and the shared keychain group (`project.yml.template`); use a device
    or simulator signed into the same Apple ID with iCloud Keychain on.
 2. Launch the TV app with `USE_MOCK_CALENDAR=0`. The Coming Up tile shows "Connect Google Calendar on your iPhone".
-3. In Sonas on iPhone (or Mac) connect Google Calendar in Settings and let the calendar refresh once (that publishes
-   the refresh token to the keychain).
-4. On the TV, within about 5 minutes (the calendar refresh interval), the tile switches to live events.
-   iCloud Keychain sync is not instant; it can take a minute or more.
+3. In Sonas on iPhone (or Mac) connect Google Calendar in Settings and let the calendar refresh once (that publishes the
+   refresh token to the keychain).
+4. On the TV, within about 5 minutes (the calendar refresh interval), the tile switches to live events. iCloud Keychain
+   sync is not instant; it can take a minute or more.
 
 ## Test photo album selection on the TV
 

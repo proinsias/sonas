@@ -102,8 +102,11 @@ private struct TVWeatherCurrentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(TemperatureFormat.string(celsius: snapshot.temperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
-                    .font(.displayNumeral(size: 96))
+                Text(TemperatureFormat.string(
+                    celsius: snapshot.temperature,
+                    useFahrenheit: AppConfiguration.shared.useFahrenheit
+                ))
+                .font(.displayNumeral(size: 96))
                 Image(systemName: snapshot.conditionSymbolName)
                     .font(.system(size: 48))
                     .foregroundStyle(Color.secondaryLabel)
@@ -111,7 +114,11 @@ private struct TVWeatherCurrentView: View {
             Text(snapshot.conditionDescription)
                 .font(.title2)
                 .foregroundStyle(Color.secondaryLabel)
-            Text("Feels like \(TemperatureFormat.string(celsius: snapshot.feelsLike, useFahrenheit: AppConfiguration.shared.useFahrenheit))")
+            let feelsLike = TemperatureFormat.string(
+                celsius: snapshot.feelsLike,
+                useFahrenheit: AppConfiguration.shared.useFahrenheit
+            )
+            Text("Feels like \(feelsLike)")
                 .font(.headline)
                 .foregroundStyle(Color.secondaryLabel)
         }
@@ -186,12 +193,18 @@ private struct TVForecastDayView: View {
             Image(systemName: day.conditionSymbolName)
                 .font(.title)
                 .foregroundStyle(Color.accent)
-            Text(TemperatureFormat.string(celsius: day.highTemperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
-                .font(.title2)
-                .fontWeight(.medium)
-            Text(TemperatureFormat.string(celsius: day.lowTemperature, useFahrenheit: AppConfiguration.shared.useFahrenheit))
-                .font(.headline)
-                .foregroundStyle(Color.secondaryLabel)
+            Text(TemperatureFormat.string(
+                celsius: day.highTemperature,
+                useFahrenheit: AppConfiguration.shared.useFahrenheit
+            ))
+            .font(.title2)
+            .fontWeight(.medium)
+            Text(TemperatureFormat.string(
+                celsius: day.lowTemperature,
+                useFahrenheit: AppConfiguration.shared.useFahrenheit
+            ))
+            .font(.headline)
+            .foregroundStyle(Color.secondaryLabel)
             if day.precipitationChance > 0.1 {
                 Text("\(Int(day.precipitationChance * 100))%")
                     .font(.rowDetail)
@@ -244,10 +257,10 @@ private struct TVCalendarDetailView: View {
     }
 }
 
-extension TVCalendarDetailView {
+private extension TVCalendarDetailView {
     /// Apple TV can't sign in to Google (Google's TV sign-in flow doesn't offer the Calendar
     /// scope), so the phone does it and the TV picks the credential up from iCloud Keychain.
-    fileprivate var connectInstructions: some View {
+    var connectInstructions: some View {
         VStack(spacing: Layout.spacingM) {
             Image(systemName: Icon.connect)
                 .font(.system(size: 72))

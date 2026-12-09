@@ -43,5 +43,4 @@ extension WatchSnapshot {
             updatedAt: now
         )
     }
-
 }

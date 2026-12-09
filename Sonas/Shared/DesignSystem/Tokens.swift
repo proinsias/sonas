@@ -33,8 +33,8 @@ enum Layout {
 
     // MARK: Panel content height
 
-    /// Base content height for fixed-height panels (Weather, Tasks, Photos). Scaled with
-    /// Dynamic Type via `PanelContentHeight` so large text is not clipped.
+    // Base content height for fixed-height panels (Weather, Tasks, Photos). Scaled with
+    // Dynamic Type via `PanelContentHeight` so large text is not clipped.
     #if os(tvOS)
         static let panelContentHeight: CGFloat = 280
     #else
@@ -51,15 +51,8 @@ enum PanelDensity {
     case expanded
 }
 
-private struct PanelDensityKey: EnvironmentKey {
-    static var defaultValue: PanelDensity { .compact }
-}
-
 extension EnvironmentValues {
-    var panelDensity: PanelDensity {
-        get { self[PanelDensityKey.self] }
-        set { self[PanelDensityKey.self] = newValue }
-    }
+    @Entry var panelDensity: PanelDensity = .compact
 }
 
 // MARK: - Dynamic-Type-aware panel height

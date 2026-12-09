@@ -7,8 +7,8 @@ import Foundation
 ///
 /// Dates are sent raw and staleness is computed on the watch at display time, so a snapshot that
 /// is hours old is shown as such rather than looking fresh.
-struct WatchSnapshot: Codable, Equatable, Sendable {
-    struct Member: Codable, Equatable, Identifiable, Sendable {
+struct WatchSnapshot: Codable, Equatable {
+    struct Member: Codable, Equatable, Identifiable {
         let id: String
         let name: String
         /// Reverse-geocoded place, nil when never located.
@@ -22,14 +22,14 @@ struct WatchSnapshot: Codable, Equatable, Sendable {
         }
     }
 
-    struct Event: Codable, Equatable, Sendable {
+    struct Event: Codable, Equatable {
         let title: String
         let start: Date
         let end: Date
         let isAllDay: Bool
     }
 
-    struct Weather: Codable, Equatable, Sendable {
+    struct Weather: Codable, Equatable {
         let temperatureCelsius: Double
         let symbolName: String
         let conditionDescription: String
@@ -78,7 +78,9 @@ struct WatchSnapshot: Codable, Equatable, Sendable {
     }
 
     /// The first event in `events`, ignoring the clock — what the iPhone considered next when it synced.
-    var nextEvent: Event? { events.first }
+    var nextEvent: Event? {
+        events.first
+    }
 
     // MARK: Codable
 

@@ -11,8 +11,13 @@ final class GoogleTokenURLProtocolStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var requestCount = 0
     nonisolated(unsafe) static var lastBody: String?
 
-    override class func canInit(with _: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override class func canInit(with _: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
 
     override func startLoading() {
         Self.requestCount += 1
@@ -155,5 +160,7 @@ struct GoogleAccessTokenProviderTests {
 /// Mutable clock shared with the `@Sendable` closure handed to the provider.
 final class ClockBox: @unchecked Sendable {
     var value: Date
-    init(_ value: Date) { self.value = value }
+    init(_ value: Date) {
+        self.value = value
+    }
 }

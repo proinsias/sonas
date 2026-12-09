@@ -1,6 +1,6 @@
-@testable import Sonas
 import CoreLocation
 import Foundation
+@testable import Sonas
 import Testing
 
 @Suite("WatchSnapshot")
@@ -140,7 +140,7 @@ struct WatchSnapshotStorageTests {
     @Test
     func `saved snapshot loads back identically`() throws {
         let defaults = makeDefaults()
-        WatchSnapshotStorage.save(try snapshot.encoded(), to: defaults)
+        try WatchSnapshotStorage.save(snapshot.encoded(), to: defaults)
         #expect(WatchSnapshotStorage.load(from: defaults) == snapshot)
     }
 

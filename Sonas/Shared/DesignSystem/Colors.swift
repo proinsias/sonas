@@ -156,7 +156,7 @@ extension Color {
 
     /// Colour that resolves to `theme.light` or `theme.dark` depending on the active appearance.
     init(theme: ThemeHex) {
-        #if canImport(UIKit)
+        #if canImport(UIKit) && !os(watchOS)
             self.init(uiColor: UIColor.sonas(theme))
         #elseif canImport(AppKit)
             self.init(nsColor: NSColor(name: nil) { appearance in
@@ -171,7 +171,7 @@ extension Color {
     }
 }
 
-#if canImport(UIKit)
+#if canImport(UIKit) && !os(watchOS)
     extension UIColor {
         /// Dynamic colour resolving per `userInterfaceStyle`; anything but `.light` gets the dark value.
         static func sonas(_ theme: ThemeHex) -> UIColor {

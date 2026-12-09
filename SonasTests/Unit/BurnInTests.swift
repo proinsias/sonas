@@ -1,6 +1,6 @@
-@testable import Sonas
 import CoreGraphics
 import Foundation
+@testable import Sonas
 import Testing
 
 @Suite("Burn-in protection")
@@ -31,7 +31,7 @@ struct BurnInTests {
         #expect(seen.count == 8)
     }
 
-    @Test(arguments: [0.0, 1.0, 12.5, 47.0, 300.0, 86_400.0])
+    @Test(arguments: [0.0, 1.0, 12.5, 47.0, 300.0, 86400.0])
     func `ambient clock always stays fully on screen`(t: Double) {
         let container = CGSize(width: 1920, height: 1080)
         let content = CGSize(width: 520, height: 220)

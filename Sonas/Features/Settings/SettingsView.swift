@@ -403,4 +403,3 @@ private struct LocationSearchView: View {
         }
     }
 }
-

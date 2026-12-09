@@ -120,7 +120,9 @@ struct TVTile<Content: View>: View {
                     }
                     .font(.timestamp)
                     .foregroundStyle(Color.errorRed)
-                    .accessibilityLabel("Offline, last updated \(staleSince.formatted(.relative(presentation: .named)))")
+                    .accessibilityLabel(
+                        "Offline, last updated \(staleSince.formatted(.relative(presentation: .named)))"
+                    )
                 }
             }
             content()

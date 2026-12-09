@@ -26,7 +26,9 @@ struct ComplicationEntry: TimelineEntry {
     }
 
     /// True when calendar data is current but nothing is left on it (as opposed to "never synced").
-    var hasNoMoreEvents: Bool { !isStale && event == nil }
+    var hasNoMoreEvents: Bool {
+        !isStale && event == nil
+    }
 
     var weather: WatchSnapshot.Weather? {
         guard let snapshot, age(snapshot) <= ComplicationTimeline.weatherStaleAfter else { return nil }
@@ -194,8 +196,10 @@ private struct WeatherView: View {
             }
         case .accessoryInline:
             if let weather = entry.weather {
-                Label("\(entry.temperature(weather.temperatureCelsius)) \(weather.conditionDescription)",
-                      systemImage: weather.symbolName)
+                Label(
+                    "\(entry.temperature(weather.temperatureCelsius)) \(weather.conditionDescription)",
+                    systemImage: weather.symbolName
+                )
             } else {
                 Label("Weather", systemImage: "cloud.sun")
             }
@@ -262,7 +266,7 @@ private struct FamilyView: View {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
                     Image(systemName: "person.2.fill").font(.caption).widgetAccentable()
-                    Text("\(entry.members.filter { !$0.isStale(now: entry.date) }.count)/\(entry.members.count)")
+                    Text("\(entry.members.count(where: { !$0.isStale(now: entry.date) }))/\(entry.members.count)")
                         .font(.caption.weight(.semibold))
                 }
             }

@@ -54,7 +54,7 @@ struct AlbumPickerView: View {
     }
 
     private func loadAlbums() async {
-        albums = (try? await AlbumCatalog.load()) ?? []
+        albums = await (try? AlbumCatalog.load()) ?? []
         isLoading = false
     }
 }

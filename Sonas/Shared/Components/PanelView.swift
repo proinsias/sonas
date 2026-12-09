@@ -10,19 +10,10 @@ enum PanelState<T> {
     case stale(T, lastUpdated: Date) // Cached data shown offline with timestamp badge
 }
 
-// MARK: - Header accessory
-
-private struct PanelAccessoryKey: EnvironmentKey {
-    static var defaultValue: AnyView? { nil }
-}
-
 extension EnvironmentValues {
     /// Optional trailing control shown in every `PanelView` header below this point in the tree
     /// (e.g. the iPhone dashboard's "show all" chevron). Set on a single panel, not a container.
-    var panelAccessory: AnyView? {
-        get { self[PanelAccessoryKey.self] }
-        set { self[PanelAccessoryKey.self] = newValue }
-    }
+    @Entry var panelAccessory: AnyView?
 }
 
 // MARK: - PanelView

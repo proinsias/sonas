@@ -4,7 +4,7 @@ import SwiftUI
 
 /// User-selectable appearance. Lives in `App/` (not `Shared/`) because it reads `AppConfiguration`,
 /// which the watchOS target does not include; watchOS is dark-only.
-enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
+enum AppearanceMode: String, CaseIterable, Identifiable {
     /// Follow the device (Apple TV: Settings > General > Appearance).
     case system
     case light

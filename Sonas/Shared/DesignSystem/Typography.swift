@@ -8,11 +8,11 @@ import SwiftUI
 extension Font {
     // MARK: Panel titles
 
-    /// Title for panel headers (e.g., "Weather", "Tasks").
-    ///
-    /// Deliberately quiet: the data is the hero of a card, not its label (as in Apple's Weather,
-    /// Fitness and widget cards). tvOS text styles are already ~2x phone sizes, so a smaller style
-    /// keeps headers proportionate there.
+    // Title for panel headers (e.g., "Weather", "Tasks").
+    //
+    // Deliberately quiet: the data is the hero of a card, not its label (as in Apple's Weather,
+    // Fitness and widget cards). tvOS text styles are already ~2x phone sizes, so a smaller style
+    // keeps headers proportionate there.
     #if os(tvOS)
         static let panelTitle: Font = .title3.weight(.semibold)
     #else
@@ -56,15 +56,15 @@ extension Font {
     /// Primary row text (event titles, task names, member names).
     static let rowTitle: Font = .body
 
-    /// Secondary row text (due dates, locations, times). Never smaller than `.callout` on tvOS:
-    /// Apple's guidance for 10-foot UI is ~29 pt minimum for anything meant to be read.
+    // Secondary row text (due dates, locations, times). Never smaller than `.callout` on tvOS:
+    // Apple's guidance for 10-foot UI is ~29 pt minimum for anything meant to be read.
     #if os(tvOS)
         static let rowDetail: Font = .callout
     #else
         static let rowDetail: Font = .caption
     #endif
 
-    /// Fine print — timestamps, "Last updated" badges.
+    // Fine print — timestamps, "Last updated" badges.
     #if os(tvOS)
         static let timestamp: Font = .footnote
     #else
