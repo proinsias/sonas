@@ -67,6 +67,8 @@ struct DashboardView: View {
         if isHostedByShell {
             // iPad / Mac: Content is hosted in NavigationSplitView detail column
             dashboardContent
+                // Same canvas as SonasShell.panelDetail, so the dashboard matches the other sections.
+                .background(Color.dashboardBackground.ignoresSafeArea())
                 .navigationTitle("Sonas")
                 .onReceive(NotificationCenter.default.publisher(for: .sonasRefreshRequested)) { _ in
                     Task { await viewModel.refreshAll() }
@@ -75,6 +77,8 @@ struct DashboardView: View {
             // iPhone / compact iPad: own NavigationStack. Cards link through to expanded detail screens.
             NavigationStack {
                 dashboardContent
+                    // Inside the stack: on the stack itself, its own system background covers it.
+                    .background(Color.dashboardBackground.ignoresSafeArea())
                     .navigationTitle("Sonas")
                     .navigationDestination(for: AppSection.self) { section in
                         phoneDetail(for: section)
@@ -105,7 +109,6 @@ struct DashboardView: View {
                         Task { await viewModel.refreshAll() }
                     }
             }
-            .background(Color.dashboardBackground.ignoresSafeArea())
         }
     }
 

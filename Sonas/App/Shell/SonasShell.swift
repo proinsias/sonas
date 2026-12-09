@@ -151,6 +151,15 @@ struct SonasShell: View {
 /// Sidebar list: the panel sections, then Settings in its own group.
 struct SonasSidebar: View {
     @Binding var selection: AppSection?
+    #if os(iOS)
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+        /// iPadOS's default sidebar (about 320 pt) hyphenates "Dashboard" and "Location" mid-word at
+        /// accessibility text sizes; widen it only then, so the usual layout is unchanged.
+        private var sidebarWidth: CGFloat {
+            dynamicTypeSize.isAccessibilitySize ? 440 : 320
+        }
+    #endif
 
     var body: some View {
         List(selection: $selection) {
@@ -168,6 +177,8 @@ struct SonasSidebar: View {
         .navigationTitle("Sonas")
         #if os(macOS)
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
+        #elseif os(iOS)
+            .navigationSplitViewColumnWidth(sidebarWidth)
         #endif
     }
 

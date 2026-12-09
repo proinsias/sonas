@@ -15,6 +15,14 @@ protocol LocationServiceProtocol: AnyObject, Sendable {
     func stopPublishing() async
     /// One-shot fetch of the latest family member locations from CloudKit.
     func refresh() async throws -> [FamilyMember]
+    /// Why the service cannot run at all in this build (for example no CloudKit), or nil.
+    var unavailableReason: LocationServiceError? { get }
+}
+
+extension LocationServiceProtocol {
+    var unavailableReason: LocationServiceError? {
+        nil
+    }
 }
 
 // MARK: - LocationServiceError
@@ -78,8 +86,20 @@ final class LocationService: NSObject, LocationServiceProtocol {
 
     // MARK: Init
 
-    init(containerIdentifier: String = Constants.containerID) {
+    /// False when the build lacks the iCloud entitlement; every CloudKit call is then skipped,
+    /// because creating the container would trap.
+    private let cloudKitEnabled: Bool
+
+    var unavailableReason: LocationServiceError? {
+        cloudKitEnabled ? nil : .cloudKitUnavailable
+    }
+
+    init(
+        containerIdentifier: String = Constants.containerID,
+        cloudKitEnabled: Bool = CloudKitAvailability.isEnabled()
+    ) {
         _containerIdentifier = containerIdentifier
+        self.cloudKitEnabled = cloudKitEnabled
         var continuation: AsyncStream<[FamilyMember]>.Continuation?
         familyLocations = AsyncStream { cont in continuation = cont }
         super.init()
@@ -92,6 +112,10 @@ final class LocationService: NSObject, LocationServiceProtocol {
     // MARK: - LocationServiceProtocol
 
     func startPublishing() async {
+        guard cloudKitEnabled else {
+            SonasLogger.location.info("LocationService: CloudKit disabled in this build; not publishing")
+            return
+        }
         #if !os(tvOS)
             SonasLogger.location.info("LocationService: startPublishing")
             let status = locationManager.authorizationStatus
@@ -124,6 +148,7 @@ final class LocationService: NSObject, LocationServiceProtocol {
     }
 
     func refresh() async throws -> [FamilyMember] {
+        guard cloudKitEnabled else { throw LocationServiceError.cloudKitUnavailable }
         SonasLogger.location.info("LocationService: refresh")
         let query = CKQuery(
             recordType: Constants.recordType,
@@ -176,7 +201,7 @@ final class LocationService: NSObject, LocationServiceProtocol {
     }
 
     private func publish(location: CLLocation) async {
-        guard shouldPublish(newLocation: location) else { return }
+        guard cloudKitEnabled, shouldPublish(newLocation: location) else { return }
         do {
             let placemarks = try await geocoder.reverseGeocodeLocation(location)
             let placeName = placemarks.first.map {

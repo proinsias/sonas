@@ -119,6 +119,9 @@ targets:
     #   entitlements properties: com.apple.developer.weatherkit, com.apple.developer.icloud-services,
     #       com.apple.developer.icloud-container-identifiers
     #   capabilities: WeatherKit, CloudKit
+    #   info properties: SonasCloudKitEnabled: true (on each app target that gets the iCloud
+    #       entitlement). Without it, family locations stay off instead of crashing; see
+    #       Sonas/Features/Location/CloudKitAvailability.swift.
     dependencies:
       - package: GoogleSignIn
       - package: SpotifyiOS
@@ -232,6 +235,7 @@ targets:
       - path: Sonas/Shared/Mocks/TVSpotifyReadServiceMock.swift
       - path: Sonas/Shared/Mocks/WeatherServiceMock.swift
       - path: Sonas/Shared/Mocks/LocationServiceMock.swift
+      - path: Sonas/Shared/Mocks/MockFixtures.swift
       - path: Sonas/Shared/Mocks/TaskServiceMock.swift
       - path: Sonas/Shared/Mocks/PhotoServiceMock.swift
       - path: Sonas/App/AppSection.swift

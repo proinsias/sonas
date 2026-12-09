@@ -28,6 +28,7 @@ final class LocationViewModel {
     // MARK: - Lifecycle
 
     func start() async {
+        guard !showUnavailableIfNeeded() else { return }
         isLoading = true
         error = nil
         await service.startPublishing()
@@ -71,6 +72,15 @@ final class LocationViewModel {
                 }
             }
         }
+    }
+
+    /// Shows the panel's error state when the service cannot run in this build (no CloudKit).
+    /// - Returns: True when the panel is now showing that state and `start()` should stop.
+    private func showUnavailableIfNeeded() -> Bool {
+        guard let reason = service.unavailableReason else { return false }
+        error = PanelError(title: "iCloud Unavailable", message: reason.localizedDescription, isRetryable: false)
+        isLoading = false
+        return true
     }
 
     func stop() async {

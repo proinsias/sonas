@@ -55,5 +55,15 @@ final class LocationServiceMock: LocationServiceProtocol, @unchecked Sendable {
             displayName: "Carol",
             location: nil, // Simulates "Location unavailable" state
         )
-    ]
+    ] + MockFixtures.longList { index in
+        FamilyMember(
+            id: "mock-extra-\(index)",
+            displayName: "Member \(index + 1)",
+            location: LocationSnapshot(
+                coordinate: CLLocationCoordinate2D(latitude: 53.35, longitude: -6.26),
+                placeName: "Dublin",
+                recordedAt: Date.now.addingTimeInterval(-60),
+            ),
+        )
+    }
 }

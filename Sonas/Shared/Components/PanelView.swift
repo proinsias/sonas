@@ -32,6 +32,7 @@ struct PanelView<Content: View>: View {
     let lastUpdated: Date?
     @ViewBuilder let content: () -> Content
     @Environment(\.panelAccessory) private var accessory
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
         title: String,
@@ -61,32 +62,52 @@ struct PanelView<Content: View>: View {
         .accessibilityPanel(label: title)
     }
 
+    /// At accessibility text sizes the timestamp gets its own line; beside the title it squeezed
+    /// the title until it broke mid-word ("Tas / ks").
+    private var stacksTimestamp: Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+
     private var panelHeader: some View {
-        HStack(spacing: Layout.spacingS) {
-            Image(systemName: icon)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(tint)
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: Layout.spacingXS) {
+            HStack(spacing: Layout.spacingS) {
+                Image(systemName: icon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
 
-            Text(title)
-                .font(.panelTitle)
-                .foregroundStyle(Color.panelForeground)
+                Text(title)
+                    .font(.panelTitle)
+                    .foregroundStyle(Color.panelForeground)
+                    .layoutPriority(1)
 
-            Spacer()
+                Spacer()
 
-            if let lastUpdated {
-                Text(lastUpdated, format: .relative(presentation: .named))
-                    .font(.timestamp)
-                    .foregroundStyle(Color.secondaryLabel)
-                    .accessibilityLabel("Last updated \(lastUpdated.formatted(.relative(presentation: .named)))")
+                if !stacksTimestamp {
+                    timestamp
+                }
+
+                if let accessory {
+                    accessory
+                }
             }
 
-            if let accessory {
-                accessory
+            if stacksTimestamp {
+                timestamp
             }
         }
         .padding(.horizontal, Layout.panelPadding)
         .padding(.vertical, Layout.spacingM)
+    }
+
+    @ViewBuilder
+    private var timestamp: some View {
+        if let lastUpdated {
+            Text(lastUpdated, format: .relative(presentation: .named))
+                .font(.timestamp)
+                .foregroundStyle(Color.secondaryLabel)
+                .accessibilityLabel("Last updated \(lastUpdated.formatted(.relative(presentation: .named)))")
+        }
     }
 }
 

@@ -36,6 +36,18 @@ final class TVCalendarServiceMock: TVCalendarServiceProtocol, @unchecked Sendabl
                 attendees: [],
                 calendarColorHex: "#34A853"
             )
-        ]
+        ] + MockFixtures.longList { index in
+            CalendarEvent(
+                id: "tv-mock-extra-\(index)",
+                title: "Event \(index + 1)",
+                startDate: now.addingTimeInterval(Double(10 + 2 * index) * 3600),
+                endDate: now.addingTimeInterval(Double(11 + 2 * index) * 3600),
+                isAllDay: false,
+                calendarName: "Family",
+                source: .iCloud,
+                attendees: [],
+                calendarColorHex: "#4A90E2"
+            )
+        }
     }
 }
