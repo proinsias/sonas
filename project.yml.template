@@ -122,6 +122,8 @@ targets:
       # Embeds the watch app (and, through it, the complications extension) in the iOS app, so it
       # installs on the paired watch together with the iPhone app.
       - target: WatchSonas
+      # Embeds the share extension that receives a Spotify Jam link.
+      - target: SonasShareExtension
     scheme:
       environmentVariables:
         USE_MOCK_LOCATION: '1'
@@ -130,6 +132,38 @@ targets:
         USE_MOCK_TASKS: '0'
         USE_MOCK_PHOTOS: '0'
         USE_MOCK_JAM: '0'
+  # ─── Share Extension (receives a Spotify Jam link) ───────────────────────────
+  SonasShareExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: '17.0'
+    sources:
+      - path: SonasShareExtension
+      - path: Sonas/Shared/Security/SharedKeychain.swift
+      - path: Sonas/Shared/Security/JamLink.swift
+    info:
+      path: SonasShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Sonas
+        CFBundleShortVersionString: '$(MARKETING_VERSION)'
+        CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
+        SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.share
+        APPLICATION_EXTENSION_API_ONLY: YES
+    entitlements:
+      path: SonasShareExtension/SonasShareExtension.entitlements
+      properties:
+        keychain-access-groups:
+          - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
   # ─── Unit + Contract Tests ────────────────────────────────────────────────────
   SonasTests:
     type: bundle.unit-test
@@ -226,9 +260,11 @@ targets:
           - 'Mocks/**'
           - '**/*.md'
       - path: Sonas/Shared/Mocks/NowPlayingServiceMock.swift
+      - path: Sonas/Shared/Mocks/JamLinkStoreMock.swift
       - path: Sonas/Features/NowPlaying
         excludes:
           - 'NowPlayingPanelView.swift'
+          - 'JamLinkSection.swift'
       - path: Sonas/Shared/Mocks/WeatherServiceMock.swift
       - path: Sonas/Shared/Mocks/LocationServiceMock.swift
       - path: Sonas/Shared/Mocks/MockFixtures.swift

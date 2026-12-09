@@ -50,7 +50,7 @@ final class PerformanceTests: XCTestCase {
 
     func test_nowPlayingConnectAndRefresh_isWithin500ms() async {
         let start = Date()
-        let vm = NowPlayingViewModel(service: NowPlayingServiceMock(connected: false))
+        let vm = NowPlayingViewModel(service: NowPlayingServiceMock(connected: false), jamLinks: InMemoryJamLinkStore())
         await vm.connect { url, _ in url }
         await vm.refresh()
         let elapsed = Date().timeIntervalSince(start)

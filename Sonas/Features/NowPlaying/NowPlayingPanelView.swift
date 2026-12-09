@@ -11,7 +11,12 @@ struct NowPlayingPanelView: View {
 
     var body: some View {
         PanelView(title: AppSection.nowPlaying.title, icon: Icon.music, tint: AppSection.nowPlaying.tint) {
-            content
+            VStack(spacing: Layout.spacingM) {
+                content
+                Divider()
+                // Beside the Spotify states, not inside them: a Jam link needs no Spotify sign-in.
+                JamLinkSection(viewModel: viewModel)
+            }
         }
         // Cancelled when the panel leaves the screen, so revisiting never stacks a second loop.
         .task { await viewModel.run() }

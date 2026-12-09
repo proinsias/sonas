@@ -45,7 +45,7 @@ struct NowPlayingViewModelTests {
     @Test
     func `not connected shows nothing and never fetches`() async {
         let service = ScriptedNowPlayingService(connected: false, results: [.success(song)])
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
 
         await vm.refresh()
 
@@ -56,7 +56,7 @@ struct NowPlayingViewModelTests {
     @Test
     func `connecting loads the current track`() async {
         let service = ScriptedNowPlayingService(connected: false, results: [.success(song)])
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
 
         await vm.connect { url, _ in url }
 
@@ -69,7 +69,7 @@ struct NowPlayingViewModelTests {
     func `a cancelled sign-in is not an error`() async {
         let service = ScriptedNowPlayingService(connected: false)
         service.connectError = CancellationError()
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
 
         await vm.connect { url, _ in url }
 
@@ -81,7 +81,7 @@ struct NowPlayingViewModelTests {
     func `a failed sign-in is shown`() async {
         let service = ScriptedNowPlayingService(connected: false)
         service.connectError = SpotifyError.denied
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
 
         await vm.connect { url, _ in url }
 
@@ -95,7 +95,7 @@ struct NowPlayingViewModelTests {
             connected: true,
             results: [.success(song), .failure(SpotifyError.revoked)]
         )
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
 
         await vm.refresh()
         await vm.refresh()
@@ -109,7 +109,7 @@ struct NowPlayingViewModelTests {
     func `a transient failure keeps the last track`() async {
         let failure = SpotifyError.requestFailed("HTTP 503")
         let service = ScriptedNowPlayingService(connected: true, results: [.success(song), .failure(failure)])
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
 
         await vm.refresh()
         await vm.refresh()
@@ -122,7 +122,7 @@ struct NowPlayingViewModelTests {
     @Test
     func `refresh picks up a connection made on another device`() async {
         let service = ScriptedNowPlayingService(connected: false, results: [.success(song)])
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
         await vm.refresh()
 
         service.isConnected = true
@@ -135,7 +135,7 @@ struct NowPlayingViewModelTests {
     @Test
     func `disconnecting clears the track`() async {
         let service = ScriptedNowPlayingService(connected: true, results: [.success(song)])
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
         await vm.refresh()
 
         await vm.disconnect()
@@ -147,7 +147,7 @@ struct NowPlayingViewModelTests {
     @Test
     func `the refresh loop stops when its task is cancelled`() async throws {
         let service = ScriptedNowPlayingService(connected: true)
-        let vm = NowPlayingViewModel(service: service)
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
 
         let loop = Task { await vm.run(every: .milliseconds(20)) }
         try await Task.sleep(for: .milliseconds(100))
@@ -158,5 +158,106 @@ struct NowPlayingViewModelTests {
 
         #expect(countAtCancel >= 2)
         #expect(service.fetchCount == countAtCancel)
+    }
+
+    // MARK: Jam link
+
+    private static let jamURL = "https://open.spotify.com/socialsession/AbC123xyz"
+    private static let start = Date(timeIntervalSinceReferenceDate: 5_000_000)
+
+    @Test
+    func `sharing a Jam link shows and stores it`() throws {
+        let store = InMemoryJamLinkStore()
+        let vm = NowPlayingViewModel(
+            service: ScriptedNowPlayingService(connected: false), jamLinks: store
+        ) { Self.start }
+
+        let accepted = vm.shareJamLink(from: "Join my Jam \(Self.jamURL)")
+
+        #expect(accepted)
+        #expect(vm.jamLink?.absoluteString == Self.jamURL)
+        #expect(vm.jamLinkMessage == nil)
+        #expect(try store.load() == SharedJamLink(url: #require(URL(string: Self.jamURL)), sharedAt: Self.start))
+    }
+
+    @Test
+    func `sharing text without a Jam link keeps the current link and explains`() {
+        let store = InMemoryJamLinkStore()
+        let vm = NowPlayingViewModel(
+            service: ScriptedNowPlayingService(connected: false), jamLinks: store
+        ) { Self.start }
+        vm.shareJamLink(from: Self.jamURL)
+
+        let accepted = vm.shareJamLink(from: "https://open.spotify.com/track/abc")
+
+        #expect(!accepted)
+        #expect(vm.jamLink?.absoluteString == Self.jamURL)
+        #expect(vm.jamLinkMessage?.contains("isn't a Spotify Jam link") == true)
+    }
+
+    @Test
+    func `clearing removes the link from the screen and the store`() {
+        let store = InMemoryJamLinkStore.withFixtureLink(now: Self.start)
+        let vm = NowPlayingViewModel(
+            service: ScriptedNowPlayingService(connected: false), jamLinks: store
+        ) { Self.start }
+        #expect(vm.jamLink != nil)
+
+        vm.clearJamLink()
+
+        #expect(vm.jamLink == nil)
+        #expect(store.load() == nil)
+    }
+
+    @Test
+    func `a link shared on another device appears on refresh without Spotify connected`() async {
+        let store = InMemoryJamLinkStore()
+        let service = ScriptedNowPlayingService(connected: false)
+        let vm = NowPlayingViewModel(service: service, jamLinks: store) { Self.start }
+        #expect(vm.jamLink == nil)
+
+        store.save(SharedJamLink(url: URL(string: Self.jamURL) ?? URL(filePath: "/"), sharedAt: Self.start))
+        await vm.refresh()
+
+        #expect(vm.jamLink?.absoluteString == Self.jamURL)
+        #expect(service.fetchCount == 0)
+    }
+
+    @Test
+    func `an expired link disappears on refresh`() async {
+        var clock = Self.start
+        let store = InMemoryJamLinkStore.withFixtureLink(now: Self.start)
+        let vm = NowPlayingViewModel(
+            service: ScriptedNowPlayingService(connected: false), jamLinks: store
+        ) { clock }
+        #expect(vm.jamLink != nil)
+
+        clock = Self.start.addingTimeInterval(JamLink.lifetime)
+        await vm.refresh()
+
+        #expect(vm.jamLink == nil)
+    }
+
+    @Test
+    func `a Spotify failure does not hide the Jam link`() async {
+        let service = ScriptedNowPlayingService(connected: true, results: [.failure(SpotifyError.revoked)])
+        let vm = NowPlayingViewModel(
+            service: service, jamLinks: InMemoryJamLinkStore.withFixtureLink(now: Self.start)
+        ) { Self.start }
+
+        await vm.refresh()
+
+        #expect(vm.error != nil)
+        #expect(vm.jamLink != nil)
+    }
+
+    @Test
+    func `a stored link that is not a Jam link is ignored`() {
+        let other = SharedJamLink(url: URL(string: "https://example.com/x") ?? URL(filePath: "/"), sharedAt: Self.start)
+        let vm = NowPlayingViewModel(
+            service: ScriptedNowPlayingService(connected: false), jamLinks: InMemoryJamLinkStore(link: other)
+        ) { Self.start }
+
+        #expect(vm.jamLink == nil)
     }
 }

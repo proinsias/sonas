@@ -14,6 +14,11 @@ final class NowPlayingViewModel {
     /// True until the first fetch after connecting finishes, so the panel can show placeholders.
     private(set) var isLoading = false
     private(set) var error: PanelError?
+    /// The Jam link someone shared to Sonas, until it expires. Independent of Spotify sign-in and of
+    /// `track` and `error`, so a Spotify failure never hides the QR code.
+    private(set) var jamLink: URL?
+    /// Why the last attempt to share a Jam link was refused; cleared by the next successful one.
+    private(set) var jamLinkMessage: String?
 
     /// False when the app has no Spotify client ID: show setup help, not a Connect button.
     var isConfigured: Bool {
@@ -21,25 +26,40 @@ final class NowPlayingViewModel {
     }
 
     private let service: any NowPlayingServiceProtocol
+    private let jamLinks: any JamLinkStoring
+    private let now: () -> Date
     private var hasLoaded = false
 
-    init(service: any NowPlayingServiceProtocol) {
+    init(
+        service: any NowPlayingServiceProtocol,
+        jamLinks: any JamLinkStoring,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.service = service
+        self.jamLinks = jamLinks
+        self.now = now
         isConnected = service.isConnected
+        jamLink = currentJamLink()
     }
 
     static func makeDefault() -> NowPlayingViewModel {
         // "1": mock account, connected. "disconnected": mock account, signed out (UI tests of Connect).
+        // "jam": mock account, connected, with a shared Jam link (UI tests of the QR code).
         switch ProcessInfo.processInfo.environment["USE_MOCK_JAM"] {
-        case "1": NowPlayingViewModel(service: NowPlayingServiceMock())
-        case "disconnected": NowPlayingViewModel(service: NowPlayingServiceMock(connected: false))
-        default: NowPlayingViewModel(service: SpotifyNowPlayingService())
+        case "1": NowPlayingViewModel(service: NowPlayingServiceMock(), jamLinks: InMemoryJamLinkStore())
+        case "disconnected":
+            NowPlayingViewModel(service: NowPlayingServiceMock(connected: false), jamLinks: InMemoryJamLinkStore())
+        case "jam":
+            NowPlayingViewModel(service: NowPlayingServiceMock(), jamLinks: InMemoryJamLinkStore.withFixtureLink())
+        default: NowPlayingViewModel(service: SpotifyNowPlayingService(), jamLinks: KeychainJamLinkStore())
         }
     }
 
     // MARK: Loading
 
     func refresh() async {
+        // Before the sign-in check: sharing a Jam link needs no Spotify account.
+        jamLink = currentJamLink()
         // Another device may have connected or disconnected the shared account since last time.
         isConnected = service.isConnected
         guard isConnected else {
@@ -73,6 +93,34 @@ final class NowPlayingViewModel {
             await refresh()
             try? await Task.sleep(for: interval)
         }
+    }
+
+    // MARK: Jam link
+
+    /// Stores the Jam link in `text` (the bare link or a message containing it) and shows it.
+    /// Returns false, with `jamLinkMessage` set, when `text` has no Jam link.
+    @discardableResult
+    func shareJamLink(from text: String) -> Bool {
+        guard let url = JamLink.parse(text) else {
+            jamLinkMessage = "That isn't a Spotify Jam link. In Spotify, start a Jam and copy its link."
+            return false
+        }
+        jamLinks.save(SharedJamLink(url: url, sharedAt: now()))
+        jamLink = url
+        jamLinkMessage = nil
+        return true
+    }
+
+    func clearJamLink() {
+        jamLinks.save(nil)
+        jamLink = nil
+        jamLinkMessage = nil
+    }
+
+    private func currentJamLink() -> URL? {
+        // Parsed again: the keychain also syncs from other devices, so don't trust what's stored.
+        guard let shared = jamLinks.load(), !shared.isExpired(at: now()) else { return nil }
+        return JamLink.parse(shared.url.absoluteString)
     }
 
     // MARK: Account

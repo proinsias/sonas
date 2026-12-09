@@ -188,8 +188,26 @@ struct TVPhotoDetailView: View {
 
 struct TVNowPlayingDetailView: View {
     let track: NowPlayingTrack?
+    let jamLink: URL?
 
     var body: some View {
+        HStack(spacing: 96) {
+            trackColumn
+            if let jamLink {
+                VStack(spacing: 24) {
+                    // Large enough to scan from the sofa.
+                    QRCodeView(url: jamLink, side: 480, accessibilityText: "Spotify Jam QR code")
+                        .accessibilityIdentifier("JamQRCode")
+                    Text("Scan to join the Jam")
+                        .font(.title2)
+                        .foregroundStyle(Color.secondaryLabel)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var trackColumn: some View {
         VStack(spacing: 32) {
             if let track {
                 Image(systemName: "music.note.list")
