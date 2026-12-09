@@ -37,6 +37,9 @@ final class LocationViewModel {
         // @MainActor so streamTask can run and deliver its first value.
         // Task.yield() spin-loops are unreliable on @MainActor in Swift Testing.
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            // start() runs each time the panel appears; end the previous stream instead of
+            // leaving it running where stop() can no longer reach it.
+            streamTask?.cancel()
             streamTask = Task { [weak self] in
                 var signaled = false
                 for await updated in stream {

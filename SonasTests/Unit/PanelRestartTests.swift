@@ -1,0 +1,100 @@
+import Foundation
+@testable import Sonas
+import SwiftData
+import Testing
+
+// MARK: - PanelRestartTests
+
+/// Each panel calls its view model's `start()` every time it appears (rotation, section switches).
+/// The view models live as long as `SonasRootView`, so a restart must replace the previous
+/// refresh timer or location stream, not add another one that `stop()` can no longer reach.
+///
+/// `WeatherViewModel` has the same timer fix but no test here: it reads the home location from
+/// `AppConfiguration.shared`, which a test cannot replace yet, and without one it never fetches.
+@MainActor
+@Suite("Panel restart")
+struct PanelRestartTests {
+    /// Short enough that a leaked timer fires several times while the test waits.
+    private static let fastRefresh: TimeInterval = 0.05
+    private static let waitAfterStop: Duration = .milliseconds(300)
+
+    // MARK: Fakes
+
+    private final class CountingTaskService: TaskServiceProtocol, @unchecked Sendable {
+        /// Connected, or `fetchLive()` returns before reaching the service.
+        let isConnected = true
+        private(set) var fetchCount = 0
+
+        func fetchTasks() async throws -> [TodoTask] {
+            fetchCount += 1
+            return []
+        }
+
+        func fetchProjects() async throws -> [TaskProject] {
+            []
+        }
+
+        func completeTask(id _: String) async throws {}
+        func connectTodoist(apiToken _: String) async throws {}
+        func disconnectTodoist() async {}
+    }
+
+    /// Hands out a fresh stream per subscription, each yielding one value at once (so `start()`
+    /// returns), and counts how many of those streams have been torn down.
+    private final class StreamCountingLocationService: LocationServiceProtocol, @unchecked Sendable {
+        private(set) var terminatedStreams = 0
+        let unavailableReason: LocationServiceError? = nil
+
+        var familyLocations: AsyncStream<[FamilyMember]> {
+            AsyncStream { continuation in
+                continuation.onTermination = { [weak self] _ in
+                    Task { @MainActor in self?.terminatedStreams += 1 }
+                }
+                continuation.yield([])
+            }
+        }
+
+        func startPublishing() async {}
+        func stopPublishing() async {}
+        func refresh() async throws -> [FamilyMember] {
+            []
+        }
+    }
+
+    private static func inMemoryCache() throws -> CacheService {
+        let schema = Schema([CachedWeatherSnapshot.self, CachedLocationSnapshot.self,
+                             CachedCalendarEvent.self, CachedTask.self, CachedJamSession.self])
+        return try CacheService(container: ModelContainer(
+            for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        ))
+    }
+
+    // MARK: Tests
+
+    @Test
+    func `given tasks started twice when stopped then no refresh timer keeps firing`() async throws {
+        let service = CountingTaskService()
+        let vm = try TasksViewModel(service: service, cache: Self.inMemoryCache(), refreshInterval: Self.fastRefresh)
+
+        await vm.start()
+        await vm.start()
+        vm.stop()
+        let fetchesAtStop = service.fetchCount
+        try await Task.sleep(for: Self.waitAfterStop)
+
+        #expect(service.fetchCount == fetchesAtStop)
+    }
+
+    @Test
+    func `given location started twice then the first stream is torn down`() async throws {
+        let service = StreamCountingLocationService()
+        let vm = LocationViewModel(service: service)
+
+        await vm.start()
+        await vm.start()
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(service.terminatedStreams == 1)
+        await vm.stop()
+    }
+}

@@ -105,6 +105,8 @@ final class WeatherViewModel {
     }
 
     private func startRefreshTimer() {
+        // start() runs each time the panel appears; replace the timer instead of stacking another.
+        refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.fetchLive() }
         }

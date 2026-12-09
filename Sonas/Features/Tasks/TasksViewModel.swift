@@ -22,15 +22,17 @@ final class TasksViewModel {
     private let service: any TaskServiceProtocol
     private let cache: CacheServiceProtocol
     private var refreshTimer: Timer?
+    private let refreshInterval: TimeInterval
 
     private(set) var isConnected: Bool
     private(set) var availableProjects: [TaskProject] = []
     private(set) var isLoadingProjects: Bool = false
     private(set) var projectsLoadFailed: Bool = false
 
-    init(service: any TaskServiceProtocol, cache: CacheServiceProtocol? = nil) {
+    init(service: any TaskServiceProtocol, cache: CacheServiceProtocol? = nil, refreshInterval: TimeInterval = 5 * 60) {
         self.service = service
         self.cache = cache ?? CacheService.shared
+        self.refreshInterval = refreshInterval
         isConnected = service.isConnected
     }
 
@@ -165,7 +167,9 @@ final class TasksViewModel {
     }
 
     private func startRefreshTimer() {
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 5 * 60, repeats: true) { [weak self] _ in
+        // start() runs each time the panel appears; replace the timer instead of stacking another.
+        refreshTimer?.invalidate()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.fetchLive() }
         }
     }
