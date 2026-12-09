@@ -33,13 +33,52 @@ final class SettingsUITests: XCTestCase {
         // Verify Settings sheet is open
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 2))
 
-        // Verify "Set Home Location" cell is present
+        // "Set Home Location" the first time; "Change" once a place is saved (settings persist between runs).
         let setLocationButton = app.buttons["Set Home Location"]
-        XCTAssertTrue(setLocationButton.waitForExistence(timeout: 2))
+        let changeLocationButton = app.buttons["Change home location"]
+        XCTAssertTrue(
+            setLocationButton.waitForExistence(timeout: 2) || changeLocationButton.waitForExistence(timeout: 2)
+        )
+        (setLocationButton.exists ? setLocationButton : changeLocationButton).tap()
+
+        // Search as you type, then pick a result. The mock search stands in for MapKit.
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.tap()
+        search.typeText("Dub")
+        let suggestion = app.buttons["LocationSuggestion-dublin-ie"]
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 3), "Typing should list matching places")
+        suggestion.tap()
+
+        // The sheet closes and Settings shows the chosen place.
+        XCTAssertTrue(app.staticTexts["Dublin, Ireland"].waitForExistence(timeout: 3))
 
         // Close settings (iPad shows Settings inline in the split view, with no Done button)
         let done = app.buttons["Done"]
         if done.exists { done.tap() }
+
+        // The Weather panel loads without a relaunch.
+        XCTAssertTrue(app.otherElements["WeatherPanel"].waitForExistence(timeout: 5))
+    }
+
+    /// Cancel closes the search sheet without choosing a place.
+    func testCancelClosesTheLocationSearch() {
+        let settingsButton = app.buttons["Settings"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 2))
+        settingsButton.tap()
+        let setLocationButton = app.buttons["Set Home Location"]
+        let changeLocationButton = app.buttons["Change home location"]
+        XCTAssertTrue(
+            setLocationButton.waitForExistence(timeout: 2) || changeLocationButton.waitForExistence(timeout: 2)
+        )
+        (setLocationButton.exists ? setLocationButton : changeLocationButton).tap()
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 3))
+
+        cancel.tap()
+
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.searchFields.firstMatch.exists)
     }
 
     // MARK: - T094.2: Todoist token entry invokes TaskService.connectTodoist

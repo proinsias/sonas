@@ -63,9 +63,8 @@ struct SettingsView: View {
         // so SwiftUI routes presentation from the correct hosting controller and avoids the
         // "already presenting" warning that occurs when presenting from a Form's subview.
         .sheet(isPresented: $isSearchingLocation) {
-            LocationSearchView { coordinate, name in
-                config.homeLocation = coordinate
-                config.homeLocationName = name
+            LocationSearchView { place in
+                config.setHome(place)
                 isSearchingLocation = false
             }
         }

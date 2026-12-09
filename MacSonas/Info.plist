@@ -30,5 +30,9 @@
     <string>Sonas shows your family members on a map.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Sonas reads your iCloud Shared Album to display family photos.</string>
+    <key>SPTClientID</key>
+    <string>placeholder</string>
+    <key>SonasKeychainGroup</key>
+    <string>$(AppIdentifierPrefix)com.ci.sonas.shared</string>
 </dict>
 </plist>

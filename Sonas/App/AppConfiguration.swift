@@ -46,6 +46,12 @@ final class AppConfiguration {
         }
     }
 
+    /// Sets the home place: the one write path for it, so the coordinate and name change together.
+    func setHome(_ place: HomePlace) {
+        homeLocation = place.coordinate
+        homeLocationName = place.name
+    }
+
     // MARK: Todoist
 
     /// Todoist API token stored securely in Keychain
@@ -148,8 +154,12 @@ final class AppConfiguration {
 
     // MARK: Private
 
-    private let defaults = UserDefaults.standard
-    private init() {}
+    private let defaults: UserDefaults
+
+    /// Tests pass their own `defaults` suite so they never touch the real settings.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
 }
 
 // MARK: - Keys

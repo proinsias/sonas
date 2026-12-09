@@ -43,11 +43,9 @@ struct AlbumPickerView: View {
                 .navigationBarTitleDisplayMode(.inline)
             #endif
                 .toolbar {
-                    #if !os(macOS)
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("Cancel") { isPresented = false }
-                        }
-                    #endif
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { isPresented = false }
+                    }
                 }
         }
         .task { await loadAlbums() }

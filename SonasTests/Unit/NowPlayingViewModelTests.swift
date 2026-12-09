@@ -150,7 +150,11 @@ struct NowPlayingViewModelTests {
         let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
 
         let loop = Task { await vm.run(every: .milliseconds(20)) }
-        try await Task.sleep(for: .milliseconds(100))
+        // Wait for the loop to have run at least twice (up to 5 s) instead of guessing a fixed delay: a
+        // busy machine can make 100 ms too short.
+        for _ in 0 ..< 250 where service.fetchCount < 2 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         loop.cancel()
         await loop.value
         let countAtCancel = service.fetchCount

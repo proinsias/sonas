@@ -22,6 +22,11 @@ struct SonasRootView: View {
     @State private var photoVM = PhotoViewModel.makeDefault()
     @State private var nowPlayingVM = NowPlayingViewModel.makeDefault()
 
+    /// Changes whenever the home place does (`AppConfiguration` is observable, so reading it here tracks it).
+    private var homePlaceKey: String {
+        AppConfiguration.shared.homeLocation.map { "\($0.latitude),\($0.longitude)" } ?? ""
+    }
+
     private var layout: RootLayout {
         #if os(macOS)
             // Mac windows have no size classes (nil) and are always a regular canvas.
@@ -64,5 +69,9 @@ struct SonasRootView: View {
             }
         }
         .syncsToWatch(locationVM: dashboardVM.locationVM, eventsVM: dashboardVM.eventsVM, weatherVM: weatherVM)
+        // Load the weather as soon as a place is chosen, not after a relaunch.
+        .onChange(of: homePlaceKey) { _, _ in
+            Task { await weatherVM.refresh() }
+        }
     }
 }
