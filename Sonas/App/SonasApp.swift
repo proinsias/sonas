@@ -11,7 +11,7 @@ struct SonasApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AdaptiveRootView()
+            SonasRootView()
                 .sonasAppearance()
                 .onOpenURL { url in
                     // Google OAuth redirect (com.googleusercontent.apps.* scheme)
@@ -86,20 +86,6 @@ struct SonasApp: App {
             try BGTaskScheduler.shared.submit(request)
         } catch {
             SonasLogger.error(SonasLogger.app, "BGAppRefreshTask: scheduling failed", error: error)
-        }
-    }
-}
-
-// MARK: - AdaptiveRootView
-
-struct AdaptiveRootView: View {
-    @Environment(\.horizontalSizeClass) private var hSizeClass
-
-    var body: some View {
-        if hSizeClass == .regular {
-            IPadShell()
-        } else {
-            DashboardView()
         }
     }
 }

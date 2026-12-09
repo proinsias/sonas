@@ -13,19 +13,22 @@ import SwiftUI
 ///   in `.expanded` density (all events, taller photo/task areas) at a comfortable reading width.
 /// - Settings is a real sidebar section (⌘,) rather than a sheet that hid behind a bottom button.
 /// - ⌘R refreshes everything, whichever section is showing.
+///
+/// `SonasRootView` owns the selection and the view models, so they outlive this view when the
+/// layout switches to the phone stack and back.
 struct SonasShell: View {
     /// Offline status to show as a banner, or nil to show none.
     var offline: OfflineStatus?
-
-    @SceneStorage("selectedSection") private var selectedSection: AppSection?
-    @State private var config = AppConfiguration.shared
+    @Binding var selectedSection: AppSection?
 
     // Shared ViewModels so every section sees the same state.
-    @State private var dashboardVM = DashboardViewModel.makeDefault()
-    @State private var weatherVM = WeatherViewModel.makeDefault()
-    @State private var tasksVM = TasksViewModel.makeDefault()
-    @State private var photoVM = PhotoViewModel.makeDefault()
-    @State private var jamVM = JamViewModel.makeDefault()
+    let dashboardVM: DashboardViewModel
+    let weatherVM: WeatherViewModel
+    let tasksVM: TasksViewModel
+    let photoVM: PhotoViewModel
+    let jamVM: JamViewModel
+
+    @State private var config = AppConfiguration.shared
 
     private var section: AppSection {
         selectedSection ?? .dashboard
@@ -54,7 +57,6 @@ struct SonasShell: View {
             }
         }
         .tint(Color.accent)
-        .syncsToWatch(locationVM: dashboardVM.locationVM, eventsVM: dashboardVM.eventsVM, weatherVM: weatherVM)
         // Wall-mounted iPad: screen stays on, so shift + ambient animation protect it from burn-in.
         .burnInProtected(photoVM: photoVM, enabled: alwaysOn, activity: AnyHashable(section.rawValue))
         .onAppear {
@@ -84,7 +86,8 @@ struct SonasShell: View {
                 weatherVM: weatherVM,
                 tasksVM: tasksVM,
                 photoVM: photoVM,
-                jamVM: jamVM
+                jamVM: jamVM,
+                stackPath: nil
             )
         case .settings:
             SettingsView(

@@ -8,39 +8,21 @@ import SwiftUI
 // (see tasks.md Notes — T041, T052, T060, T068, T076, T077, T093).
 
 struct DashboardView: View {
-    @State private var viewModel: DashboardViewModel
-    @State private var weatherVM: WeatherViewModel
-    @State private var tasksVM: TasksViewModel
-    @State private var photoVM: PhotoViewModel
-    @State private var jamVM: JamViewModel
+    // Owned by `SonasRootView`; passed in so a layout switch never creates fresh ones.
+    let viewModel: DashboardViewModel
+    let weatherVM: WeatherViewModel
+    let tasksVM: TasksViewModel
+    let photoVM: PhotoViewModel
+    let jamVM: JamViewModel
 
-    @Environment(\.horizontalSizeClass) private var hSizeClass
+    /// The path of the phone `NavigationStack` this dashboard roots, or nil when `SonasShell`'s split
+    /// view hosts it as a detail column (iPad / Mac).
+    let stackPath: Binding<[AppSection]>?
+
     @Environment(\.verticalSizeClass) private var vSizeClass
 
-    init(
-        viewModel: DashboardViewModel = DashboardViewModel.makeDefault(),
-        weatherVM: WeatherViewModel = WeatherViewModel.makeDefault(),
-        tasksVM: TasksViewModel = TasksViewModel.makeDefault(),
-        photoVM: PhotoViewModel = PhotoViewModel.makeDefault(),
-        jamVM: JamViewModel = JamViewModel.makeDefault()
-    ) {
-        _viewModel = State(initialValue: viewModel)
-        _weatherVM = State(initialValue: weatherVM)
-        _tasksVM = State(initialValue: tasksVM)
-        _photoVM = State(initialValue: photoVM)
-        _jamVM = State(initialValue: jamVM)
-    }
-
-    /// macOS has no size classes (the environment values are nil there), but a Mac window is always
-    /// a regular-width, regular-height canvas.
-    private var isRegularWidth: Bool {
-        #if os(macOS)
-            true
-        #else
-            hSizeClass == .regular
-        #endif
-    }
-
+    /// macOS has no size classes (the environment value is nil there), but a Mac window is always
+    /// a regular-height canvas.
     private var isRegularHeight: Bool {
         #if os(macOS)
             true
@@ -53,10 +35,10 @@ struct DashboardView: View {
     /// Mac window) instead of a fixed 3 that squeezed each card to ~220 pt.
     private static let adaptiveColumns = [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 24, alignment: .top)]
 
-    /// True when `SonasShell`'s split view hosts this dashboard (iPad / Mac). An iPhone — including a
-    /// Max in landscape, which is regular width but compact height — needs its own NavigationStack.
+    /// True when `SonasShell`'s split view hosts this dashboard (iPad / Mac). `SonasRootView` decides
+    /// that (`RootLayout`); otherwise the dashboard roots the phone NavigationStack.
     private var isHostedByShell: Bool {
-        isRegularWidth && isRegularHeight
+        stackPath == nil
     }
 
     private static let landscapePhoneColumns = [
@@ -73,9 +55,9 @@ struct DashboardView: View {
                 .onReceive(NotificationCenter.default.publisher(for: .sonasRefreshRequested)) { _ in
                     Task { await viewModel.refreshAll() }
                 }
-        } else {
+        } else if let stackPath {
             // iPhone / compact iPad: own NavigationStack. Cards link through to expanded detail screens.
-            NavigationStack {
+            NavigationStack(path: stackPath) {
                 dashboardContent
                     // Inside the stack: on the stack itself, its own system background covers it.
                     .background(Color.dashboardBackground.ignoresSafeArea())
@@ -83,7 +65,6 @@ struct DashboardView: View {
                     .navigationDestination(for: AppSection.self) { section in
                         phoneDetail(for: section)
                     }
-                    .syncsToWatch(locationVM: viewModel.locationVM, eventsVM: viewModel.eventsVM, weatherVM: weatherVM)
                 #if !os(macOS)
                     .navigationBarTitleDisplayMode(.inline)
                 #endif
