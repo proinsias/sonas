@@ -1,0 +1,9 @@
+{
+  "sandbox": {
+    "filesystem": {
+      "allowWrite": ["~/Library/Caches/SwiftLint", "~/Library/Caches/com.charcoaldesign.swiftformat", "~/.cache/prek"]
+    },
+    "network": { "allowedDomains": ["github.com", "*.github.com"] },
+    "excludedCommands": ["rtk mise run tests-*", "rtk xcodebuild *", "screencapture *", "xcodebuild *", "xcodegen *", "xcrun simctl *", "xcrun xcodebuild *", "xcrun xcresulttool *"]
+  }
+}
