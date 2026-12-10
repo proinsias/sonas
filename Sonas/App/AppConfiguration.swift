@@ -205,11 +205,12 @@ final class AppConfiguration {
         }
     }
 
-    /// Temperature unit: true = Fahrenheit, false = Celsius
+    /// Temperature unit: true = Fahrenheit, false = Celsius. Follows the region (like wind and pressure)
+    /// until the user picks one.
     var useFahrenheit: Bool {
         get {
             access(keyPath: \.useFahrenheit)
-            return defaults.bool(forKey: Keys.useFahrenheit)
+            return defaults.object(forKey: Keys.useFahrenheit) as? Bool ?? (locale.measurementSystem == .us)
         }
         set {
             withMutation(keyPath: \.useFahrenheit) {
@@ -221,13 +222,15 @@ final class AppConfiguration {
     // MARK: Private
 
     private let defaults: UserDefaults
+    private let locale: Locale
     private let homePlaceStore: (any HomePlaceStoring)?
 
     /// Tests pass their own `defaults` suite so they never touch the real settings. With no
     /// `homePlaceStore` the home place stays on this device.
-    init(defaults: UserDefaults = .standard, homePlaceStore: (any HomePlaceStoring)? = nil) {
+    init(defaults: UserDefaults = .standard, homePlaceStore: (any HomePlaceStoring)? = nil, locale: Locale = .current) {
         self.defaults = defaults
         self.homePlaceStore = homePlaceStore
+        self.locale = locale
     }
 }
 
