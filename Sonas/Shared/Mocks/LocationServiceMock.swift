@@ -16,7 +16,12 @@ final class LocationServiceMock: LocationServiceProtocol, @unchecked Sendable {
         continuation = cont
     }
 
+    /// Opens a new stream, as the real service does: `stopPublishing()` ends the old one.
     func startPublishing() async {
+        continuation?.finish()
+        var cont: AsyncStream<[FamilyMember]>.Continuation?
+        familyLocations = AsyncStream { cont = $0 }
+        continuation = cont
         continuation?.yield(Self.fixtures)
     }
 

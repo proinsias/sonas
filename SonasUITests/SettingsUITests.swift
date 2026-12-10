@@ -152,4 +152,31 @@ final class SettingsUITests: XCTestCase {
         }
         XCTAssertTrue(app.otherElements["PhotosPanel"].waitForExistence(timeout: 5))
     }
+
+    // MARK: - Your name: the Family panel shows this name to the family
+
+    func testYourNameIsKeptAfterRestart() {
+        let settingsButton = app.buttons["Settings"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 2))
+        settingsButton.tap()
+
+        let nameField = app.textFields["YourNameField"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 3))
+        nameField.tap()
+        // The name is kept between runs, and an empty field reports its placeholder as its value.
+        if let existing = nameField.value as? String, existing != "Your name" {
+            nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count))
+        }
+        nameField.typeText("Morgan")
+
+        MainActor.assumeIsolated {
+            app.terminate()
+            app.launch()
+        }
+        app.buttons["Settings"].tap()
+
+        let restored = app.textFields["YourNameField"]
+        XCTAssertTrue(restored.waitForExistence(timeout: 3))
+        XCTAssertEqual(restored.value as? String, "Morgan")
+    }
 }

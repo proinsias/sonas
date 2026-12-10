@@ -24,6 +24,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                yourNameSection
                 homeLocationSection
                 googleCalendarSection
                 todoistSection
@@ -69,6 +70,19 @@ struct SettingsView: View {
                 .sheet(isPresented: $isSelectingAlbum) {
                     AlbumPickerView(photoVM: photoVM, isPresented: $isSelectingAlbum)
                 }
+        }
+    }
+
+    // MARK: - Your name
+
+    private var yourNameSection: some View {
+        Section {
+            TextField("Your name", text: Binding(get: { config.userName }, set: { config.userName = $0 }))
+                .accessibilityIdentifier("YourNameField")
+        } header: {
+            Text("Family")
+        } footer: {
+            Text("Shown next to your location in the Family panel.")
         }
     }
 

@@ -46,6 +46,35 @@ final class AppConfiguration {
         }
     }
 
+    /// The name the user typed for the Family panel. Empty until they set one.
+    var userName: String {
+        get {
+            access(keyPath: \.userName)
+            return defaults.string(forKey: Keys.userName) ?? ""
+        }
+        set {
+            withMutation(keyPath: \.userName) {
+                defaults.set(newValue, forKey: Keys.userName)
+            }
+        }
+    }
+
+    /// The name family members see: what the user typed, else the Mac user's first name, else "Someone".
+    var sharedDisplayName: String {
+        let typed = userName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty { return typed }
+        return Self.deviceOwnerFirstName ?? "Someone"
+    }
+
+    /// Only a Mac knows its user's name; iOS gives apps a generic device name.
+    private static var deviceOwnerFirstName: String? {
+        #if os(macOS)
+            NSFullUserName().split(separator: " ").first.map(String.init)
+        #else
+            nil
+        #endif
+    }
+
     /// Sets the home place: the one write path for it, so the coordinate and name change together.
     func setHome(_ place: HomePlace, now: Date = .now) {
         write(place, updatedAt: now)
@@ -208,6 +237,7 @@ private enum Keys {
     static let homeLat = "sonas.home.lat"
     static let homeLon = "sonas.home.lon"
     static let homeLocationName = "sonas.home.name"
+    static let userName = "sonas.user.name"
     static let homePlaceUpdatedAt = "sonas.home.updatedAt"
     static let todoistToken = "sonas.todoist.token"
     static let todoistProjects = "sonas.todoist.projects"

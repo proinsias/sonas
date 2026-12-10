@@ -1,4 +1,3 @@
-@preconcurrency import CloudKit
 @preconcurrency import CoreLocation
 import Foundation
 
@@ -7,6 +6,7 @@ import Foundation
 @MainActor
 protocol LocationServiceProtocol: AnyObject, Sendable {
     /// Continuous stream of the current family member list (all members, including own device).
+    /// `startPublishing()` opens a new stream and `stopPublishing()` ends it, so read this after starting.
     var familyLocations: AsyncStream<[FamilyMember]> { get }
 
     /// Start publishing this device's location to CloudKit and subscribing for others.
@@ -54,12 +54,9 @@ final class LocationService: NSObject, LocationServiceProtocol {
     // MARK: Constants
 
     private enum Constants {
-        static let recordType = "FamilyLocation"
         static let containerID = "iCloud.\(Bundle.main.bundleIdentifier ?? "com.example.sonas")"
-        static let zoneID = CKRecordZone.default().zoneID
         static let minDistance: CLLocationDistance = 50 // metres
         static let maxInterval: TimeInterval = 60 // seconds
-        static let subscriptionID = "sonas-family-location-sub"
     }
 
     // MARK: AsyncStream bookkeeping
@@ -70,19 +67,13 @@ final class LocationService: NSObject, LocationServiceProtocol {
     // MARK: Private state
 
     private let locationManager = CLLocationManager()
-    private let geocoder = CLGeocoder()
-    private var _container: CKContainer?
-    private let _containerIdentifier: String
-    private var container: CKContainer {
-        if let existing = _container { return existing }
-        let new = CKContainer(identifier: _containerIdentifier)
-        _container = new
-        return new
-    }
+    private let store: any FamilyRecordStoring
+    private let config: AppConfiguration
+    private let geocode: @Sendable (CLLocation) async -> String?
+    private var remoteChangeTask: Task<Void, Never>?
 
     private var lastPublishedLocation: CLLocation?
     private var lastPublishDate: Date = .distantPast
-    private var members: [String: FamilyMember] = [:]
 
     // MARK: Init
 
@@ -94,12 +85,20 @@ final class LocationService: NSObject, LocationServiceProtocol {
         cloudKitEnabled ? nil : .cloudKitUnavailable
     }
 
+    /// - Parameters:
+    ///   - store: Where locations are kept. Defaults to the private CloudKit database.
+    ///   - geocode: Names a coordinate. Defaults to `CLGeocoder`.
     init(
         containerIdentifier: String = Constants.containerID,
-        cloudKitEnabled: Bool = CloudKitAvailability.isEnabled()
+        cloudKitEnabled: Bool = CloudKitAvailability.isEnabled(),
+        store: (any FamilyRecordStoring)? = nil,
+        config: AppConfiguration = .shared,
+        geocode: @escaping @Sendable (CLLocation) async -> String? = LocationService.reverseGeocode
     ) {
-        _containerIdentifier = containerIdentifier
         self.cloudKitEnabled = cloudKitEnabled
+        self.store = store ?? CloudKitFamilyRecordStore(containerIdentifier: containerIdentifier)
+        self.config = config
+        self.geocode = geocode
         var continuation: AsyncStream<[FamilyMember]>.Continuation?
         familyLocations = AsyncStream { cont in continuation = cont }
         super.init()
@@ -112,6 +111,9 @@ final class LocationService: NSObject, LocationServiceProtocol {
     // MARK: - LocationServiceProtocol
 
     func startPublishing() async {
+        // A stream ends in stopPublishing(), so every start needs a new one. Read `familyLocations`
+        // after this call.
+        openStream()
         guard cloudKitEnabled else {
             SonasLogger.location.info("LocationService: CloudKit disabled in this build; not publishing")
             return
@@ -136,13 +138,21 @@ final class LocationService: NSObject, LocationServiceProtocol {
             default:
                 break
             }
-            await setupCloudKitSubscription()
+            listenForRemoteChanges()
+            await subscribe()
             _ = try? await refresh()
+            // Announce this device when the panel opens, so a changed name or a long-still device shows
+            // up without waiting for the next move.
+            if let location = locationManager.location {
+                await publish(location: location, force: true)
+            }
         #endif
     }
 
     func stopPublishing() async {
         locationManager.stopUpdatingLocation()
+        remoteChangeTask?.cancel()
+        remoteChangeTask = nil
         continuation?.finish()
         SonasLogger.location.info("LocationService: stopped")
     }
@@ -150,41 +160,35 @@ final class LocationService: NSObject, LocationServiceProtocol {
     func refresh() async throws -> [FamilyMember] {
         guard cloudKitEnabled else { throw LocationServiceError.cloudKitUnavailable }
         SonasLogger.location.info("LocationService: refresh")
-        let query = CKQuery(
-            recordType: Constants.recordType,
-            predicate: NSPredicate(value: true),
-        )
-        let (results, _) = try await container.privateCloudDatabase.records(matching: query)
-        let fetchedMembers: [FamilyMember] = results.compactMap { _, result in
-            guard case let .success(record) = result else { return nil }
-            return FamilyMember(from: record)
-        }
-        for member in fetchedMembers {
-            members[member.id] = member
-        }
-        let all = Array(members.values)
-        continuation?.yield(all)
-        return all
+        let members = try await store.fetchAll()
+        continuation?.yield(members)
+        return members
     }
 
-    // MARK: - CloudKit Subscription
+    // MARK: - Stream and remote changes
 
-    private func setupCloudKitSubscription() async {
+    private func openStream() {
+        continuation?.finish()
+        var next: AsyncStream<[FamilyMember]>.Continuation?
+        familyLocations = AsyncStream { cont in next = cont }
+        continuation = next
+    }
+
+    /// Refreshes when CloudKit pushes a change; the app delegate posts `.familyLocationsDidChange`.
+    private func listenForRemoteChanges() {
+        remoteChangeTask?.cancel()
+        remoteChangeTask = Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .familyLocationsDidChange) {
+                guard !Task.isCancelled else { return }
+                _ = try? await self?.refresh()
+            }
+        }
+    }
+
+    private func subscribe() async {
         do {
-            let predicate = NSPredicate(value: true)
-            let subscription = CKQuerySubscription(
-                recordType: Constants.recordType,
-                predicate: predicate,
-                subscriptionID: Constants.subscriptionID,
-                options: [.firesOnRecordCreation, .firesOnRecordUpdate, .firesOnRecordDeletion],
-            )
-            let notificationInfo = CKSubscription.NotificationInfo()
-            notificationInfo.shouldSendContentAvailable = true
-            subscription.notificationInfo = notificationInfo
-            _ = try await container.privateCloudDatabase.save(subscription)
-            SonasLogger.location.info("LocationService: CKQuerySubscription saved")
+            try await store.subscribe()
         } catch {
-            // Duplicate subscription is expected on re-launch; log and continue
             SonasLogger.error(SonasLogger.location, "LocationService: subscription setup", error: error)
         }
     }
@@ -200,28 +204,33 @@ final class LocationService: NSObject, LocationServiceProtocol {
         return true
     }
 
-    private func publish(location: CLLocation) async {
-        guard cloudKitEnabled, shouldPublish(newLocation: location) else { return }
+    /// Writes this device's location. `force` skips the movement throttle.
+    func publish(location: CLLocation, force: Bool = false) async {
+        guard cloudKitEnabled, force || shouldPublish(newLocation: location) else { return }
+        let geocoded = await geocode(location)
+        let placeName = PlaceNamer.name(at: location.coordinate, home: config.homeLocation, geocoded: geocoded)
+        let snapshot = LocationSnapshot(coordinate: location.coordinate, placeName: placeName, recordedAt: .now)
         do {
-            let placemarks = try await geocoder.reverseGeocodeLocation(location)
-            let placeName = placemarks.first.map {
-                [$0.locality, $0.administrativeArea].compactMap(\.self).joined(separator: ", ")
-            } ?? "Unknown"
-
-            let record = CKRecord(recordType: Constants.recordType)
-            record["displayName"] = AppConfiguration.shared.homeLocationName as CKRecordValue
-            record["latitude"] = location.coordinate.latitude as CKRecordValue
-            record["longitude"] = location.coordinate.longitude as CKRecordValue
-            record["placeName"] = placeName as CKRecordValue
-            record["recordedAt"] = Date.now as CKRecordValue
-
-            _ = try await container.privateCloudDatabase.save(record)
+            let memberID = try await store.publish(name: config.sharedDisplayName, location: snapshot)
             lastPublishedLocation = location
             lastPublishDate = .now
-            SonasLogger.locationUpdate(memberID: record.recordID.recordName, placeName: placeName)
+            SonasLogger.locationUpdate(memberID: memberID, placeName: placeName)
+            _ = try? await refresh()
         } catch {
             SonasLogger.error(SonasLogger.location, "LocationService: publish failed", error: error)
         }
+    }
+
+    // MARK: - Geocoding
+
+    @Sendable
+    static func reverseGeocode(_ location: CLLocation) async -> String? {
+        guard let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first else { return nil }
+        return PlaceNamer.geocodedName(
+            areaOfInterest: placemark.areasOfInterest?.first,
+            name: placemark.name,
+            locality: placemark.locality
+        )
     }
 }
 
@@ -251,29 +260,5 @@ extension LocationService: CLLocationManagerDelegate {
         Task { @MainActor in
             await publish(location: loc)
         }
-    }
-}
-
-// MARK: - CKRecord → FamilyMember
-
-private extension FamilyMember {
-    init?(from record: CKRecord) {
-        guard
-            let name = record["displayName"] as? String,
-            let lat = record["latitude"] as? Double,
-            let lon = record["longitude"] as? Double,
-            let place = record["placeName"] as? String,
-            let date = record["recordedAt"] as? Date
-        else { return nil }
-
-        self.init(
-            id: record.recordID.recordName,
-            displayName: name,
-            location: LocationSnapshot(
-                coordinate: .init(latitude: lat, longitude: lon),
-                placeName: place,
-                recordedAt: date,
-            ),
-        )
     }
 }

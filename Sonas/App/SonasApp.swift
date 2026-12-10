@@ -3,10 +3,34 @@
 import SwiftData
 import SwiftUI
 
+// MARK: - SonasAppDelegate
+
+/// Receives the CloudKit push that says a family location changed, and turns it into a refresh.
+final class SonasAppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // Without the iCloud entitlement there is nothing to register for.
+        if CloudKitAvailability.isEnabled() {
+            application.registerForRemoteNotifications()
+        }
+        return true
+    }
+
+    func application(
+        _: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any]
+    ) async -> UIBackgroundFetchResult {
+        FamilyRemoteChanges.handle(userInfo) ? .newData : .noData
+    }
+}
+
 // MARK: - SonasApp (T025)
 
 @main
 struct SonasApp: App {
+    @UIApplicationDelegateAdaptor(SonasAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

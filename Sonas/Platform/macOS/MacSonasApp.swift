@@ -3,6 +3,7 @@ import UserNotifications
 
 @main
 struct MacSonasApp: App {
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
     @State private var menuBarState = MenuBarState()
     @Environment(\.openWindow) private var openWindow
 

@@ -14,15 +14,28 @@ final class LocationViewModel {
 
     // MARK: Dependencies
 
+    /// Called when a member's place changes, never for the first update after launch.
+    typealias ArrivalHandler = @Sendable (_ memberName: String, _ placeName: String) async -> Void
+
     private let service: any LocationServiceProtocol
+    private let onArrival: ArrivalHandler?
     private var streamTask: Task<Void, Never>?
+    private var arrivalDetector = ArrivalDetector()
 
-    #if os(macOS)
-        private var lastKnownPlaces: [String: String] = [:]
-    #endif
+    /// Mac posts a user notification; other platforms have none.
+    static var defaultArrivalHandler: ArrivalHandler? {
+        #if os(macOS)
+            return { name, place in
+                await MacNotificationService.shared.scheduleLocationArrival(memberName: name, placeName: place)
+            }
+        #else
+            return nil
+        #endif
+    }
 
-    init(service: any LocationServiceProtocol) {
+    init(service: any LocationServiceProtocol, onArrival: ArrivalHandler? = LocationViewModel.defaultArrivalHandler) {
         self.service = service
+        self.onArrival = onArrival
     }
 
     // MARK: - Lifecycle
@@ -40,27 +53,17 @@ final class LocationViewModel {
             // start() runs each time the panel appears; end the previous stream instead of
             // leaving it running where stop() can no longer reach it.
             streamTask?.cancel()
-            streamTask = Task { [weak self] in
+            streamTask = Task { [weak self, onArrival] in
                 var signaled = false
                 for await updated in stream {
                     guard !Task.isCancelled else { break }
                     let sorted = updated.sorted { $0.displayName < $1.displayName }
 
-                    #if os(macOS)
-                        for member in sorted {
-                            if let newPlace = member.location?.placeName,
-                               !newPlace.isEmpty,
-                               newPlace != self?.lastKnownPlaces[member.id] {
-                                self?.lastKnownPlaces[member.id] = newPlace
-                                Task {
-                                    await MacNotificationService.shared.scheduleLocationArrival(
-                                        memberName: member.displayName,
-                                        placeName: newPlace
-                                    )
-                                }
-                            }
+                    for arrival in self?.newArrivals(in: sorted) ?? [] {
+                        if let onArrival {
+                            Task { await onArrival(arrival.memberName, arrival.placeName) }
                         }
-                    #endif
+                    }
 
                     self?.members = sorted
                     self?.isLoading = false
@@ -75,6 +78,10 @@ final class LocationViewModel {
                 }
             }
         }
+    }
+
+    private func newArrivals(in members: [FamilyMember]) -> [ArrivalDetector.Arrival] {
+        arrivalDetector.arrivals(in: members)
     }
 
     /// Shows the panel's error state when the service cannot run in this build (no CloudKit).
