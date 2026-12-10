@@ -22,11 +22,11 @@ final class SettingsUITests: XCTestCase {
         app.launch()
     }
 
-    /// Sheets opened from the inline Settings on iPad never appear under XCUITest (the album sheet behaves the
-    /// same), so the sheet tests run on iPhone only. See "Still open" in HANDOFF.md.
+    /// The location sheet from the inline Settings on iPad never appears under XCUITest. The cause is unknown
+    /// (the same symptom was a real bug on Mac), so these tests run on iPhone only. See "Still open" in HANDOFF.md.
     private func skipOnIPad() throws {
         if UIDevice.current.userInterfaceIdiom == .pad {
-            throw XCTSkip("Sheets from the inline iPad Settings don't present under XCUITest; see HANDOFF.md")
+            throw XCTSkip("The location sheet from the inline iPad Settings doesn't appear; see HANDOFF.md")
         }
     }
 

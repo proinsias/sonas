@@ -58,18 +58,17 @@ struct SettingsView: View {
                 .onChange(of: tasksVM.availableProjects) { _, _ in
                     selectedProjectIDs = Set(config.selectedTodoistProjectIDs)
                 }
-        }
-        // Sheets attached to the NavigationStack root rather than to sections inside the Form,
-        // so SwiftUI routes presentation from the correct hosting controller and avoids the
-        // "already presenting" warning that occurs when presenting from a Form's subview.
-        .sheet(isPresented: $isSearchingLocation) {
-            LocationSearchView { place in
-                config.setHome(place)
-                isSearchingLocation = false
-            }
-        }
-        .sheet(isPresented: $isSelectingAlbum) {
-            AlbumPickerView(photoVM: photoVM, isPresented: $isSelectingAlbum)
+                // Sheets hang off the Form inside the NavigationStack. Attached outside the stack they
+                // never presented from the inline Settings on Mac.
+                .sheet(isPresented: $isSearchingLocation) {
+                    LocationSearchView { place in
+                        config.setHome(place)
+                        isSearchingLocation = false
+                    }
+                }
+                .sheet(isPresented: $isSelectingAlbum) {
+                    AlbumPickerView(photoVM: photoVM, isPresented: $isSelectingAlbum)
+                }
         }
     }
 
