@@ -35,8 +35,14 @@ struct PhotoGalleryView: View {
         } else if let error = viewModel.error {
             ErrorStateView(error: error) { Task { await viewModel.reload() } }
         } else if viewModel.photos.isEmpty, viewModel.selectedAlbumName == nil {
-            EmptyStateView("No Album Selected", systemImage: Icon.photos, message: "Choose a shared album in Settings.")
-                .accessibilityElement(children: .combine)
+            EmptyStateView(
+                "No Album Selected",
+                systemImage: Icon.photos,
+                message: "Choose a shared album in Settings."
+            ) {
+                OpenSettingsButton()
+            }
+            .accessibilityElement(children: .contain)
         } else if viewModel.photos.isEmpty {
             EmptyStateView(
                 "This Album Is Empty",

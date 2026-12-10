@@ -74,9 +74,11 @@ struct TasksPanelView: View {
     }
 
     private var connectPrompt: some View {
-        EmptyStateView("Connect Todoist", systemImage: Icon.connect, message: "Add your API token in Settings.")
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Connect Todoist: Add your API token in Settings")
+        EmptyStateView("Connect Todoist", systemImage: Icon.connect, message: "Add your API token in Settings.") {
+            OpenSettingsButton()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Connect Todoist: Add your API token in Settings")
     }
 }
 

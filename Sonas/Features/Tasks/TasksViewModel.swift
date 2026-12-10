@@ -150,7 +150,12 @@ final class TasksViewModel {
             isLoading = false
             try? await cache.saveTasks(tasks)
         } catch TaskServiceError.authenticationFailed {
-            error = PanelError(title: "Todoist Disconnected", message: "Re-connect in Settings.", isRetryable: false)
+            error = PanelError(
+                title: "Todoist Disconnected",
+                message: "Re-connect in Settings.",
+                isRetryable: false,
+                offersSettings: true,
+            )
             liveDataFailed = false
             isLoading = false
         } catch {

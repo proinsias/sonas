@@ -51,8 +51,10 @@ struct LocationPanelView: View {
             "No Locations Yet",
             systemImage: Icon.locationUnavailable,
             message: "Shows devices signed in to your Apple ID. Turn on location sharing in Settings."
-        )
-        .accessibilityElement(children: .combine)
+        ) {
+            OpenSettingsButton()
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 

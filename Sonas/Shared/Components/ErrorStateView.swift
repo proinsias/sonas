@@ -24,6 +24,9 @@ struct ErrorStateView: View {
                 .sonasProminentButton()
                 .accessibilityInfo("Try Again", hint: "Attempt to reload this panel")
             }
+            if error.offersSettings {
+                OpenSettingsButton()
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityError("Panel", message: "\(error.title): \(error.message)")

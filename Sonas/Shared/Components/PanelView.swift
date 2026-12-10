@@ -118,6 +118,8 @@ struct PanelError: Error, Equatable {
     let title: String
     let message: String
     let isRetryable: Bool
+    /// True when the fix is in Sonas's own Settings, so the error shows an "Open Settings" button.
+    var offersSettings = false
 
     static let networkUnavailable = PanelError(
         title: "No Connection",
@@ -135,6 +137,7 @@ struct PanelError: Error, Equatable {
         title: "Not Configured",
         message: "Complete setup in Settings to enable this panel.",
         isRetryable: false,
+        offersSettings: true,
     )
 }
 

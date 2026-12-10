@@ -45,6 +45,14 @@ struct SonasRootView: View {
         )
     }
 
+    /// iPhone shows Settings as a sheet over the dashboard; iPad and Mac select the Settings section.
+    private func openSettings() {
+        switch layout {
+        case .split: selectedSection = .settings
+        case .stack: dashboardVM.showSettings()
+        }
+    }
+
     var body: some View {
         Group {
             switch layout {
@@ -69,6 +77,7 @@ struct SonasRootView: View {
                 )
             }
         }
+        .environment(\.openSonasSettings) { openSettings() }
         .syncsToWatch(locationVM: dashboardVM.locationVM, eventsVM: dashboardVM.eventsVM, weatherVM: weatherVM)
         // Pick up a home place chosen on another device (it syncs through the shared keychain).
         .task { AppConfiguration.shared.adoptSyncedHomePlace() }
