@@ -134,8 +134,8 @@ struct PanelError: Error, Equatable {
     )
 
     static let notConfigured = PanelError(
-        title: "Not Configured",
-        message: "Complete setup in Settings to enable this panel.",
+        title: "No Home Location",
+        message: "Choose Set Home Location in Settings to see the weather.",
         isRetryable: false,
         offersSettings: true,
     )

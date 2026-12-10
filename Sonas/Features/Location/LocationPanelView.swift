@@ -50,11 +50,10 @@ struct LocationPanelView: View {
         EmptyStateView(
             "No Locations Yet",
             systemImage: Icon.locationUnavailable,
-            message: "Shows devices signed in to your Apple ID. Turn on location sharing in Settings."
-        ) {
-            OpenSettingsButton()
-        }
-        .accessibilityElement(children: .contain)
+            message: "Shows devices signed in to your Apple ID. Allow Sonas to use your location in the system "
+                + "Settings app, under Privacy & Security."
+        )
+        .accessibilityElement(children: .combine)
     }
 }
 
