@@ -4,7 +4,7 @@ import Foundation
 // MARK: - HomePlace
 
 /// The place the family calls home: where the weather is for, with the name shown in Settings.
-struct HomePlace: Equatable {
+struct HomePlace: Codable, Equatable {
     let latitude: Double
     let longitude: Double
     /// For example "Dublin, Ireland".

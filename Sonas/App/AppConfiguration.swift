@@ -11,7 +11,7 @@ import Security
 final class AppConfiguration {
     // MARK: Shared singleton
 
-    nonisolated(unsafe) static let shared = AppConfiguration()
+    nonisolated(unsafe) static let shared = AppConfiguration(homePlaceStore: sharedHomePlaceStore)
 
     // MARK: Weather / Location
 
@@ -47,9 +47,46 @@ final class AppConfiguration {
     }
 
     /// Sets the home place: the one write path for it, so the coordinate and name change together.
-    func setHome(_ place: HomePlace) {
+    func setHome(_ place: HomePlace, now: Date = .now) {
+        write(place, updatedAt: now)
+        homePlaceStore?.save(SyncedHomePlace(place: place, updatedAt: now))
+    }
+
+    /// Takes the home place another device chose if it is newer than this one. Returns true if it changed.
+    /// A place chosen before syncing existed is published on the first call, so the other devices get it.
+    @discardableResult
+    func adoptSyncedHomePlace() -> Bool {
+        guard let store = homePlaceStore else { return false }
+        guard let synced = store.load() else {
+            if let coordinate = homeLocation {
+                let place = HomePlace(
+                    latitude: coordinate.latitude, longitude: coordinate.longitude, name: homeLocationName
+                )
+                store.save(SyncedHomePlace(place: place, updatedAt: homePlaceUpdatedAt ?? .now))
+            }
+            return false
+        }
+        guard synced.updatedAt > (homePlaceUpdatedAt ?? .distantPast) else { return false }
+        write(synced.place, updatedAt: synced.updatedAt)
+        return true
+    }
+
+    /// When the home place was chosen (on this or another device), if known.
+    var homePlaceUpdatedAt: Date? {
+        defaults.object(forKey: Keys.homePlaceUpdatedAt) as? Date
+    }
+
+    private func write(_ place: HomePlace, updatedAt: Date) {
         homeLocation = place.coordinate
         homeLocationName = place.name
+        defaults.set(updatedAt, forKey: Keys.homePlaceUpdatedAt)
+    }
+
+    /// Mock runs never sync: they would push a made-up place to the family's real devices.
+    private static var sharedHomePlaceStore: (any HomePlaceStoring)? {
+        let environment = ProcessInfo.processInfo.environment
+        if environment["USE_MOCK_WEATHER"] == "1" || environment["USE_MOCK_LOCATION"] == "1" { return nil }
+        return KeychainHomePlaceStore()
     }
 
     // MARK: Todoist
@@ -155,10 +192,13 @@ final class AppConfiguration {
     // MARK: Private
 
     private let defaults: UserDefaults
+    private let homePlaceStore: (any HomePlaceStoring)?
 
-    /// Tests pass their own `defaults` suite so they never touch the real settings.
-    init(defaults: UserDefaults = .standard) {
+    /// Tests pass their own `defaults` suite so they never touch the real settings. With no
+    /// `homePlaceStore` the home place stays on this device.
+    init(defaults: UserDefaults = .standard, homePlaceStore: (any HomePlaceStoring)? = nil) {
         self.defaults = defaults
+        self.homePlaceStore = homePlaceStore
     }
 }
 
@@ -168,6 +208,7 @@ private enum Keys {
     static let homeLat = "sonas.home.lat"
     static let homeLon = "sonas.home.lon"
     static let homeLocationName = "sonas.home.name"
+    static let homePlaceUpdatedAt = "sonas.home.updatedAt"
     static let todoistToken = "sonas.todoist.token"
     static let todoistProjects = "sonas.todoist.projects"
     static let albumIdentifier = "sonas.photos.albumID"

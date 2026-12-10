@@ -14,9 +14,14 @@ final class HomeLocationSearchViewModel {
     private(set) var message: String?
 
     private let search: any PlaceSearching
-    private let currentPlace: any CurrentPlaceProviding
+    private let currentPlace: (any CurrentPlaceProviding)?
 
-    init(search: any PlaceSearching, currentPlace: any CurrentPlaceProviding) {
+    /// False where there is no current-location lookup (Apple TV): the sheet hides the button.
+    var canUseCurrentLocation: Bool {
+        currentPlace != nil
+    }
+
+    init(search: any PlaceSearching, currentPlace: (any CurrentPlaceProviding)?) {
         self.search = search
         self.currentPlace = currentPlace
         search.onSuggestions = { [weak self] suggestions in
@@ -29,7 +34,11 @@ final class HomeLocationSearchViewModel {
         if ProcessInfo.processInfo.environment["USE_MOCK_LOCATION"] == "1" {
             return HomeLocationSearchViewModel(search: PlaceSearchMock(), currentPlace: CurrentPlaceMock())
         }
-        return HomeLocationSearchViewModel(search: MapKitPlaceSearch(), currentPlace: CoreLocationCurrentPlace())
+        #if os(tvOS)
+            return HomeLocationSearchViewModel(search: MapKitPlaceSearch(), currentPlace: nil)
+        #else
+            return HomeLocationSearchViewModel(search: MapKitPlaceSearch(), currentPlace: CoreLocationCurrentPlace())
+        #endif
     }
 
     func updateQuery(_ text: String) {
@@ -48,7 +57,8 @@ final class HomeLocationSearchViewModel {
 
     func useCurrentLocation() async -> HomePlace? {
         await run(failure: "Couldn't find your location. Check that Location Services is on, or search instead.") {
-            try await self.currentPlace.currentPlace()
+            guard let currentPlace = self.currentPlace else { throw PlaceSearchError.locationUnavailable }
+            return try await currentPlace.currentPlace()
         }
     }
 

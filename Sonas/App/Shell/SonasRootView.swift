@@ -14,6 +14,7 @@ struct SonasRootView: View {
 
     @Environment(\.horizontalSizeClass) private var hSizeClass
     @Environment(\.verticalSizeClass) private var vSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("selectedSection") private var selectedSection: AppSection?
 
     @State private var dashboardVM = DashboardViewModel.makeDefault()
@@ -69,6 +70,11 @@ struct SonasRootView: View {
             }
         }
         .syncsToWatch(locationVM: dashboardVM.locationVM, eventsVM: dashboardVM.eventsVM, weatherVM: weatherVM)
+        // Pick up a home place chosen on another device (it syncs through the shared keychain).
+        .task { AppConfiguration.shared.adoptSyncedHomePlace() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { AppConfiguration.shared.adoptSyncedHomePlace() }
+        }
         // Load the weather as soon as a place is chosen, not after a relaunch.
         .onChange(of: homePlaceKey) { _, _ in
             Task { await weatherVM.refresh() }

@@ -13,15 +13,17 @@ struct LocationSearchView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Button {
-                        Task { await choose { await viewModel.useCurrentLocation() } }
-                    } label: {
-                        Label("Use Current Location", systemImage: Icon.location)
-                            .foregroundStyle(Color.accent)
+                if viewModel.canUseCurrentLocation {
+                    Section {
+                        Button {
+                            Task { await choose { await viewModel.useCurrentLocation() } }
+                        } label: {
+                            Label("Use Current Location", systemImage: Icon.location)
+                                .foregroundStyle(Color.accent)
+                        }
+                        .disabled(viewModel.isWorking)
+                        .accessibilityIdentifier("UseCurrentLocationButton")
                     }
-                    .disabled(viewModel.isWorking)
-                    .accessibilityIdentifier("UseCurrentLocationButton")
                 }
                 if let message = viewModel.message {
                     Section {
@@ -50,7 +52,7 @@ struct LocationSearchView: View {
             .onChange(of: searchText) { _, text in viewModel.updateQuery(text) }
             .accessibilityLabel("Location Search")
             .navigationTitle("Set Home Location")
-            #if !os(macOS)
+            #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
                 .toolbar {

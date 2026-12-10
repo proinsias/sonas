@@ -66,6 +66,8 @@ final class TVShell {
 
     /// Initial load of everything. Call once; use `runRefreshLoop()` afterwards.
     func loadAll() async {
+        // A place chosen on the iPhone arrives through the shared keychain.
+        AppConfiguration.shared.adoptSyncedHomePlace()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.weatherVM.start() }
             group.addTask { await self.locationVM.start() }
@@ -84,6 +86,9 @@ final class TVShell {
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(60))
             tick += 1
+            if AppConfiguration.shared.adoptSyncedHomePlace() {
+                await weatherVM.refresh()
+            }
             await refreshNowPlaying()
             if tick.isMultiple(of: 5) {
                 await refreshCalendar()

@@ -261,6 +261,12 @@ targets:
           - '**/*.md'
       - path: Sonas/Shared/Mocks/NowPlayingServiceMock.swift
       - path: Sonas/Shared/Mocks/JamLinkStoreMock.swift
+      - path: Sonas/Shared/Mocks/HomeLocationMocks.swift
+      - path: Sonas/Features/HomeLocation
+        excludes:
+          # Apple TV has no current-location button.
+          - 'CoreLocationCurrentPlace.swift'
+      - path: Sonas/Features/Settings/LocationSearchView.swift
       - path: Sonas/Features/NowPlaying
         excludes:
           - 'NowPlayingPanelView.swift'

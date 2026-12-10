@@ -68,6 +68,10 @@ struct TVHeroPanel: View {
             }
         } else if vm.isLoading {
             ProgressView()
+        } else if vm.error == .notConfigured {
+            Label("Choose a home location in Weather", systemImage: Icon.location)
+                .font(.callout)
+                .foregroundStyle(Color.secondaryLabel)
         } else {
             Label("Weather unavailable", systemImage: Icon.offline)
                 .font(.callout)

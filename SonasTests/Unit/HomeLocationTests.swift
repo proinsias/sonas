@@ -173,3 +173,128 @@ struct WeatherHomeLocationTests {
         #expect(vm.error == nil)
     }
 }
+
+// MARK: - Syncing the home place
+
+private final class InMemoryHomePlaceStore: HomePlaceStoring, @unchecked Sendable {
+    var stored: SyncedHomePlace?
+
+    init(_ stored: SyncedHomePlace? = nil) {
+        self.stored = stored
+    }
+
+    func load() -> SyncedHomePlace? {
+        stored
+    }
+
+    func save(_ place: SyncedHomePlace) {
+        stored = place
+    }
+}
+
+private let cork = HomePlace(latitude: 51.8985, longitude: -8.4756, name: "Cork, Ireland")
+private let noon = Date(timeIntervalSinceReferenceDate: 10_000_000)
+
+private func makeSyncedConfig(store: InMemoryHomePlaceStore?) -> AppConfiguration {
+    let suite = "sonas.tests.\(UUID().uuidString)"
+    return AppConfiguration(defaults: UserDefaults(suiteName: suite) ?? .standard, homePlaceStore: store)
+}
+
+@Suite("Home place sync")
+@MainActor
+struct HomePlaceSyncTests {
+    @Test
+    func `choosing a place publishes it with the time it was chosen`() {
+        let store = InMemoryHomePlaceStore()
+        let config = makeSyncedConfig(store: store)
+
+        config.setHome(dublin, now: noon)
+
+        #expect(store.stored == SyncedHomePlace(place: dublin, updatedAt: noon))
+    }
+
+    @Test
+    func `a newer synced place replaces the local one`() {
+        let store = InMemoryHomePlaceStore()
+        let config = makeSyncedConfig(store: store)
+        config.setHome(dublin, now: noon)
+        store.stored = SyncedHomePlace(place: cork, updatedAt: noon.addingTimeInterval(60))
+
+        let adopted = config.adoptSyncedHomePlace()
+
+        #expect(adopted)
+        #expect(config.homeLocationName == "Cork, Ireland")
+        #expect(config.homeLocation?.latitude == 51.8985)
+    }
+
+    @Test
+    func `an older synced place is ignored`() {
+        let store = InMemoryHomePlaceStore()
+        let config = makeSyncedConfig(store: store)
+        config.setHome(dublin, now: noon)
+        store.stored = SyncedHomePlace(place: cork, updatedAt: noon.addingTimeInterval(-60))
+
+        let adopted = config.adoptSyncedHomePlace()
+
+        #expect(!adopted)
+        #expect(config.homeLocationName == "Dublin, Ireland")
+    }
+
+    @Test
+    func `a device with no place adopts the synced one`() {
+        let store = InMemoryHomePlaceStore(SyncedHomePlace(place: cork, updatedAt: noon))
+        let config = makeSyncedConfig(store: store)
+
+        let adopted = config.adoptSyncedHomePlace()
+
+        #expect(adopted)
+        #expect(config.homeLocationName == "Cork, Ireland")
+    }
+
+    @Test
+    func `adopting a place does not publish it again`() {
+        let synced = SyncedHomePlace(place: cork, updatedAt: noon)
+        let store = InMemoryHomePlaceStore(synced)
+        let config = makeSyncedConfig(store: store)
+
+        config.adoptSyncedHomePlace()
+
+        #expect(store.stored == synced)
+    }
+
+    @Test
+    func `a place chosen before syncing existed is published on first adopt`() {
+        let store = InMemoryHomePlaceStore()
+        let defaults = UserDefaults(suiteName: "sonas.tests.\(UUID().uuidString)") ?? .standard
+        AppConfiguration(defaults: defaults, homePlaceStore: nil).setHome(dublin, now: noon)
+        let laterConfig = AppConfiguration(defaults: defaults, homePlaceStore: store)
+
+        let adopted = laterConfig.adoptSyncedHomePlace()
+
+        #expect(!adopted)
+        #expect(store.stored?.place == dublin)
+    }
+
+    @Test
+    func `without a store nothing syncs`() {
+        let config = makeSyncedConfig(store: nil)
+
+        config.setHome(dublin, now: noon)
+
+        #expect(!config.adoptSyncedHomePlace())
+        #expect(config.homeLocationName == "Dublin, Ireland")
+    }
+
+    @Test
+    func `a synced place survives encoding`() throws {
+        let synced = SyncedHomePlace(place: dublin, updatedAt: noon)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        let decoded = try decoder.decode(SyncedHomePlace.self, from: encoder.encode(synced))
+
+        #expect(decoded == synced)
+    }
+}

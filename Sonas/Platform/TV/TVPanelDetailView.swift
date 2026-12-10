@@ -49,6 +49,7 @@ struct TVPanelDetailView: View {
 
 private struct TVWeatherDetailView: View {
     let vm: WeatherViewModel
+    @State private var isSearching = false
 
     var body: some View {
         ScrollView {
@@ -62,6 +63,8 @@ private struct TVWeatherDetailView: View {
                 } else if vm.isLoading {
                     ProgressView("Loading weather…")
                         .frame(maxWidth: .infinity, minHeight: 200)
+                } else if vm.error == .notConfigured {
+                    setUpPrompt
                 } else {
                     Text("Weather unavailable")
                         .font(.title2)
@@ -72,6 +75,28 @@ private struct TVWeatherDetailView: View {
             .padding(60)
         }
         .accessibilityIdentifier("WeatherDetailView")
+        .sheet(isPresented: $isSearching) {
+            LocationSearchView { place in
+                AppConfiguration.shared.setHome(place)
+                isSearching = false
+                Task { await vm.refresh() }
+            }
+        }
+    }
+
+    /// Set it once on the iPhone and it syncs here; searching on the TV works too.
+    private var setUpPrompt: some View {
+        VStack(spacing: 24) {
+            Text("No home location yet")
+                .font(.title2)
+                .foregroundStyle(Color.secondaryLabel)
+            Text("Set it in Sonas on your iPhone, or search for it here.")
+                .font(.callout)
+                .foregroundStyle(Color.secondaryLabel)
+            Button("Set Home Location") { isSearching = true }
+                .accessibilityIdentifier("SetHomeLocationButton")
+        }
+        .frame(maxWidth: .infinity, minHeight: 200)
     }
 
     private func currentConditions(_ snapshot: WeatherSnapshot) -> some View {
