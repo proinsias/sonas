@@ -104,7 +104,10 @@ final class IPadLayoutUITests: XCTestCase {
         )
 
         // Long-press the first visible event row to trigger the context menu
-        let firstEvent = app.cells.firstMatch
+        // Event rows are not list cells; each is one element labelled "<title>, <time range>".
+        let firstEvent = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Family Dinner'"))
+            .firstMatch
         XCTAssertTrue(firstEvent.waitForExistence(timeout: 5), "At least one event should be visible")
         firstEvent.press(forDuration: 2.0)
 
@@ -112,9 +115,9 @@ final class IPadLayoutUITests: XCTestCase {
             app.buttons["Copy Event Title"].waitForExistence(timeout: 2),
             "Context menu 'Copy Event Title' should appear"
         )
-        XCTAssertTrue(
+        XCTAssertFalse(
             app.buttons["Add Reminder"].exists,
-            "Context menu 'Add Reminder' should appear"
+            "'Add Reminder' only opened Reminders, so the menu no longer offers it"
         )
     }
 

@@ -113,6 +113,9 @@ private struct EventRow: View {
                 .foregroundStyle(Color.secondaryLabel)
                 .accessibilityHidden(true)
         }
+        // The gap between the title and the source icon is a Spacer, which is not hit-testable;
+        // without this the context menu only opens when the press lands on the text or icon.
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(event.title), \(event.formattedDateRange)")
     }

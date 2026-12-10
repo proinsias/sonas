@@ -61,25 +61,28 @@ extension View {
                     Label("Open in Maps", systemImage: "map")
                 }
 
-                Button {
-                    let lat = String(format: "%.5f", coordinate.latitude)
-                    let lon = String(format: "%.5f", coordinate.longitude)
-                    #if os(macOS)
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString("\(lat), \(lon)", forType: .string)
-                    #elseif !os(tvOS)
-                        UIPasteboard.general.string = "\(lat), \(lon)"
-                    #endif
-                } label: {
-                    Label("Copy Location", systemImage: "doc.on.doc")
-                }
+                // tvOS has no pasteboard, so a Copy item there would do nothing.
+                #if !os(tvOS)
+                    Button {
+                        let lat = String(format: "%.5f", coordinate.latitude)
+                        let lon = String(format: "%.5f", coordinate.longitude)
+                        #if os(macOS)
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString("\(lat), \(lon)", forType: .string)
+                        #else
+                            UIPasteboard.general.string = "\(lat), \(lon)"
+                        #endif
+                    } label: {
+                        Label("Copy Location", systemImage: "doc.on.doc")
+                    }
+                #endif
             }
         }
     #endif
 
-    /// Adds an event row context menu: Copy Event Title, Add Reminder.
+    /// Adds an event row context menu: Copy Event Title. Not on tvOS, which has no pasteboard.
     func eventRowContextMenu(event: CalendarEvent) -> some View {
-        #if os(watchOS)
+        #if os(watchOS) || os(tvOS)
             self
         #else
             contextMenu {
@@ -88,23 +91,11 @@ extension View {
                         let pasteboard = NSPasteboard.general
                         pasteboard.clearContents()
                         pasteboard.setString(event.title, forType: .string)
-                    #elseif !os(tvOS)
+                    #else
                         UIPasteboard.general.string = event.title
                     #endif
                 } label: {
                     Label("Copy Event Title", systemImage: "doc.on.doc")
-                }
-
-                Button {
-                    if let url = URL(string: "x-apple-reminder://") {
-                        #if os(macOS)
-                            NSWorkspace.shared.open(url)
-                        #else
-                            UIApplication.shared.open(url)
-                        #endif
-                    }
-                } label: {
-                    Label("Add Reminder", systemImage: "bell")
                 }
             }
         #endif
