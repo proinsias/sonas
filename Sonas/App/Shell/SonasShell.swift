@@ -199,23 +199,28 @@ struct OfflineStatus: Equatable {
     let lastUpdated: Date?
 }
 
-/// Slim banner shown under the toolbar when the device is offline. Uses the palette's error
-/// colour with `onStatusFill` text (AA in both themes) instead of a hard-coded yellow.
+/// Slim banner shown under the toolbar when the device is offline. Being offline is a warning, not
+/// an error, so it matches the panels' stale-data badge (material, neutral text) instead of a solid
+/// red bar. The age counts up on its own; with no known time it says only "Offline".
 struct OfflineBanner: View {
     let status: OfflineStatus
 
     var body: some View {
         HStack(spacing: Layout.spacingS) {
             Image(systemName: Icon.offline)
+                .foregroundStyle(Color.secondaryLabel)
                 .accessibilityHidden(true)
-            let since = status.lastUpdated?.formatted(.relative(presentation: .named)) ?? "unknown"
-            Text("Offline — last updated \(since)")
+            if let lastUpdated = status.lastUpdated {
+                Text("Offline — last updated \(lastUpdated, style: .relative) ago")
+            } else {
+                Text("Offline")
+            }
         }
         .font(.callout.weight(.medium))
-        .foregroundStyle(Color.onStatusFill)
+        .foregroundStyle(Color.panelForeground)
         .frame(maxWidth: .infinity)
         .padding(.vertical, Layout.spacingXS + 2)
-        .background(Color.errorRed)
+        .background(.regularMaterial)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("OfflineBanner")
     }
