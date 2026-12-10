@@ -16,6 +16,7 @@ final class EventsViewModel {
 
     // MARK: Dependencies
 
+    private var hasLoaded = false
     private let service: any CalendarServiceProtocol
 
     init(service: any CalendarServiceProtocol) {
@@ -26,7 +27,8 @@ final class EventsViewModel {
     // MARK: - Data loading
 
     func load() async {
-        isLoading = true
+        // Only the first load shows the skeleton; a refresh keeps the events on screen.
+        if !hasLoaded { isLoading = true }
         error = nil
         do {
             events = try await service.fetchUpcomingEvents(hours: 48)
@@ -52,6 +54,7 @@ final class EventsViewModel {
                 isRetryable: true,
             )
         }
+        hasLoaded = true
         isLoading = false
     }
 

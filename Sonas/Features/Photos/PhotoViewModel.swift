@@ -11,6 +11,7 @@ final class PhotoViewModel {
     private(set) var error: PanelError?
     private(set) var selectedAlbumName: String?
 
+    private var hasLoaded = false
     private let service: any PhotoServiceProtocol
 
     init(service: any PhotoServiceProtocol) {
@@ -29,22 +30,21 @@ final class PhotoViewModel {
     }
 
     func load() async {
-        isLoading = true
+        // Only the first load shows the skeleton; a refresh keeps the photos on screen.
+        if !hasLoaded { isLoading = true }
         error = nil
         do {
             photos = try await service.fetchRecentPhotos(limit: 20)
             selectedAlbumName = service.selectedAlbumName
-            isLoading = false
         } catch PhotoServiceError.albumEmpty {
             photos = []
-            isLoading = false
         } catch PhotoServiceError.permissionDenied {
             error = .permissionDenied
-            isLoading = false
         } catch {
             self.error = PanelError(title: "Photos Unavailable", message: error.localizedDescription, isRetryable: true)
-            isLoading = false
         }
+        hasLoaded = true
+        isLoading = false
     }
 
     /// Persists the chosen album and reloads the photos from it.

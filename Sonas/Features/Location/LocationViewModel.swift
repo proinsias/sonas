@@ -21,6 +21,7 @@ final class LocationViewModel {
     private let onArrival: ArrivalHandler?
     private var streamTask: Task<Void, Never>?
     private var arrivalDetector = ArrivalDetector()
+    private var hasReceivedMembers = false
 
     /// Mac posts a user notification; other platforms have none.
     static var defaultArrivalHandler: ArrivalHandler? {
@@ -42,7 +43,8 @@ final class LocationViewModel {
 
     func start() async {
         guard !showUnavailableIfNeeded() else { return }
-        isLoading = true
+        // Coming back to the panel keeps the members on screen; only the first start shows the skeleton.
+        if !hasReceivedMembers { isLoading = true }
         error = nil
         await service.startPublishing()
         let stream = service.familyLocations
@@ -66,6 +68,7 @@ final class LocationViewModel {
                     }
 
                     self?.members = sorted
+                    self?.hasReceivedMembers = true
                     self?.isLoading = false
                     if !signaled {
                         signaled = true
