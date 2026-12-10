@@ -18,7 +18,7 @@ struct TVPanelDetailView: View {
                     isLoading: shell.isCalendarLoading,
                     needsAuth: shell.calendarNeedsAuth
                 )
-                .navigationTitle("Coming Up")
+                .navigationTitle("Calendar")
                 .accessibilityIdentifier("CalendarDetailView")
             case .location:
                 TVLocationDetailView(vm: shell.locationVM)

@@ -62,7 +62,7 @@ struct MacMenuBarPopoverView: View {
 
     private var locationSection: some View {
         VStack(alignment: .leading, spacing: Layout.spacingS) {
-            sectionHeader("Family Locations", icon: Icon.location)
+            sectionHeader("Family", icon: Icon.location)
 
             if state.familyLocations.isEmpty {
                 emptyText("No data yet")

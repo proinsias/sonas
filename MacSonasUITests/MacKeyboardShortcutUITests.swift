@@ -21,7 +21,7 @@ final class MacKeyboardShortcutUITests: XCTestCase {
     func test_keyboardShortcut_navigation() {
         // Cmd+2 -> Location
         app.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Location"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Family"].waitForExistence(timeout: 5))
 
         // Cmd+3 -> Calendar
         app.typeKey("3", modifierFlags: .command)

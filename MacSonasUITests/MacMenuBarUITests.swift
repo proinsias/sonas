@@ -51,9 +51,9 @@ final class MacMenuBarUITests: XCTestCase {
         }
 
         let familyHeader = popover.staticTexts
-            .matching(NSPredicate(format: "value CONTAINS[c] 'family loc'"))
+            .matching(NSPredicate(format: "value CONTAINS[c] 'family'"))
             .firstMatch
-        XCTAssertTrue(familyHeader.exists, "FAMILY LOCATIONS header should be visible in popover")
+        XCTAssertTrue(familyHeader.exists, "FAMILY header should be visible in popover")
         XCTAssertTrue(popover.buttons["Open Sonas"].exists, "Open Sonas button should be visible in popover")
     }
 }

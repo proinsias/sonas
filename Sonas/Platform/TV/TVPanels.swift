@@ -93,7 +93,7 @@ struct TVEventsPanel: View {
 
     var body: some View {
         TVTile(
-            title: "Coming Up",
+            title: "Calendar",
             icon: Icon.calendar,
             tint: AppSection.calendar.tint,
             staleSince: isFetchFailed ? lastUpdated : nil

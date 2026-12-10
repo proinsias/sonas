@@ -7,7 +7,7 @@ struct EventsPanelView: View {
     @Environment(\.panelDensity) private var density
 
     var body: some View {
-        PanelView(title: "Events", icon: Icon.calendar, tint: AppSection.calendar.tint) {
+        PanelView(title: "Calendar", icon: Icon.calendar, tint: AppSection.calendar.tint) {
             content
         }
         .task { await viewModel.load() }

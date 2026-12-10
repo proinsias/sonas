@@ -19,7 +19,7 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
     var title: String {
         switch self {
         case .dashboard: "Dashboard"
-        case .location: "Location"
+        case .location: "Family"
         case .calendar: "Calendar"
         case .weather: "Weather"
         case .tasks: "Tasks"

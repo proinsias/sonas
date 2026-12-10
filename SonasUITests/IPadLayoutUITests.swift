@@ -52,7 +52,7 @@ final class IPadLayoutUITests: XCTestCase {
 
         // Test Command+2 (Location)
         app.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Location"].waitForExistence(timeout: 2), "Should navigate to Location via ⌘+2")
+        XCTAssertTrue(app.staticTexts["Family"].waitForExistence(timeout: 2), "Should navigate to Family via ⌘+2")
 
         // Test Command+1 (Dashboard)
         app.typeKey("1", modifierFlags: .command)
@@ -166,7 +166,7 @@ final class IPadLayoutUITests: XCTestCase {
 
             // Navigate to a non-default section so SceneStorage isolation is observable.
             app.typeKey("2", modifierFlags: .command)
-            XCTAssertTrue(app.staticTexts["Location"].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.staticTexts["Family"].waitForExistence(timeout: 3))
 
             // Activate a second instance of the app (second scene).
             // On a physical device this corresponds to the OS opening a new UIWindowScene.
@@ -204,7 +204,7 @@ final class IPadLayoutUITests: XCTestCase {
 
         // Navigate between sections to confirm no state corruption at launch.
         app.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Location"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Family"].waitForExistence(timeout: 3))
         app.typeKey("1", modifierFlags: .command)
         XCTAssertTrue(app.otherElements["LocationPanel"].waitForExistence(timeout: 3))
     }
