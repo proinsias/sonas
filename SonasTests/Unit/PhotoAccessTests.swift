@@ -8,6 +8,7 @@ import Testing
 @Suite("Photo Access Unit Tests")
 struct PhotoAccessTests {
     /// Stands in for the system: starts undecided, answers the prompt after a suspension.
+    @MainActor
     private final class FakeLibrary {
         var status: PHAuthorizationStatus = .notDetermined
         var answer: PHAuthorizationStatus = .authorized
