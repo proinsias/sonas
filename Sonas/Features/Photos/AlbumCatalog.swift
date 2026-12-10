@@ -23,8 +23,7 @@ enum AlbumCatalog {
     /// Requests Photos access if needed, then returns the albums.
     /// - Throws: `LoadError.permissionDenied` when access is refused.
     static func load() async throws -> [AlbumItem] {
-        let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        guard status == .authorized || status == .limited else { throw LoadError.permissionDenied }
+        guard await PhotoAccess.shared.ensureAccess() else { throw LoadError.permissionDenied }
 
         var result: [AlbumItem] = []
         let userAlbums = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil)

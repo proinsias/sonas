@@ -322,8 +322,9 @@ targets:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
       []
-    capabilities:
-      - WeatherKit
+    # WeatherKit capability requires a paid Apple Developer account.
+    # Re-enable once a paid account is available:
+    #   capabilities: WeatherKit
     scheme:
       environmentVariables:
         USE_MOCK_LOCATION: '1'

@@ -53,8 +53,7 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
     // MARK: - PhotoServiceProtocol
 
     func fetchRecentPhotos(limit: Int = 20) async throws -> [Photo] {
-        let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        guard status == .authorized || status == .limited else {
+        guard await PhotoAccess.shared.ensureAccess() else {
             throw PhotoServiceError.permissionDenied
         }
 
