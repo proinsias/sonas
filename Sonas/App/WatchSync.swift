@@ -31,6 +31,26 @@ import SwiftUI
             flush()
         }
 
+        /// Sends new events and weather on top of the last snapshot sent, keeping its family list.
+        /// For the background refresh, where only events and weather can be fetched.
+        func sendRefresh(events: [CalendarEvent], weather: WeatherSnapshot?) {
+            let base = lastSent
+                ?? WatchSnapshot(members: [], events: [], weather: nil, useFahrenheit: false, updatedAt: .now)
+            let next = base.refreshed(
+                events: events, weather: weather, useFahrenheit: AppConfiguration.shared.useFahrenheit
+            )
+            guard next.hasContent else { return }
+            send(next)
+        }
+
+        /// The snapshot most recently handed to WatchConnectivity, if any.
+        private var lastSent: WatchSnapshot? {
+            guard WCSession.isSupported(),
+                  let data = WCSession.default.applicationContext[WatchSnapshot.contextKey] as? Data
+            else { return nil }
+            return try? WatchSnapshot.decode(data)
+        }
+
         private func flush() {
             let session = WCSession.default
             guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
@@ -76,21 +96,21 @@ import SwiftUI
                 .onChange(of: locationVM.members) { _, _ in push() }
                 .onChange(of: eventsVM.events) { _, _ in push() }
                 .onChange(of: weatherVM.snapshot) { _, _ in push() }
+                .onChange(of: AppConfiguration.shared.useFahrenheit) { _, _ in push() }
                 .task { push() }
         }
 
         private func push() {
-            // At launch the view models are still empty; sending that would replace the watch's last
-            // good snapshot with nothing. Wait until there is at least some location or weather data.
-            guard !locationVM.members.isEmpty || weatherVM.snapshot != nil else { return }
-            WatchSync.shared.send(
-                WatchSnapshot.make(
-                    members: locationVM.members,
-                    events: eventsVM.events,
-                    weather: weatherVM.snapshot,
-                    useFahrenheit: AppConfiguration.shared.useFahrenheit
-                )
+            let snapshot = WatchSnapshot.make(
+                members: locationVM.members,
+                events: eventsVM.events,
+                weather: weatherVM.snapshot,
+                useFahrenheit: AppConfiguration.shared.useFahrenheit
             )
+            // At launch the view models are still empty; sending that would replace the watch's last
+            // good snapshot with nothing. Any one of members, events or weather is enough.
+            guard snapshot.hasContent else { return }
+            WatchSync.shared.send(snapshot)
         }
     }
 

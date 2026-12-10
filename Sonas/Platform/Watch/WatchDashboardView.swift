@@ -139,9 +139,16 @@ struct WatchDashboardView: View {
     @ViewBuilder
     private var freshnessFooter: some View {
         if let snapshot {
-            let age = Date.now.timeIntervalSince(snapshot.updatedAt)
-            if age > 15 * 60 {
-                let since = snapshot.updatedAt.formatted(.relative(presentation: .named))
+            let since = snapshot.updatedAt.formatted(.relative(presentation: .named))
+            switch snapshot.freshness() {
+            case .current:
+                EmptyView()
+            case .aging:
+                // A stale snapshot is normal on a watch; keep it quiet.
+                Text("Updated \(since)")
+                    .font(.caption2)
+                    .foregroundStyle(Color.secondaryLabel)
+            case .old:
                 Label("Updated \(since)", systemImage: Icon.offline)
                     .font(.caption2)
                     .foregroundStyle(Color.errorRed)

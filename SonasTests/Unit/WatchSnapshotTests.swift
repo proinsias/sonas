@@ -29,6 +29,15 @@ struct WatchSnapshotTests {
         )
     }
 
+    private func weather(_ celsius: Double) -> WeatherSnapshot {
+        WeatherSnapshot(
+            temperature: celsius, feelsLike: celsius, conditionDescription: "Clear",
+            conditionSymbolName: "sun.max.fill", humidity: 0.5, windSpeed: 10, windDirection: 180,
+            windCompassLabel: "S", pressure: 1010, pressureTrend: .steady, airQualityIndex: nil,
+            aiqCategory: nil, sunriseTime: now, sunsetTime: now, moonPhase: .newMoon, fetchedAt: now
+        )
+    }
+
     @Test
     func `limits members to four`() {
         let many = (1 ... 7).map { member("P\($0)", age: 10) }
@@ -95,6 +104,77 @@ struct WatchSnapshotTests {
         decoder.dateDecodingStrategy = .deferredToDate
         let snap = try decoder.decode(WatchSnapshot.self, from: Data(json.utf8))
         #expect(snap.events.map(\.title) == ["Old"])
+    }
+
+    @Test
+    func `a snapshot with only events has content`() {
+        let snap = WatchSnapshot.make(
+            members: [], events: [event("Soon", start: 600)], weather: nil, useFahrenheit: false, now: now
+        )
+        #expect(snap.hasContent)
+        #expect(snap.members.isEmpty)
+        #expect(snap.weather == nil)
+    }
+
+    @Test
+    func `a snapshot with only weather has content`() {
+        let snap = WatchSnapshot(
+            members: [], events: [],
+            weather: .init(temperatureCelsius: 20, symbolName: "sun.max.fill", conditionDescription: "Clear"),
+            useFahrenheit: false, updatedAt: now
+        )
+        #expect(snap.hasContent)
+    }
+
+    @Test
+    func `an empty snapshot has no content`() {
+        let snap = WatchSnapshot.make(members: [], events: [], weather: nil, useFahrenheit: false, now: now)
+        #expect(!snap.hasContent)
+    }
+
+    @Test
+    func `events that all ended leave no content`() {
+        let snap = WatchSnapshot.make(
+            members: [], events: [event("Over", start: -7200)], weather: nil, useFahrenheit: false, now: now
+        )
+        #expect(!snap.hasContent)
+    }
+
+    @Test
+    func `freshness is quiet until fifteen minutes and old after an hour`() {
+        let snap = WatchSnapshot(members: [], events: [], weather: nil, useFahrenheit: false, updatedAt: now)
+        #expect(snap.freshness(at: now.addingTimeInterval(900)) == .current)
+        #expect(snap.freshness(at: now.addingTimeInterval(901)) == .aging)
+        #expect(snap.freshness(at: now.addingTimeInterval(3599)) == .aging)
+        #expect(snap.freshness(at: now.addingTimeInterval(3600)) == .old)
+    }
+
+    @Test
+    func `a background refresh keeps the family and the old weather`() {
+        let previous = WatchSnapshot.make(
+            members: [member("Alice", age: 10)], events: [],
+            weather: weather(18), useFahrenheit: false, now: now
+        )
+        let later = now.addingTimeInterval(1800)
+        let next = previous.refreshed(
+            events: [event("Soon", start: 3600)], weather: nil, useFahrenheit: true, now: later
+        )
+        #expect(next.members == previous.members)
+        #expect(next.weather == previous.weather)
+        #expect(next.events.map(\.title) == ["Soon"])
+        #expect(next.useFahrenheit)
+        #expect(next.updatedAt == later)
+    }
+
+    @Test
+    func `a background refresh replaces the weather when there is a new reading`() {
+        let previous = WatchSnapshot.make(
+            members: [], events: [], weather: weather(18), useFahrenheit: false, now: now
+        )
+        let next = previous.refreshed(
+            events: [], weather: weather(25), useFahrenheit: false, now: now
+        )
+        #expect(next.weather?.temperatureCelsius == 25)
     }
 
     @Test

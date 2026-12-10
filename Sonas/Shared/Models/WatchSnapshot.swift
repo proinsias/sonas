@@ -70,6 +70,31 @@ struct WatchSnapshot: Codable, Equatable {
         )
     }
 
+    // MARK: Content and freshness
+
+    /// True when there is anything worth showing. A snapshot with only events, or only weather, counts;
+    /// sending an empty one would replace the watch's last good data with nothing.
+    var hasContent: Bool {
+        !members.isEmpty || !events.isEmpty || weather != nil
+    }
+
+    /// How old the whole snapshot is. A stale snapshot is normal on a watch, so only `old` is a warning.
+    enum Freshness: Equatable {
+        case current
+        case aging
+        case old
+    }
+
+    /// Age below which nothing is shown, and the age at which the snapshot counts as `old`.
+    static let agingAfter: TimeInterval = 15 * 60
+    static let oldAfter: TimeInterval = 60 * 60
+
+    func freshness(at date: Date = .now) -> Freshness {
+        let age = date.timeIntervalSince(updatedAt)
+        if age >= Self.oldAfter { return .old }
+        return age > Self.agingAfter ? .aging : .current
+    }
+
     // MARK: Events
 
     /// The first event that has not finished by `date` (so a running event counts as "next").

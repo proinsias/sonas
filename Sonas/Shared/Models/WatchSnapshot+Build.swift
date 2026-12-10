@@ -43,4 +43,18 @@ extension WatchSnapshot {
             updatedAt: now
         )
     }
+
+    /// Refreshes events and weather but keeps the family list, which only the foreground app can fetch.
+    /// Used by the background refresh; `weather` nil keeps the previous reading.
+    func refreshed(
+        events: [CalendarEvent],
+        weather: WeatherSnapshot?,
+        useFahrenheit: Bool,
+        now: Date = .now
+    ) -> WatchSnapshot {
+        var next = Self.make(members: [], events: events, weather: weather, useFahrenheit: useFahrenheit, now: now)
+        next.members = members
+        if weather == nil { next.weather = self.weather }
+        return next
+    }
 }

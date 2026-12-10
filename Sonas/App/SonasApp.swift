@@ -64,17 +64,7 @@ struct SonasApp: App {
             var completed = false
             let refreshTask = Task {
                 do {
-                    if let coord = AppConfiguration.shared.homeLocation {
-                        let (snapshot, forecast) = try await WeatherService().fetchWeather(for: coord)
-                        try await CacheService.shared.saveWeather(snapshot, forecast: forecast)
-                    }
-
-                    if AppConfiguration.shared.todoistAPIToken != nil {
-                        let tasks = try await TodoistService().fetchTasks()
-                        try await CacheService.shared.saveTasks(tasks)
-                    }
-
-                    try await CacheService.shared.evictStaleEntries()
+                    try await Self.refreshData()
 
                     if !completed {
                         completed = true
@@ -97,6 +87,27 @@ struct SonasApp: App {
                 }
             }
         }
+    }
+
+    /// Fetches weather and tasks into the cache, and sends events and weather to the watch.
+    private static func refreshData() async throws {
+        var freshWeather: WeatherSnapshot?
+        if let coord = AppConfiguration.shared.homeLocation {
+            let (snapshot, forecast) = try await WeatherService().fetchWeather(for: coord)
+            try await CacheService.shared.saveWeather(snapshot, forecast: forecast)
+            freshWeather = snapshot
+        }
+
+        if AppConfiguration.shared.todoistAPIToken != nil {
+            let tasks = try await TodoistService().fetchTasks()
+            try await CacheService.shared.saveTasks(tasks)
+        }
+
+        // Calendar problems (no permission, offline) must not stop the watch getting weather.
+        let events = await (try? CalendarService().fetchUpcomingEvents(hours: 48)) ?? []
+        WatchSync.shared.sendRefresh(events: events, weather: freshWeather)
+
+        try await CacheService.shared.evictStaleEntries()
     }
 
     private func scheduleBGRefresh() {
