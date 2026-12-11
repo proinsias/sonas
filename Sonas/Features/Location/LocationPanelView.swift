@@ -4,6 +4,10 @@ import SwiftUI
 
 struct LocationPanelView: View {
     @State var viewModel: LocationViewModel
+    @Environment(\.panelDensity) private var density
+
+    /// Members shown on a dashboard card; the detail screen shows everyone.
+    private static let compactLimit = 3
 
     var body: some View {
         PanelView(title: "Family", icon: Icon.location, tint: AppSection.location.tint) {
@@ -30,16 +34,23 @@ struct LocationPanelView: View {
 
     // MARK: - Member list
 
+    /// A plain stack, not a scroll view: the card sits inside the dashboard's scroll view, and the detail
+    /// screens scroll as a whole. A card shows a few members and a "+N more" line.
     private var memberList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(viewModel.members) { member in
-                    MemberRow(member: member)
-                        .locationCardContextMenu(
-                            memberName: member.displayName,
-                            coordinate: member.location?.coordinate
-                        )
-                }
+        let list = LocationViewModel.capped(viewModel.members, to: density == .expanded ? nil : Self.compactLimit)
+        return VStack(alignment: .leading, spacing: 12) {
+            ForEach(list.shown) { member in
+                MemberRow(member: member)
+                    .locationCardContextMenu(
+                        memberName: member.displayName,
+                        coordinate: member.location?.coordinate
+                    )
+            }
+            if list.hidden > 0 {
+                Text("+\(list.hidden) more")
+                    .font(.caption)
+                    .foregroundStyle(Color.secondaryLabel)
+                    .accessibilityLabel("\(list.hidden) more family members")
             }
         }
     }

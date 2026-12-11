@@ -39,6 +39,12 @@ final class LocationViewModel {
         self.onArrival = onArrival
     }
 
+    /// `members` capped at `limit` when given; `hidden` counts the ones the cap left out.
+    static func capped(_ members: [FamilyMember], to limit: Int?) -> (shown: [FamilyMember], hidden: Int) {
+        guard let limit, members.count > limit else { return (members, 0) }
+        return (Array(members.prefix(limit)), members.count - limit)
+    }
+
     // MARK: - Lifecycle
 
     func start() async {
