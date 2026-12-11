@@ -19,6 +19,9 @@ struct DashboardView: View {
     /// view hosts it as a detail column (iPad / Mac).
     let stackPath: Binding<[AppSection]>?
 
+    /// Refreshes every panel, not only the two the dashboard view model owns.
+    let refreshAll: () async -> Void
+
     @Environment(\.verticalSizeClass) private var vSizeClass
 
     /// macOS has no size classes (the environment value is nil there), but a Mac window is always
@@ -53,7 +56,7 @@ struct DashboardView: View {
                 .background(Color.dashboardBackground.ignoresSafeArea())
                 .navigationTitle("Sonas")
                 .onReceive(NotificationCenter.default.publisher(for: .sonasRefreshRequested)) { _ in
-                    Task { await viewModel.refreshAll() }
+                    Task { await refreshAll() }
                 }
         } else if let stackPath {
             // iPhone / compact iPad: own NavigationStack. Cards link through to expanded detail screens.
@@ -92,7 +95,7 @@ struct DashboardView: View {
                         )
                     }
                     .onReceive(NotificationCenter.default.publisher(for: .sonasRefreshRequested)) { _ in
-                        Task { await viewModel.refreshAll() }
+                        Task { await refreshAll() }
                     }
             }
         }
@@ -117,7 +120,9 @@ struct DashboardView: View {
     // MARK: - Adaptive grid (iPad / Mac)
 
     private var wideLayout: some View {
-        ScrollView {
+        RefreshableScrollView {
+            await refreshAll()
+        } content: {
             LazyVGrid(columns: Self.adaptiveColumns, spacing: 24) {
                 ClockPanelView()
                 LocationPanelView(viewModel: viewModel.locationVM).accessibilityIdentifier("LocationPanel")
@@ -135,7 +140,7 @@ struct DashboardView: View {
 
     private var twoColumnLayout: some View {
         RefreshableScrollView {
-            await viewModel.refreshAll()
+            await refreshAll()
         } content: {
             LazyVGrid(columns: Self.landscapePhoneColumns, spacing: 16) {
                 phonePanels
@@ -148,7 +153,7 @@ struct DashboardView: View {
 
     private var singleColumnLayout: some View {
         RefreshableScrollView {
-            await viewModel.refreshAll()
+            await refreshAll()
         } content: {
             VStack(spacing: 16) {
                 phonePanels

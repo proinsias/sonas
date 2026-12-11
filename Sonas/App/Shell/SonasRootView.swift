@@ -53,6 +53,11 @@ struct SonasRootView: View {
         }
     }
 
+    /// One refresh for every panel, shared by pull-to-refresh, the toolbar button and ⌘R.
+    private func refreshEverything() async {
+        await dashboardVM.refreshEverything(weather: weatherVM, tasks: tasksVM, photos: photoVM)
+    }
+
     var body: some View {
         Group {
             switch layout {
@@ -64,7 +69,8 @@ struct SonasRootView: View {
                     weatherVM: weatherVM,
                     tasksVM: tasksVM,
                     photoVM: photoVM,
-                    nowPlayingVM: nowPlayingVM
+                    nowPlayingVM: nowPlayingVM,
+                    refreshAll: refreshEverything
                 )
             case .stack:
                 DashboardView(
@@ -73,7 +79,8 @@ struct SonasRootView: View {
                     tasksVM: tasksVM,
                     photoVM: photoVM,
                     nowPlayingVM: nowPlayingVM,
-                    stackPath: stackPath
+                    stackPath: stackPath,
+                    refreshAll: refreshEverything
                 )
             }
         }

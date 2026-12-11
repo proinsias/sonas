@@ -52,4 +52,18 @@ final class DashboardViewModel {
         async let calendarRefresh: () = eventsVM.refresh()
         _ = await (locationRefresh, calendarRefresh)
     }
+
+    /// Refreshes every panel at once. Pull-to-refresh, the toolbar button and ⌘R all call this;
+    /// `SonasRootView` owns the other view models, so it passes them in.
+    func refreshEverything(
+        weather: WeatherViewModel,
+        tasks: TasksViewModel,
+        photos: PhotoViewModel
+    ) async {
+        async let dashboard: () = refreshAll()
+        async let weatherRefresh: () = weather.refresh()
+        async let tasksRefresh: () = tasks.refresh()
+        async let photosRefresh: () = photos.reload()
+        _ = await (dashboard, weatherRefresh, tasksRefresh, photosRefresh)
+    }
 }

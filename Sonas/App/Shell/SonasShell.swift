@@ -28,6 +28,9 @@ struct SonasShell: View {
     let photoVM: PhotoViewModel
     let nowPlayingVM: NowPlayingViewModel
 
+    /// Refreshes every panel (owned by `SonasRootView`, which owns the view models).
+    let refreshAll: () async -> Void
+
     @State private var config = AppConfiguration.shared
 
     private var section: AppSection {
@@ -87,8 +90,10 @@ struct SonasShell: View {
                 tasksVM: tasksVM,
                 photoVM: photoVM,
                 nowPlayingVM: nowPlayingVM,
-                stackPath: nil
+                stackPath: nil,
+                refreshAll: refreshAll
             )
+            .toolbar { refreshToolbarItem }
         case .settings:
             SettingsView(
                 tasksVM: tasksVM,
@@ -126,26 +131,22 @@ struct SonasShell: View {
         #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        Task { await refreshAll() }
-                    } label: {
-                        Label("Refresh", systemImage: Icon.refresh)
-                    }
-                    .help("Refresh all data")
-                    .accessibilityInfo("Refresh", hint: "Reload data for every panel")
-                }
-            }
+            .toolbar { refreshToolbarItem }
             .background(Color.dashboardBackground.ignoresSafeArea())
     }
 
-    private func refreshAll() async {
-        async let dashboard: () = dashboardVM.refreshAll()
-        async let weather: () = weatherVM.refresh()
-        async let tasks: () = tasksVM.refresh()
-        async let photos: () = photoVM.reload()
-        _ = await (dashboard, weather, tasks, photos)
+    /// The Refresh button every section in the detail column shows, the dashboard included.
+    @ToolbarContentBuilder
+    private var refreshToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                Task { await refreshAll() }
+            } label: {
+                Label("Refresh", systemImage: Icon.refresh)
+            }
+            .help("Refresh all data")
+            .accessibilityInfo("Refresh", hint: "Reload data for every panel")
+        }
     }
 }
 

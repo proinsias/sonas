@@ -41,6 +41,32 @@ final class IPadLayoutUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["WeatherPanel"].exists, "Weather panel should be visible")
     }
 
+    /// The mock services answer at once, so nothing visible proves a refresh ran; this checks that the
+    /// button exists, taps, and that the pull gesture is accepted and leaves the dashboard intact.
+    /// `DashboardRefreshTests` covers what a refresh loads.
+    func testDashboardRefreshOniPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("This test requires an iPad simulator")
+        }
+
+        app.launch()
+
+        let refresh = app.buttons["Refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 5), "The iPad dashboard should have a Refresh button")
+        refresh.tap()
+
+        let weather = app.otherElements["WeatherPanel"]
+        XCTAssertTrue(weather.waitForExistence(timeout: 5), "Panels should still show after Refresh")
+
+        let window = app.windows.firstMatch
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8))
+        start.press(forDuration: 0.1, thenDragTo: end)
+
+        XCTAssertTrue(weather.waitForExistence(timeout: 5), "Panels should still show after pulling")
+        XCTAssertTrue(refresh.exists, "Refresh button should still be there")
+    }
+
     // MARK: - US2: Keyboard Navigation
 
     func testKeyboardShortcuts() throws {
