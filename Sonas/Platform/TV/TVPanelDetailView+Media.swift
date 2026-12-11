@@ -78,7 +78,10 @@ struct TVPhotoDetailView: View {
     @State private var selectedIndex = 0
     @State private var imageData: Data?
     @State private var isChoosingAlbum = false
+    @State private var isPlaying = false
     @FocusState private var isFocused: Bool
+
+    private static let slideshowInterval: Duration = .seconds(10)
 
     var body: some View {
         Group {
@@ -141,16 +144,20 @@ struct TVPhotoDetailView: View {
                 }
             }
 
-            VStack {
+            VStack(alignment: .trailing, spacing: Layout.spacingS) {
                 HStack {
                     Spacer()
-                    Label("Play/Pause: change album", systemImage: "rectangle.stack")
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.6))
-                        .padding(Layout.spacingM)
+                    Button("Choose Album") { isChoosingAlbum = true }
                 }
+                Label(
+                    isPlaying ? "Play/Pause: pause slideshow" : "Play/Pause: start slideshow",
+                    systemImage: isPlaying ? "pause.circle" : "play.circle"
+                )
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.6))
                 Spacer()
             }
+            .padding(Layout.spacingM)
         }
         .focusable()
         .focused($isFocused)
@@ -162,9 +169,10 @@ struct TVPhotoDetailView: View {
                 default: break
                 }
             }
-            .onPlayPauseCommand { isChoosingAlbum = true }
+            .onPlayPauseCommand { isPlaying.toggle() }
         #endif
             .task(id: selectedIndex) { await loadCurrentPhoto() }
+            .task(id: isPlaying) { await advanceWhilePlaying() }
             .onAppear { isFocused = true }
     }
 
@@ -176,6 +184,16 @@ struct TVPhotoDetailView: View {
     private func moveToNext() {
         guard selectedIndex < vm.photos.count - 1 else { return }
         selectedIndex += 1
+    }
+
+    /// While playing, shows the next photo every few seconds and wraps from the last to the first.
+    /// Cancelled (and restarted) whenever `isPlaying` changes.
+    private func advanceWhilePlaying() async {
+        while isPlaying, !Task.isCancelled {
+            try? await Task.sleep(for: Self.slideshowInterval)
+            guard isPlaying, !Task.isCancelled, !vm.photos.isEmpty else { return }
+            selectedIndex = (selectedIndex + 1) % vm.photos.count
+        }
     }
 
     private func loadCurrentPhoto() async {
