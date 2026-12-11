@@ -73,7 +73,7 @@ struct TVHeroPanel: View {
                 .font(.callout)
                 .foregroundStyle(Color.secondaryLabel)
         } else {
-            Label("Weather unavailable", systemImage: Icon.offline)
+            Label("Weather unavailable", systemImage: vm.error == .networkUnavailable ? Icon.offline : Icon.error)
                 .font(.callout)
                 .foregroundStyle(Color.secondaryLabel)
         }

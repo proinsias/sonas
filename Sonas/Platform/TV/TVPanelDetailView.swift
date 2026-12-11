@@ -273,6 +273,7 @@ private struct TVCalendarDetailView: View {
                     LazyVStack(alignment: .leading, spacing: 8) {
                         ForEach(events) { event in
                             TVCalendarEventRow(event: event)
+                                .tvFocusableRow()
                         }
                     }
                     .padding(60)

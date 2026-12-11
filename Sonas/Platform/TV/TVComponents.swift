@@ -89,6 +89,40 @@ private struct TVRowBody: View {
     }
 }
 
+// MARK: - tvFocusableRow
+
+/// A scroll view on Apple TV scrolls only while something in it can take focus, so a list of
+/// read-only rows (Calendar, Family) can't be scrolled with the remote. This makes each row
+/// focusable and gives it the same focus ring as `TVRowButtonStyle`.
+private struct TVFocusableRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .modifier(TVFocusRing())
+            .focusable()
+    }
+}
+
+/// Reads `isFocused`, which only a descendant of the focusable view can see.
+private struct TVFocusRing: ViewModifier {
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(
+                RoundedRectangle(cornerRadius: Layout.panelCornerRadius / 2)
+                    .strokeBorder(Color.accent, lineWidth: isFocused ? 4 : 0)
+            )
+            .scaleEffect(isFocused ? 1.02 : 1)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+}
+
+extension View {
+    func tvFocusableRow() -> some View {
+        modifier(TVFocusableRow())
+    }
+}
+
 // MARK: - TVTile
 
 /// Panel chrome for TV tiles: icon + title header and padded content on the panel surface.

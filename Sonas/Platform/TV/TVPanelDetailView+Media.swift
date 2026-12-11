@@ -29,6 +29,7 @@ struct TVLocationDetailView: View {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(vm.members) { member in
                         TVMemberRow(member: member)
+                            .tvFocusableRow()
                     }
                 }
                 .padding(32)
