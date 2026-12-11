@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - WatchDashboardView (T078)
 
 /// Three vertical pages, swiped with the Digital Crown: Now (clock + weather), Family, Next event.
-/// Each page is readable at a glance and fits without scrolling.
+/// Each page is readable at a glance; the Family page scrolls when there are more members than fit.
 struct WatchDashboardView: View {
     let snapshot: WatchSnapshot?
 
@@ -57,16 +57,18 @@ struct WatchDashboardView: View {
     }
 
     private var familyPage: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            pageTitle("Family", icon: Icon.location)
-            if let members = snapshot?.members, !members.isEmpty {
-                ForEach(members) { member in
-                    memberRow(member)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                pageTitle("Family", icon: Icon.location)
+                if let members = snapshot?.members, !members.isEmpty {
+                    ForEach(members) { member in
+                        memberRow(member)
+                    }
+                } else {
+                    emptyText("No locations yet")
                 }
-            } else {
-                emptyText("No locations yet")
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .containerBackground(Color.dashboardBackground.gradient, for: .tabView)
     }
