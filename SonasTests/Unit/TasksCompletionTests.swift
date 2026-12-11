@@ -137,6 +137,33 @@ struct TasksCompletionTests {
     }
 
     @Test
+    func `flushing sends a waiting completion at once and leaves nothing to undo`() async {
+        let (vm, service) = await Self.loadedModel([Self.task("a", project: "Home")], undoWindow: .seconds(30))
+
+        let completing = Task { await vm.completeTask(Self.task("a", project: "Home")) }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(service.completedIDs.isEmpty)
+
+        await vm.flushPendingCompletion()
+        vm.undoCompletion()
+
+        #expect(service.completedIDs == ["a"])
+        #expect(vm.pendingUndo == nil)
+        #expect(vm.tasksByProject.isEmpty)
+        completing.cancel()
+    }
+
+    @Test
+    func `flushing with nothing waiting does nothing`() async {
+        let (vm, service) = await Self.loadedModel([Self.task("a", project: "Home")])
+
+        await vm.flushPendingCompletion()
+
+        #expect(service.completedIDs.isEmpty)
+        #expect(vm.tasksByProject["Home"]?.map(\.id) == ["a"])
+    }
+
+    @Test
     func `a refresh during the window does not bring the task back`() async {
         let (vm, service) = await Self.loadedModel(
             [Self.task("a", project: "Home"), Self.task("b", project: "Admin")],

@@ -91,6 +91,7 @@ struct SonasRootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { AppConfiguration.shared.adoptSyncedHomePlace() }
         }
+        .flushesTasksInBackground(tasksVM)
         // Load the weather as soon as a place is chosen, not after a relaunch.
         .onChange(of: homePlaceKey) { _, _ in
             Task { await weatherVM.refresh() }

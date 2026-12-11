@@ -200,6 +200,7 @@ struct TVShellView: View {
             activity: [focusedPanel?.rawValue, selectedPanel?.rawValue, config.appearanceMode.rawValue,
                        String(config.useFahrenheit)] as [String?]
         )
+        .flushesTasksInBackground(shell.tasksVM)
         .task {
             focusedPanel = focusedPanel ?? .weather
             await shell.loadAll()

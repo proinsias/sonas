@@ -111,7 +111,7 @@ final class TasksViewModel {
     /// Takes the task off the list, then completes it in Todoist once the undo window has passed.
     /// `undoCompletion()` inside the window puts it back and nothing is sent.
     func completeTask(_ task: TodoTask) async {
-        await commitPendingCompletion()
+        await flushPendingCompletion()
         removeFromList(task)
         pendingToken += 1
         let token = pendingToken
@@ -130,7 +130,9 @@ final class TasksViewModel {
         restore(task)
     }
 
-    private func commitPendingCompletion() async {
+    /// Sends a completion that is still inside its undo window now. Called when the app leaves the
+    /// foreground, so a task the user finished is not lost if the app is then closed.
+    func flushPendingCompletion() async {
         guard let pending = pendingUndo else { return }
         pendingUndo = nil
         pendingToken += 1
