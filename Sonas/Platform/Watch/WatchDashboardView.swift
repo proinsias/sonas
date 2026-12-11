@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - WatchDashboardView (T078)
 
-/// Three vertical pages, swiped with the Digital Crown: Now (clock + weather), Family, Next event.
+/// Three vertical pages, swiped with the Digital Crown: Now (weather, next event, small time), Family, Next event.
 /// Each page is readable at a glance; the Family page scrolls when there are more members than fit.
 struct WatchDashboardView: View {
     let snapshot: WatchSnapshot?
@@ -20,36 +20,52 @@ struct WatchDashboardView: View {
 
     private var nowPage: some View {
         VStack(spacing: 6) {
-            TimelineView(.everyMinute) { context in
-                VStack(spacing: 0) {
-                    Text(context.date, format: .dateTime.hour().minute())
-                        .font(.displayNumeral(size: 54))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.panelForeground)
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                    Text(context.date, format: .dateTime.weekday(.wide).month().day())
-                        .font(.footnote)
-                        .foregroundStyle(Color.secondaryLabel)
-                }
-                .accessibilityElement(children: .combine)
-            }
-
             if let snapshot, let weather = snapshot.weather {
                 let temperature = TemperatureFormat.string(
                     celsius: weather.temperatureCelsius,
                     useFahrenheit: snapshot.useFahrenheit
                 )
-                HStack(spacing: 6) {
-                    Image(systemName: weather.symbolName)
-                        .symbolRenderingMode(.multicolor)
-                        .accessibilityHidden(true)
-                    Text(temperature)
-                        .font(.system(.title3, design: .rounded).weight(.semibold))
-                        .foregroundStyle(Color.panelForeground)
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Image(systemName: weather.symbolName)
+                            .symbolRenderingMode(.multicolor)
+                            .font(.title2)
+                            .accessibilityHidden(true)
+                        Text(temperature)
+                            .font(.displayNumeral(size: 44))
+                            .foregroundStyle(Color.panelForeground)
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
+                    }
+                    Text(weather.conditionDescription)
+                        .font(.footnote)
+                        .foregroundStyle(Color.secondaryLabel)
+                        .lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(weather.conditionDescription), \(temperature)")
+            }
+
+            if let event = snapshot?.upcomingEvent() {
+                VStack(spacing: 0) {
+                    Text(event.title)
+                        .font(.headline)
+                        .foregroundStyle(Color.panelForeground)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                    Text(eventTime(event))
+                        .font(.footnote)
+                        .foregroundStyle(Color.accent)
+                }
+                .accessibilityElement(children: .combine)
+            }
+
+            // The watch face already shows the time; keep a small one so the page still tells it.
+            TimelineView(.everyMinute) { context in
+                Text(context.date, format: .dateTime.weekday(.abbreviated).hour().minute())
+                    .font(.caption2)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.secondaryLabel)
             }
             freshnessFooter
         }
