@@ -219,6 +219,40 @@ final class AppConfiguration {
         }
     }
 
+    // MARK: Notifications (Mac)
+
+    /// Post a notification when a family member arrives somewhere. Off until the user turns it on, which is
+    /// also when the system permission is asked for.
+    var notifyArrivals: Bool {
+        get {
+            access(keyPath: \.notifyArrivals)
+            return defaults.bool(forKey: Keys.notifyArrivals)
+        }
+        set {
+            withMutation(keyPath: \.notifyArrivals) {
+                defaults.set(newValue, forKey: Keys.notifyArrivals)
+            }
+        }
+    }
+
+    /// Post a reminder 15 minutes before each calendar event. Off until the user turns it on.
+    var notifyEvents: Bool {
+        get {
+            access(keyPath: \.notifyEvents)
+            return defaults.bool(forKey: Keys.notifyEvents)
+        }
+        set {
+            withMutation(keyPath: \.notifyEvents) {
+                defaults.set(newValue, forKey: Keys.notifyEvents)
+            }
+        }
+    }
+
+    /// True once the user, or the one-time carry-over of old permission, has set either notification switch.
+    var hasChosenNotifications: Bool {
+        defaults.object(forKey: Keys.notifyArrivals) != nil || defaults.object(forKey: Keys.notifyEvents) != nil
+    }
+
     // MARK: Private
 
     private let defaults: UserDefaults
@@ -249,4 +283,6 @@ private enum Keys {
     static let useFahrenheit = "sonas.weather.fahrenheit"
     static let appearanceMode = "sonas.appearance.mode"
     static let alwaysOnDisplay = "sonas.display.alwaysOn"
+    static let notifyArrivals = "sonas.notify.arrivals"
+    static let notifyEvents = "sonas.notify.events"
 }

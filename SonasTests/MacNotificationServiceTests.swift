@@ -31,6 +31,14 @@
             addedRequests.append(request)
         }
 
+        func pendingNotificationRequests() async -> [UNNotificationRequest] {
+            addedRequests
+        }
+
+        func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+            addedRequests.removeAll { identifiers.contains($0.identifier) }
+        }
+
         func getNotificationCategories() async -> Set<UNNotificationCategory> {
             categories
         }
@@ -58,9 +66,14 @@
             service = MacNotificationService(center: mockCenter)
         }
 
-        func test_register_requestsAuthorisation() async {
+        func test_register_doesNotAskForPermission() async {
             await service.register()
-            XCTAssertTrue(mockCenter.requestAuthorizationCalled)
+            XCTAssertFalse(mockCenter.requestAuthorizationCalled)
+        }
+
+        func test_requestAuthorization_requestsAuthorisation() async {
+            let granted = await service.requestAuthorization()
+            XCTAssertTrue(granted)
             XCTAssertEqual(mockCenter.requestAuthorizationOptions, [.alert, .sound, .badge])
         }
 
@@ -73,6 +86,7 @@
         }
 
         func test_scheduleLocationArrival_createsRequest() async {
+            AppConfiguration.shared.notifyArrivals = true
             await service.scheduleLocationArrival(memberName: "Alice", placeName: "Work")
             XCTAssertEqual(mockCenter.addedRequests.count, 1)
             let request = mockCenter.addedRequests.first

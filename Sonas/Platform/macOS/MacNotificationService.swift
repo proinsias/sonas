@@ -8,12 +8,17 @@ protocol UserNotificationCenterProtocol {
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
     func notificationSettings() async -> UNNotificationSettings
     func add(_ request: UNNotificationRequest) async throws
+    func pendingNotificationRequests() async -> [UNNotificationRequest]
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String])
 }
 
 extension UNUserNotificationCenter: UserNotificationCenterProtocol {}
 
 protocol MacNotificationServiceProtocol: Sendable {
     func register() async
+    func requestAuthorization() async -> Bool
+    func isAuthorized() async -> Bool
+    func cancelCalendarReminders() async
     func scheduleLocationArrival(memberName: String, placeName: String) async
     func scheduleCalendarReminder(eventTitle: String, startDate: Date) async
 }
@@ -39,14 +44,9 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
         self.center.delegate = self
     }
 
+    /// Registers the notification categories. It does not ask for permission: that waits until the user turns a
+    /// notification on in Settings (`requestAuthorization()`).
     func register() async {
-        // Request authorisation
-        do {
-            _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
-        } catch {
-            SonasLogger.error(SonasLogger.app, "MacNotificationService: auth request failed", error: error)
-        }
-
         // Register categories
         let locationAction = UNNotificationAction(
             identifier: Action.showMap,
@@ -75,7 +75,31 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
         center.setNotificationCategories([locationCategory, calendarCategory])
     }
 
+    /// Asks the system for permission to post notifications. False if the user says no, or said no before.
+    func requestAuthorization() async -> Bool {
+        do {
+            return try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        } catch {
+            SonasLogger.error(SonasLogger.app, "MacNotificationService: auth request failed", error: error)
+            return false
+        }
+    }
+
+    /// Whether macOS already lets Sonas post notifications, without asking.
+    func isAuthorized() async -> Bool {
+        let status = await center.notificationSettings().authorizationStatus
+        return status == .authorized || status == .provisional
+    }
+
+    /// Drops event reminders that are already scheduled, for when the user turns them off.
+    func cancelCalendarReminders() async {
+        let pending = await center.pendingNotificationRequests()
+        let ids = pending.filter { $0.content.categoryIdentifier == Category.calendar }.map(\.identifier)
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+    }
+
     func scheduleLocationArrival(memberName: String, placeName: String) async {
+        guard NotificationPreferences.isEnabled(.arrivals, in: .shared) else { return }
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
         else { return }
@@ -105,6 +129,7 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
     }
 
     func scheduleCalendarReminder(eventTitle: String, startDate: Date) async {
+        guard NotificationPreferences.isEnabled(.events, in: .shared) else { return }
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
         else { return }

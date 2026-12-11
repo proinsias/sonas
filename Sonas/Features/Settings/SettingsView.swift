@@ -34,6 +34,9 @@ struct SettingsView: View {
                 temperatureSection
                 appearanceSection
                 displaySection
+                #if os(macOS)
+                    NotificationsSettingsSection()
+                #endif
             }
             .navigationTitle("Settings")
             #if !os(macOS)

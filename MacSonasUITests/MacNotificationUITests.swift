@@ -18,9 +18,15 @@ final class MacNotificationUITests: XCTestCase {
         app.launch()
     }
 
-    func test_notification_permission_requested() {
-        // First run should request notification permission
-        // Difficult to verify in UITest without resetting simulator/permissions
+    /// Permission is asked for when a switch is first turned on, not at launch, so these tests only look at the
+    /// switches and never flip them (that would raise the system prompt).
+    func test_settings_hasASwitchForEachNotification() {
+        app.typeKey(",", modifierFlags: .command)
+
+        let arrivals = app.checkBoxes["Family arrivals"]
+        let events = app.checkBoxes["Event reminders"]
+        XCTAssertTrue(arrivals.waitForExistence(timeout: 5), "Settings should have a Family arrivals switch")
+        XCTAssertTrue(events.exists, "Settings should have an Event reminders switch")
     }
 
     func test_notification_categories_registered() {

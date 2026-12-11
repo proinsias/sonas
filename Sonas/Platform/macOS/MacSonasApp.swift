@@ -11,6 +11,11 @@ struct MacSonasApp: App {
     init() {
         Task {
             await MacNotificationService.shared.register()
+            // Notifications that were on before the switches existed stay on, without a new prompt.
+            await NotificationPreferences.adoptExistingPermission(
+                in: .shared,
+                isAuthorized: MacNotificationService.shared.isAuthorized
+            )
         }
     }
 
