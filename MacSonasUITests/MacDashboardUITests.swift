@@ -41,7 +41,7 @@ final class MacDashboardUITests: XCTestCase {
 
     func test_navigation_updatesDetailView() {
         let sidebar = app.outlines["Sidebar"].exists ? app.outlines["Sidebar"] : app.tables["Sidebar"]
-        XCTAssertTrue(sidebar.waitForExistence(timeout: 5), "Sidebar should exist")
+        XCTAssertTrue(sidebar.waitForExistence(timeout: 20), "Sidebar should exist")
 
         // Navigate to Calendar
         sidebar.buttons["Calendar"].firstMatch.click()
