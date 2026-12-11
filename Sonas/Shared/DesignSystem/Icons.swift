@@ -9,6 +9,8 @@ enum Icon {
     // MARK: Panel identifiers
 
     static let clock = "clock"
+    /// The Dashboard section: an overview, now that the clock lives in the hero card.
+    static let dashboard = "square.grid.2x2"
     static let location = "location.fill"
     static let calendar = "calendar"
     static let weather = "cloud.sun.fill"

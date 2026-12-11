@@ -40,6 +40,20 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["NowPlayingPanel"].waitForExistence(timeout: 2))
     }
 
+    /// The hero spans the top of the dashboard: above every card and wider than any one of them.
+    func testHeroSpansTheTopOfTheIPadDashboard() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("This test requires an iPad simulator")
+        }
+        // A combined accessibility element, so not necessarily typed as "other".
+        let hero = app.descendants(matching: .any)["ClockPanel"].firstMatch
+        XCTAssertTrue(hero.waitForExistence(timeout: 5), "The iPad dashboard should have the hero card")
+        let events = app.otherElements["EventsPanel"]
+        XCTAssertTrue(events.waitForExistence(timeout: 5))
+        XCTAssertLessThan(hero.frame.maxY, events.frame.minY + 1, "The hero sits above the cards")
+        XCTAssertGreaterThan(hero.frame.width, events.frame.width * 1.5, "The hero spans more than one column")
+    }
+
     // MARK: - T080.2: All interactive controls reachable via keyboard on Mac
 
     func testKeyboardNavigationReachesAllPanels() throws {

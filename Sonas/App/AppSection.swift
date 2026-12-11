@@ -31,7 +31,7 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
 
     var systemImage: String {
         switch self {
-        case .dashboard: Icon.clock
+        case .dashboard: Icon.dashboard
         case .location: Icon.location
         case .calendar: Icon.calendar
         case .weather: Icon.weather

@@ -191,7 +191,16 @@ struct SonasSidebar: View {
 
     private func row(for section: AppSection) -> some View {
         NavigationLink(value: section) {
-            Label(section.title, systemImage: section.systemImage)
+            #if os(iOS)
+                // Tinted like iPadOS Settings. The Mac keeps the system accent in its sidebar.
+                Label {
+                    Text(section.title)
+                } icon: {
+                    Image(systemName: section.systemImage).foregroundStyle(section.tint)
+                }
+            #else
+                Label(section.title, systemImage: section.systemImage)
+            #endif
         }
     }
 }

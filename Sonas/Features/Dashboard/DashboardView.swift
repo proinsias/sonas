@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - DashboardView (T041 + T093 toolbar button)
 
-// US1: single-column iPhone layout hosting ClockPanelView, LocationPanelView, EventsPanelView.
+// US1: single-column iPhone layout hosting HomeHeroView, LocationPanelView, EventsPanelView.
 // Additional panels (Weather T052, Tasks T060, Photos T068, Now Playing T076) are integrated in their
 // respective tasks. DashboardView changes MUST be serialised to avoid merge conflicts
 // (see tasks.md Notes — T041, T052, T060, T068, T076, T077, T093).
@@ -34,9 +34,10 @@ struct DashboardView: View {
         #endif
     }
 
-    /// Cards flow into as many columns as fit (2 on an iPad with the sidebar open, 3-4 on a wide
-    /// Mac window) instead of a fixed 3 that squeezed each card to ~220 pt.
-    private static let adaptiveColumns = [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 24, alignment: .top)]
+    private static let gridSpacing: CGFloat = 24
+
+    /// Width of the wide layout's content, measured so the column plan can follow it.
+    @State private var contentWidth: CGFloat = 800
 
     /// True when `SonasShell`'s split view hosts this dashboard (iPad / Mac). `SonasRootView` decides
     /// that (`RootLayout`); otherwise the dashboard roots the phone NavigationStack.
@@ -106,7 +107,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var dashboardContent: some View {
         if isHostedByShell {
-            // iPad / Mac — adaptive multi-column grid (research.md §Decision 8)
+            // iPad / Mac: hero, then a planned one-to-three column grid (research.md §Decision 8)
             wideLayout
         } else if !isRegularHeight {
             // iPhone landscape — adaptive grid (2 columns on most phones)
@@ -117,23 +118,39 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Adaptive grid (iPad / Mac)
+    // MARK: - Planned grid (iPad / Mac)
 
+    /// The hero across the top, then the cards in the columns `DashboardGridPlan` picks for the
+    /// current width.
     private var wideLayout: some View {
-        RefreshableScrollView {
-            await refreshAll()
-        } content: {
-            LazyVGrid(columns: Self.adaptiveColumns, spacing: 24) {
-                ClockPanelView()
-                LocationPanelView(viewModel: viewModel.locationVM).accessibilityIdentifier("LocationPanel")
-                EventsPanelView(viewModel: viewModel.eventsVM).accessibilityIdentifier("EventsPanel")
-                WeatherPanelView(viewModel: weatherVM).accessibilityIdentifier("WeatherPanel")
-                PhotoGalleryView(viewModel: photoVM).accessibilityIdentifier("PhotosPanel")
-                TasksPanelView(viewModel: tasksVM).accessibilityIdentifier("TasksPanel")
-                NowPlayingPanelView(viewModel: nowPlayingVM).accessibilityIdentifier("NowPlayingPanel")
+        // The scroll view's content can hug its own width, so the column's width is read here.
+        GeometryReader { proxy in
+            RefreshableScrollView {
+                await refreshAll()
+            } content: {
+                VStack(spacing: Self.gridSpacing) {
+                    HomeHeroView(weatherVM: weatherVM)
+                    HStack(alignment: .top, spacing: Self.gridSpacing) {
+                        ForEach(gridColumns.indices, id: \.self) { index in
+                            VStack(spacing: Self.gridSpacing) {
+                                ForEach(gridColumns[index], id: \.self) { panel in
+                                    widePanel(panel)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .top)
+                        }
+                    }
+                }
+                .padding(16)
             }
-            .padding(16)
+            .onChange(of: proxy.size.width, initial: true) { _, width in
+                contentWidth = width
+            }
         }
+    }
+
+    private var gridColumns: [[DashboardPanel]] {
+        DashboardGridPlan.columns(forWidth: contentWidth)
     }
 
     // MARK: - Landscape phone
@@ -261,5 +278,22 @@ private extension View {
             }
             .accessibilityLabel("Show all \(section.title)")
         ))
+    }
+}
+
+// MARK: - Wide layout cards
+
+private extension DashboardView {
+    /// The card for one slot of the planned grid, with the identifier the UI tests look for.
+    @ViewBuilder
+    private func widePanel(_ panel: DashboardPanel) -> some View {
+        switch panel {
+        case .events: EventsPanelView(viewModel: viewModel.eventsVM).accessibilityIdentifier("EventsPanel")
+        case .family: LocationPanelView(viewModel: viewModel.locationVM).accessibilityIdentifier("LocationPanel")
+        case .weather: WeatherPanelView(viewModel: weatherVM).accessibilityIdentifier("WeatherPanel")
+        case .photos: PhotoGalleryView(viewModel: photoVM).accessibilityIdentifier("PhotosPanel")
+        case .tasks: TasksPanelView(viewModel: tasksVM).accessibilityIdentifier("TasksPanel")
+        case .nowPlaying: NowPlayingPanelView(viewModel: nowPlayingVM).accessibilityIdentifier("NowPlayingPanel")
+        }
     }
 }
