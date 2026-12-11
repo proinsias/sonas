@@ -9,6 +9,11 @@ final class TasksViewModel {
     // MARK: Published state
 
     private(set) var tasksByProject: [String: [TodoTask]] = [:]
+    /// Project names in Todoist's order. The service returns tasks project by project in that order.
+    private(set) var projectOrder: [String] = []
+    /// The task just completed, kept off the list until the undo window closes. Todoist hears about
+    /// it only then.
+    private(set) var pendingUndo: TodoTask?
     private(set) var isLoading: Bool = true
     private(set) var error: PanelError?
     private(set) var completionErrorToast: String?
@@ -23,16 +28,24 @@ final class TasksViewModel {
     private let cache: CacheServiceProtocol
     private var refreshTimer: Timer?
     private let refreshInterval: TimeInterval
+    private let undoWindow: Duration
+    private var pendingToken = 0
 
     private(set) var isConnected: Bool
     private(set) var availableProjects: [TaskProject] = []
     private(set) var isLoadingProjects: Bool = false
     private(set) var projectsLoadFailed: Bool = false
 
-    init(service: any TaskServiceProtocol, cache: CacheServiceProtocol? = nil, refreshInterval: TimeInterval = 5 * 60) {
+    init(
+        service: any TaskServiceProtocol,
+        cache: CacheServiceProtocol? = nil,
+        refreshInterval: TimeInterval = 5 * 60,
+        undoWindow: Duration = .seconds(5),
+    ) {
         self.service = service
         self.cache = cache ?? CacheService.shared
         self.refreshInterval = refreshInterval
+        self.undoWindow = undoWindow
         isConnected = service.isConnected
     }
 
@@ -50,7 +63,7 @@ final class TasksViewModel {
         // Load cached tasks first
         let cached = await cache.loadTasks()
         if !cached.isEmpty {
-            tasksByProject = Dictionary(grouping: cached, by: \.projectName)
+            setTasks(cached.sorted { $0.projectName < $1.projectName })
             lastUpdated = await cache.loadTasksSavedAt()
             isLoading = false
         }
@@ -82,7 +95,8 @@ final class TasksViewModel {
         availableProjects = []
         isLoadingProjects = false
         projectsLoadFailed = false
-        tasksByProject = [:]
+        setTasks([])
+        pendingUndo = nil
         error = nil
         liveDataFailed = false
         isLoading = false
@@ -92,37 +106,100 @@ final class TasksViewModel {
         await loadProjects()
     }
 
-    // MARK: - Optimistic task completion
+    // MARK: - Task completion with undo
 
+    /// Takes the task off the list, then completes it in Todoist once the undo window has passed.
+    /// `undoCompletion()` inside the window puts it back and nothing is sent.
     func completeTask(_ task: TodoTask) async {
-        // Optimistic: remove from UI immediately
-        var updated = tasksByProject
-        for project in updated.keys where updated[project]?.contains(where: { $0.id == task.id }) == true {
-            updated[project] = updated[project]?.filter { $0.id != task.id }
-        }
-        tasksByProject = updated
+        await commitPendingCompletion()
+        removeFromList(task)
+        pendingToken += 1
+        let token = pendingToken
+        pendingUndo = task
 
-        // API call in background
+        try? await Task.sleep(for: undoWindow)
+        guard pendingToken == token, let pending = pendingUndo else { return }
+        pendingUndo = nil
+        await sendCompletion(pending)
+    }
+
+    func undoCompletion() {
+        guard let task = pendingUndo else { return }
+        pendingUndo = nil
+        pendingToken += 1
+        restore(task)
+    }
+
+    private func commitPendingCompletion() async {
+        guard let pending = pendingUndo else { return }
+        pendingUndo = nil
+        pendingToken += 1
+        await sendCompletion(pending)
+    }
+
+    private func sendCompletion(_ task: TodoTask) async {
         do {
             try await service.completeTask(id: task.id)
-            try? await cache.saveTasks(Array(tasksByProject.values.flatMap(\.self)))
+            try? await cache.saveTasks(orderedTasks)
         } catch {
-            // Rollback on failure
-            var rolled = tasksByProject
-            for (project, tasks) in rolled where project == task.projectName {
-                rolled[project] = ([task] + tasks).sorted { $0.orderIndex < $1.orderIndex }
-            }
-            tasksByProject = rolled
+            restore(task)
             completionErrorToast = "Couldn't complete task. Please try again."
             SonasLogger.error(SonasLogger.tasks, "TasksViewModel: completeTask failed", error: error)
         }
+    }
+
+    private func removeFromList(_ task: TodoTask) {
+        var updated = tasksByProject
+        updated[task.projectName] = updated[task.projectName]?.filter { $0.id != task.id }
+        if updated[task.projectName]?.isEmpty == true {
+            updated[task.projectName] = nil
+        }
+        tasksByProject = updated
+    }
+
+    private func restore(_ task: TodoTask) {
+        var updated = tasksByProject
+        updated[task.projectName] = ((updated[task.projectName] ?? []) + [task])
+            .sorted { $0.orderIndex < $1.orderIndex }
+        tasksByProject = updated
+        if !projectOrder.contains(task.projectName) { projectOrder.append(task.projectName) }
     }
 
     func dismissToast() {
         completionErrorToast = nil
     }
 
+    // MARK: - Display
+
+    /// Project names that have tasks, in Todoist's order.
+    var orderedProjects: [String] {
+        projectOrder.filter { tasksByProject[$0] != nil }
+    }
+
+    /// The tasks in display order, capped at `limit` when given; `hidden` counts what the cap left out.
+    func sections(limit: Int? = nil) -> (sections: [TaskSection], hidden: Int) {
+        var remaining = limit ?? .max
+        var result: [TaskSection] = []
+        for project in orderedProjects where remaining > 0 {
+            let tasks = Array((tasksByProject[project] ?? []).prefix(remaining))
+            remaining -= tasks.count
+            result.append(TaskSection(project: project, tasks: tasks))
+        }
+        return (result, max(0, orderedTasks.count - result.reduce(0) { $0 + $1.tasks.count }))
+    }
+
     // MARK: - Private
+
+    private var orderedTasks: [TodoTask] {
+        orderedProjects.flatMap { tasksByProject[$0] ?? [] }
+    }
+
+    /// Groups `tasks` by project. Projects keep the order they first appear in.
+    private func setTasks(_ tasks: [TodoTask]) {
+        tasksByProject = Dictionary(grouping: tasks, by: \.projectName)
+        var seen = Set<String>()
+        projectOrder = tasks.map(\.projectName).filter { seen.insert($0).inserted }
+    }
 
     private func loadProjects() async {
         isLoadingProjects = true
@@ -143,7 +220,7 @@ final class TasksViewModel {
         }
         do {
             let tasks = try await service.fetchTasks()
-            tasksByProject = Dictionary(grouping: tasks, by: \.projectName)
+            setTasks(tasks.filter { $0.id != pendingUndo?.id })
             lastUpdated = Date()
             error = nil
             liveDataFailed = false
@@ -177,5 +254,13 @@ final class TasksViewModel {
         refreshTimer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.fetchLive() }
         }
+    }
+}
+
+struct TaskSection: Identifiable, Equatable {
+    let project: String
+    let tasks: [TodoTask]
+    var id: String {
+        project
     }
 }

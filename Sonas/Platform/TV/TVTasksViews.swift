@@ -84,7 +84,18 @@ struct TVTasksDetailView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if let toast = vm.completionErrorToast {
+            if let task = vm.pendingUndo {
+                HStack(spacing: Layout.spacingM) {
+                    Text("Completed \u{201C}\(task.content)\u{201D}")
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                    Button("Undo") { vm.undoCompletion() }
+                        .accessibilityInfo("Undo", hint: "Puts the task back on the list")
+                }
+                .padding(Layout.spacingM)
+                .background(.regularMaterial, in: Capsule())
+                .padding(Layout.spacingL)
+            } else if let toast = vm.completionErrorToast {
                 Text(toast)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Color.onStatusFill)
@@ -106,7 +117,7 @@ struct TVTasksDetailView: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Layout.spacingL) {
-                    ForEach(vm.tasksByProject.keys.sorted(), id: \.self) { project in
+                    ForEach(vm.orderedProjects, id: \.self) { project in
                         VStack(alignment: .leading, spacing: Layout.spacingS) {
                             Text(project)
                                 .font(.headline)
@@ -146,7 +157,7 @@ private struct TVTaskRow: View {
                 if let due = task.due {
                     Text(due.string)
                         .font(.rowDetail)
-                        .foregroundStyle(Color.secondaryLabel)
+                        .foregroundStyle(due.isOverdue() ? Color.errorRed : Color.secondaryLabel)
                 }
             }
             Spacer()

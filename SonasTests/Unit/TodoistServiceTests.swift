@@ -32,7 +32,7 @@ struct TodoistServiceTests {
         }
 
         let service = FailingTaskService()
-        let vm = TasksViewModel(service: service, cache: CacheService.shared)
+        let vm = TasksViewModel(service: service, cache: CacheService.shared, undoWindow: .zero)
         await vm.start()
 
         let task = TaskServiceMock.fixtures[0]

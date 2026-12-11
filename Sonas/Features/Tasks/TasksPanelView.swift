@@ -4,6 +4,10 @@ import SwiftUI
 
 struct TasksPanelView: View {
     @State var viewModel: TasksViewModel
+    @Environment(\.panelDensity) private var density
+
+    /// Tasks shown on a dashboard card; the detail screen shows all of them.
+    private static let compactLimit = 4
 
     var body: some View {
         PanelView(title: "Tasks", icon: Icon.tasks, tint: AppSection.tasks.tint, lastUpdated: viewModel.lastUpdated) {
@@ -12,14 +16,26 @@ struct TasksPanelView: View {
         }
         .task { await viewModel.start() }
         .onDisappear { viewModel.stop() }
-        .overlay(alignment: .bottom) {
-            if let toast = viewModel.completionErrorToast {
-                ToastView(message: toast) { viewModel.dismissToast() }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .padding(.bottom, 8)
-            }
-        }
+        .overlay(alignment: .bottom) { toast }
         .animation(.easeInOut(duration: 0.2), value: viewModel.completionErrorToast)
+        .animation(.easeInOut(duration: 0.2), value: viewModel.pendingUndo?.id)
+    }
+
+    @ViewBuilder
+    private var toast: some View {
+        if let task = viewModel.pendingUndo {
+            ToastView(
+                message: "Completed \u{201C}\(task.content)\u{201D}",
+                actionTitle: "Undo",
+                style: .info
+            ) { viewModel.undoCompletion() }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .padding(.bottom, 8)
+        } else if let message = viewModel.completionErrorToast {
+            ToastView(message: message, actionTitle: "Dismiss", style: .error) { viewModel.dismissToast() }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .padding(.bottom, 8)
+        }
     }
 
     @ViewBuilder
@@ -42,25 +58,40 @@ struct TasksPanelView: View {
 
     // MARK: - Task list grouped by project
 
+    @ViewBuilder
     private var taskList: some View {
-        RefreshableScrollView { await viewModel.refresh() } content: {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                ForEach(viewModel.tasksByProject.keys.sorted(), id: \.self) { project in
-                    projectSection(project: project)
+        if density == .expanded {
+            RefreshableScrollView { await viewModel.refresh() } content: {
+                sectionStack(viewModel.sections())
+            }
+        } else {
+            // A card on the dashboard: a short list, not a scroll view inside the dashboard's scroll view.
+            let shown = viewModel.sections(limit: Self.compactLimit)
+            VStack(alignment: .leading, spacing: 8) {
+                sectionStack(shown)
+                if shown.hidden > 0 {
+                    Text("+\(shown.hidden) more")
+                        .font(.caption)
+                        .foregroundStyle(Color.secondaryLabel)
+                        .accessibilityLabel("\(shown.hidden) more tasks")
                 }
             }
         }
     }
 
-    private func projectSection(project: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(project)
-                .font(.sectionHeader)
-                .foregroundStyle(Color.secondaryLabel)
+    private func sectionStack(_ shown: (sections: [TaskSection], hidden: Int)) -> some View {
+        LazyVStack(alignment: .leading, spacing: 16) {
+            ForEach(shown.sections) { section in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(section.project)
+                        .font(.sectionHeader)
+                        .foregroundStyle(Color.secondaryLabel)
 
-            ForEach(viewModel.tasksByProject[project] ?? []) { task in
-                TaskRow(task: task) {
-                    Task { await viewModel.completeTask(task) }
+                    ForEach(section.tasks) { task in
+                        TaskRow(task: task) {
+                            Task { await viewModel.completeTask(task) }
+                        }
+                    }
                 }
             }
         }
@@ -94,6 +125,8 @@ private struct TaskRow: View {
                 Image(systemName: task.isCompleting ? "circle.dashed" : Icon.incomplete)
                     .font(.title3)
                     .foregroundStyle(Color.accent)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(task.isCompleting)
             .accessibilityInfo("Mark '\(task.content)' complete", hint: "Removes task from the list")
@@ -105,18 +138,21 @@ private struct TaskRow: View {
                     .strikethrough(task.isCompleting)
 
                 if let due = task.due {
+                    let overdue = due.isOverdue()
                     Text(due.string)
                         .font(.caption)
-                        .foregroundStyle(Color.secondaryLabel)
+                        .foregroundStyle(overdue ? Color.errorRed : Color.secondaryLabel)
+                        .accessibilityLabel(overdue ? "Overdue, \(due.string)" : due.string)
                 }
             }
 
             Spacer()
 
             if task.priority >= .high {
-                Circle()
-                    .fill(task.priority == .urgent ? Color.errorRed : Color.accent)
-                    .frame(width: 6, height: 6)
+                // The flag's shape (filled or outline) carries the level as well as its colour.
+                Image(systemName: task.priority == .urgent ? "flag.fill" : "flag")
+                    .font(.caption)
+                    .foregroundStyle(task.priority == .urgent ? Color.errorRed : Color.accent)
                     .accessibilityLabel("\(task.priority.label) priority")
             }
         }
@@ -126,22 +162,27 @@ private struct TaskRow: View {
 // MARK: - ToastView
 
 private struct ToastView: View {
+    enum Style { case info, error }
+
     let message: String
-    let onDismiss: () -> Void
+    let actionTitle: String
+    let style: Style
+    let action: () -> Void
 
     var body: some View {
         HStack {
             Text(message)
                 .font(.caption)
                 .foregroundStyle(Color.onStatusFill)
+                .lineLimit(2)
             Spacer()
-            Button("Dismiss", action: onDismiss)
+            Button(actionTitle, action: action)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Color.onStatusFill)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.errorRed, in: RoundedRectangle(cornerRadius: 10))
+        .background(style == .error ? Color.errorRed : Color.accent, in: RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal, 16)
     }
 }

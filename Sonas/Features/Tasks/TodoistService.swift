@@ -131,7 +131,9 @@ final class TodoistService: TaskServiceProtocol {
                 let decoded = try JSONDecoder().decode(
                     TodoistPagedResponse<TodoistProjectResponse>.self, from: data
                 )
-                allProjects.append(contentsOf: decoded.results.map { TaskProject(id: $0.id, name: $0.name) })
+                allProjects.append(contentsOf: decoded.results.map {
+                    TaskProject(id: $0.id, name: $0.name, order: $0.childOrder)
+                })
                 cursor = decoded.nextCursor
             case 401:
                 throw TaskServiceError.authenticationFailed
@@ -140,7 +142,10 @@ final class TodoistService: TaskServiceProtocol {
             }
         } while cursor != nil
 
-        return allProjects
+        // Todoist's own order, not alphabetical. A stable sort keeps the API order where it gives none.
+        return allProjects.enumerated()
+            .sorted { ($0.element.order ?? .max, $0.offset) < ($1.element.order ?? .max, $1.offset) }
+            .map(\.element)
     }
 
     func completeTask(id: String) async throws {
@@ -227,6 +232,13 @@ private struct TodoistPagedResponse<T: Decodable>: Decodable {
 private struct TodoistProjectResponse: Decodable {
     let id: String
     let name: String
+    /// Position in the user's Todoist sidebar. Absent for some project kinds.
+    let childOrder: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case childOrder = "child_order"
+    }
 }
 
 private struct TodoistTask: Decodable {

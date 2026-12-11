@@ -5,6 +5,8 @@ import Foundation
 struct TaskProject: Identifiable, Hashable {
     let id: String
     let name: String
+    /// Position in the Todoist sidebar, when the API gave one.
+    var order: Int?
 }
 
 // MARK: - TodoTask
@@ -31,6 +33,13 @@ struct TaskDue: Equatable {
     let date: Date?
     let string: String // Human-readable from Todoist (e.g., "tomorrow", "every Monday")
     let isRecurring: Bool
+
+    /// True when the due date is on an earlier day than `now`. Compared by day, so a task due earlier today
+    /// is not overdue.
+    func isOverdue(now: Date = .now, calendar: Calendar = .current) -> Bool {
+        guard let date else { return false }
+        return calendar.startOfDay(for: date) < calendar.startOfDay(for: now)
+    }
 }
 
 // MARK: - TaskPriority
