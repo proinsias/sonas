@@ -51,6 +51,24 @@ final class DashboardUITests: XCTestCase {
         #endif
     }
 
+    // MARK: - Whole-card navigation (iPhone)
+
+    /// Tapping the card's title, which is not a control, opens the detail screen.
+    func testTappingCardTitleOpensDetail() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("Whole-card links exist only in the phone layout")
+        }
+        let cards = [("Calendar", "EventsPanel"), ("Family", "LocationPanel"), ("Weather", "WeatherPanel")]
+        for (section, identifier) in cards {
+            let title = app.otherElements[identifier].staticTexts[section].firstMatch
+            if !title.isHittable { app.swipeUp() }
+            XCTAssertTrue(title.waitForExistence(timeout: 5), "\(section) card title")
+            title.tap()
+            XCTAssertTrue(app.navigationBars[section].waitForExistence(timeout: 5), "\(section) opens")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
     // MARK: - T080.3: Now Playing shows the family's Spotify track with no taps
 
     func testNowPlayingShowsCurrentTrack() {

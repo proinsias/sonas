@@ -174,11 +174,11 @@ struct DashboardView: View {
         .accessibilityHint("Open weather")
 
         EventsPanelView(viewModel: viewModel.eventsVM)
-            .expandable(to: .calendar)
+            .wholeCardLink(to: .calendar)
             .accessibilityIdentifier("EventsPanel")
 
         LocationPanelView(viewModel: viewModel.locationVM)
-            .expandable(to: .location)
+            .wholeCardLink(to: .location)
             .accessibilityIdentifier("LocationPanel")
 
         TasksPanelView(viewModel: tasksVM)
@@ -186,7 +186,7 @@ struct DashboardView: View {
             .accessibilityIdentifier("TasksPanel")
 
         WeatherPanelView(viewModel: weatherVM)
-            .expandable(to: .weather)
+            .wholeCardLink(to: .weather)
             .accessibilityIdentifier("WeatherPanel")
 
         PhotoGalleryView(viewModel: photoVM)
@@ -226,9 +226,27 @@ struct DashboardView: View {
     }
 }
 
-// MARK: - expandable
+// MARK: - Card navigation
 
 private extension View {
+    /// Makes the whole card a link to `section`, with a chevron that only signals it. For panels
+    /// whose content has no controls of its own; the others keep `expandable(to:)`.
+    func wholeCardLink(to section: AppSection) -> some View {
+        environment(\.panelCardLink, AnyView(
+            NavigationLink(value: section) {
+                Color.clear
+            }
+            .accessibilityLabel("Show all \(section.title)")
+        ))
+        .environment(\.panelAccessory, AnyView(
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.secondaryLabel)
+                .accessibilityHidden(true)
+        ))
+        .panelHoverEffect()
+    }
+
     /// Adds a "show all" chevron to this panel's header that pushes `section` onto the enclosing
     /// NavigationStack.
     func expandable(to section: AppSection) -> some View {

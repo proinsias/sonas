@@ -14,6 +14,11 @@ extension EnvironmentValues {
     /// Optional trailing control shown in every `PanelView` header below this point in the tree
     /// (e.g. the iPhone dashboard's "show all" chevron). Set on a single panel, not a container.
     @Entry var panelAccessory: AnyView?
+
+    /// A link drawn behind every `PanelView` below this point, so a tap anywhere on the card that
+    /// is not a control inside it follows the link (the iPhone dashboard's whole-card navigation).
+    /// Set on a single panel, not a container.
+    @Entry var panelCardLink: AnyView?
 }
 
 // MARK: - PanelView
@@ -32,6 +37,7 @@ struct PanelView<Content: View>: View {
     let lastUpdated: Date?
     @ViewBuilder let content: () -> Content
     @Environment(\.panelAccessory) private var accessory
+    @Environment(\.panelCardLink) private var panelCardLink
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
@@ -56,10 +62,20 @@ struct PanelView<Content: View>: View {
                 .padding(.top, Layout.spacingXS)
                 .padding(.bottom, Layout.panelPadding)
         }
+        .background { cardLink }
         .sonasCard()
         // No hover effect: most panels are not themselves tappable, and a pointer highlight on a
         // whole card promised an interaction that did not exist.
         .accessibilityPanel(label: title)
+    }
+
+    /// Behind the content, inside the card, so controls on the card keep their own taps and the
+    /// card surface does not cover the link.
+    @ViewBuilder
+    private var cardLink: some View {
+        if let cardLink = panelCardLink {
+            cardLink
+        }
     }
 
     /// At accessibility text sizes the timestamp gets its own line; beside the title it squeezed
