@@ -73,7 +73,8 @@ struct TVSlideshowPanelView: View {
             return
         }
         let index = min(selectedIndex, vm.photos.count - 1)
-        let data = try? await vm.loadFullImage(for: vm.photos[index])
+        // A failed load keeps the photo already on screen.
+        guard let data = try? await vm.loadFullImage(for: vm.photos[index]) else { return }
         withAnimation(.easeInOut(duration: 0.6)) {
             imageData = data
         }

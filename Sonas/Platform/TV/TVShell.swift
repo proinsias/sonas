@@ -151,7 +151,7 @@ final class TVShell {
                     let userDefaults = UserDefaults(suiteName: "group.com.sonas.topshelf")
                     userDefaults?.set(snapshotData, forKey: "TopShelfSnapshot")
                 } catch {
-                    print("Failed to write Top Shelf snapshot: \(error.localizedDescription)")
+                    SonasLogger.app.error("Failed to write Top Shelf snapshot: \(error.localizedDescription)")
                 }
             }
         #endif

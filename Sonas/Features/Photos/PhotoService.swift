@@ -93,7 +93,23 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
         return photos
     }
 
+    /// Largest size a full-screen photo is requested at: a 4K display, in pixels.
+    static let fullImagePixelSize = CGSize(width: 3840, height: 2160)
+
+    /// JPEG quality for photos handed to the views (and the Top Shelf file).
+    private static let jpegQuality: CGFloat = 0.85
+
     func loadThumbnail(for photo: Photo, size: CGSize = CGSize(width: 400, height: 400)) async throws -> Data {
+        try await loadImageData(for: photo, size: size, contentMode: .aspectFill)
+    }
+
+    func loadFullImage(for photo: Photo) async throws -> Data {
+        try await loadImageData(for: photo, size: Self.fullImagePixelSize, contentMode: .aspectFit)
+    }
+
+    private func loadImageData(
+        for photo: Photo, size: CGSize, contentMode: PHImageContentMode
+    ) async throws -> Data {
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: [photo.id], options: nil)
         guard let asset = assets.firstObject else { throw PhotoServiceError.imageLoadFailed }
 
@@ -106,21 +122,17 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
             PHImageManager.default().requestImage(
                 for: asset,
                 targetSize: size,
-                contentMode: .aspectFill,
+                contentMode: contentMode,
                 options: options,
             ) { image, info in
                 if let degraded = info?[PHImageResultIsDegradedKey] as? Bool, degraded { return }
-                if let image, let data = image.pngData() {
+                if let image, let data = image.jpegData(compressionQuality: Self.jpegQuality) {
                     continuation.resume(returning: data)
                 } else {
                     continuation.resume(throwing: PhotoServiceError.imageLoadFailed)
                 }
             }
         }
-    }
-
-    func loadFullImage(for photo: Photo) async throws -> Data {
-        try await loadThumbnail(for: photo, size: PHImageManagerMaximumSize)
     }
 
     func selectSharedAlbum() async throws -> String {

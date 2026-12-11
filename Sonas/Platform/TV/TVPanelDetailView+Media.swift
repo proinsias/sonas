@@ -179,8 +179,10 @@ struct TVPhotoDetailView: View {
 
     private func loadCurrentPhoto() async {
         guard !vm.photos.isEmpty else { return }
-        imageData = nil
-        imageData = try? await vm.loadFullImage(for: vm.photos[selectedIndex])
+        // Keep the previous photo on screen until the next one arrives.
+        if let data = try? await vm.loadFullImage(for: vm.photos[selectedIndex]) {
+            imageData = data
+        }
     }
 }
 
