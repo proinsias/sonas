@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - PhotoGalleryView (T066)
 
 // Auto-advancing carousel (crossfades every `advanceInterval`).
-// Tap → full-screen modal sheet with swipe-through navigation.
+// Tap → full-screen viewer with swipe-through navigation.
 
 struct PhotoGalleryView: View {
     @State var viewModel: PhotoViewModel
@@ -19,7 +19,7 @@ struct PhotoGalleryView: View {
                 .panelContentFrame(expandedScale: 2.6)
         }
         .task { await viewModel.load() }
-        .sheet(isPresented: $isFullScreen) {
+        .photoViewer(isPresented: $isFullScreen) {
             FullScreenPhotoView(
                 photos: viewModel.photos,
                 selectedIndex: $selectedIndex,
@@ -93,8 +93,22 @@ struct PhotoGalleryView: View {
 private struct AsyncPhotoView: View {
     let photo: Photo
     let viewModel: PhotoViewModel
+    /// `.fill` crops to cover a card; `.fit` shows the whole photo in the viewer.
+    var contentMode: ContentMode = .fill
+    @Environment(\.displayScale) private var displayScale
     @State private var image: PlatformImage?
     @State private var shownPhotoID: String?
+    @State private var viewSize: CGSize = .zero
+
+    /// What to load: this photo, at the size this view is drawn at on this screen.
+    private struct Request: Hashable {
+        let photoID: String
+        let pixelSize: CGSize
+    }
+
+    private var request: Request {
+        Request(photoID: photo.id, pixelSize: PhotoViewModel.pixelSize(for: viewSize, scale: displayScale))
+    }
 
     var body: some View {
         ZStack {
@@ -102,7 +116,7 @@ private struct AsyncPhotoView: View {
             if let image {
                 Image(platformImage: image)
                     .resizable()
-                    .scaledToFill()
+                    .aspectRatio(contentMode: contentMode)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .id(shownPhotoID)
                     .transition(.opacity)
@@ -114,9 +128,13 @@ private struct AsyncPhotoView: View {
             }
         }
         .clipped()
-        // Keyed on the photo, so a new photo reloads (the old `.task` had no id and never did).
-        .task(id: photo.id) {
-            let data = try? await viewModel.loadThumbnail(for: photo)
+        .onGeometryChange(for: CGSize.self, of: \.size) { viewSize = $0 }
+        // Keyed on the photo and the size, so a new photo reloads, and so does a card that was first
+        // measured small and then grew. The old image stays up until the new one arrives.
+        .task(id: request) {
+            guard viewSize != .zero else { return }
+            let request = request
+            let data = try? await viewModel.loadThumbnail(for: photo, pixelSize: request.pixelSize)
             guard !Task.isCancelled else { return }
             let loaded = data.flatMap { PlatformImage(data: $0) }
             withAnimation(.easeInOut(duration: 0.6)) {
@@ -124,6 +142,20 @@ private struct AsyncPhotoView: View {
                 shownPhotoID = photo.id
             }
         }
+    }
+}
+
+// MARK: - photoViewer
+
+private extension View {
+    /// The photo viewer: edge to edge on iOS and iPadOS, a sheet where there is no full-screen cover.
+    @ViewBuilder
+    func photoViewer(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> some View) -> some View {
+        #if os(iOS)
+            fullScreenCover(isPresented: isPresented, content: content)
+        #else
+            sheet(isPresented: isPresented, content: content)
+        #endif
     }
 }
 
@@ -139,7 +171,7 @@ private struct FullScreenPhotoView: View {
         NavigationStack {
             TabView(selection: $selectedIndex) {
                 ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
-                    AsyncPhotoView(photo: photo, viewModel: viewModel)
+                    AsyncPhotoView(photo: photo, viewModel: viewModel, contentMode: .fit)
                         .tag(index)
                         .accessibilityLabel("Photo \(index + 1) of \(photos.count)")
                 }
@@ -148,7 +180,14 @@ private struct FullScreenPhotoView: View {
             .tabViewStyle(.page)
             #endif
             .background(Color.black)
-            .navigationTitle("Photo \(selectedIndex + 1) of \(photos.count)")
+            #if !os(macOS)
+                // The viewer is black, so the bar is dark too: a light bar under the white Close button made it
+                // unreadable in light mode.
+                .toolbarBackground(Color.black, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarColorScheme(.dark, for: .navigationBar)
+            #endif
+                .navigationTitle("Photo \(selectedIndex + 1) of \(photos.count)")
             #if !os(macOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif

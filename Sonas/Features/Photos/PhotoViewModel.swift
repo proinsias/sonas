@@ -59,9 +59,21 @@ final class PhotoViewModel {
         await load()
     }
 
-    func loadThumbnail(for photo: Photo) async throws -> Data {
-        try await service.loadThumbnail(for: photo, size: CGSize(width: 400, height: 400))
+    func loadThumbnail(for photo: Photo, pixelSize: CGSize) async throws -> Data {
+        try await service.loadThumbnail(for: photo, size: pixelSize)
     }
+
+    /// The pixel size to request for a view of `viewSize` points: its size times the screen scale,
+    /// rounded up to a step so a layout that settles over a few frames asks once, and capped.
+    static func pixelSize(for viewSize: CGSize, scale: CGFloat) -> CGSize {
+        func pixels(_ points: CGFloat) -> CGFloat {
+            min(maxPixels, (points * scale / step).rounded(.up) * step)
+        }
+        return CGSize(width: pixels(viewSize.width), height: pixels(viewSize.height))
+    }
+
+    private static let step: CGFloat = 100
+    private static let maxPixels: CGFloat = 4096
 
     func loadFullImage(for photo: Photo) async throws -> Data {
         try await service.loadFullImage(for: photo)
