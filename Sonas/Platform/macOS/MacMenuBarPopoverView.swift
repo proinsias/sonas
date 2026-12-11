@@ -83,10 +83,7 @@ struct MacMenuBarPopoverView: View {
             } else {
                 ForEach(state.familyLocations) { member in
                     HStack(spacing: Layout.spacingS) {
-                        Circle()
-                            .fill(member.isStale ? Color.secondaryLabel : Color.successGreen)
-                            .frame(width: 8, height: 8)
-                            .accessibilityHidden(true)
+                        MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 24)
                         Text(member.displayName)
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(Color.panelForeground)

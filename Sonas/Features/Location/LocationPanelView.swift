@@ -74,11 +74,8 @@ private struct MemberRow: View {
     let member: FamilyMember
 
     var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(member.isStale ? Color.secondaryLabel : Color.successGreen)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
+        HStack(spacing: 12) {
+            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(member.displayName)

@@ -120,10 +120,7 @@ struct WatchDashboardView: View {
     private func memberRow(_ member: WatchSnapshot.Member) -> some View {
         let stale = member.isStale()
         return HStack(spacing: 6) {
-            Circle()
-                .fill(stale ? Color.secondaryLabel : Color.successGreen)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
+            MemberAvatar(id: member.id, name: member.name, isStale: stale, size: 30)
             VStack(alignment: .leading, spacing: 0) {
                 Text(member.name)
                     .font(.headline)

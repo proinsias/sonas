@@ -70,6 +70,17 @@ enum Palette {
     /// Spotify Jam (green).
     static let tintJam = ThemeHex(light: "#137A44", dark: "#3DDC84")
 
+    // MARK: Family avatars
+
+    /// Background fills for family member avatars, one per person (see `MemberAvatarStyle`). The
+    /// same in both themes, and each holds `onAvatar` initials at 4.5:1 or better; asserted in
+    /// `DesignSystemTests`. Not tied to a section tint, so a person's colour never reads as a status.
+    static let avatarFills = [
+        "#B3261E", "#8A5A00", "#2E7D32", "#00796B", "#1E5FBF", "#5B4BC4", "#8E3FB0", "#B02A6B"
+    ]
+    /// Initials on an avatar fill.
+    static let onAvatar = "#FFFFFF"
+
     /// Every section tint with its name, for tests and previews.
     static let sectionTints: [(name: String, theme: ThemeHex)] = [
         ("tintCalendar", tintCalendar), ("tintWeather", tintWeather), ("tintTasks", tintTasks),

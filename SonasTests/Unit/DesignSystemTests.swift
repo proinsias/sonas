@@ -80,6 +80,19 @@ struct DesignSystemTests {
     }
 
     @Test
+    func `avatar initials meet AA on every avatar fill`() {
+        for fill in Palette.avatarFills {
+            let ratio = Self.contrast(Palette.onAvatar, fill)
+            #expect(ratio >= 4.5, "\(fill) is \(ratio):1 with white initials")
+        }
+    }
+
+    @Test
+    func `avatar fills are distinct`() {
+        #expect(Set(Palette.avatarFills).count == Palette.avatarFills.count)
+    }
+
+    @Test
     func `section tints are distinct from each other and from status colours`() {
         let reserved = [Palette.accent, Palette.errorRed, Palette.successGreen]
         let tints = Palette.sectionTints.map(\.theme)

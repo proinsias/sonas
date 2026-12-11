@@ -163,10 +163,7 @@ struct TVLocationPanel: View {
                 VStack(alignment: .leading, spacing: Layout.spacingM) {
                     ForEach(vm.members.prefix(Self.maxRows)) { member in
                         HStack(spacing: Layout.spacingM) {
-                            Circle()
-                                .fill(member.isStale ? Color.secondaryLabel : Color.successGreen)
-                                .frame(width: 14, height: 14)
-                                .accessibilityHidden(true)
+                            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
                             Text(member.displayName)
                                 .font(.rowTitle)
                                 .foregroundStyle(Color.panelForeground)

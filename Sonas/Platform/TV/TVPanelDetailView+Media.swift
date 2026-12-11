@@ -46,10 +46,7 @@ struct TVMemberRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            Image(systemName: member.isStale ? "location.slash.fill" : "location.fill")
-                .font(.title2)
-                .foregroundStyle(member.isStale ? Color.secondaryLabel : Color.accent)
-                .frame(width: 36)
+            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
             VStack(alignment: .leading, spacing: 4) {
                 Text(member.displayName)
                     .font(.headline)
