@@ -92,6 +92,14 @@ struct SonasRootView: View {
             if phase == .active { AppConfiguration.shared.adoptSyncedHomePlace() }
         }
         .flushesTasksInBackground(tasksVM)
+        // ⌘, and ⌘1 to ⌘7 on an iPhone with a keyboard. The split layout's shell handles its own.
+        .onReceive(NotificationCenter.default.publisher(for: .sonasNavigationRequested)) { notification in
+            guard layout == .stack, let target = notification.object as? AppSection else { return }
+            selectedSection = target
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .sonasSettingsRequested)) { _ in
+            if layout == .stack { openSettings() }
+        }
         // Load the weather as soon as a place is chosen, not after a relaunch.
         .onChange(of: homePlaceKey) { _, _ in
             Task { await weatherVM.refresh() }
