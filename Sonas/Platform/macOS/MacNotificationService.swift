@@ -154,16 +154,34 @@ extension MacNotificationService: UNUserNotificationCenterDelegate {
         if let sectionRaw = userInfo["section"] as? String,
            let section = AppSection(rawValue: sectionRaw) {
             DispatchQueue.main.async {
-                // Post navigation request
-                NotificationCenter.default.post(name: .sonasNavigationRequested, object: section)
+                // The window may be closed, so the section waits until there is a window to show it.
+                PendingNavigation.section = section
 
                 // Bring app to front
                 NSApplication.shared.activate(ignoringOtherApps: true)
 
-                // Open window
+                // Open the window (the menu bar item hears this) and deliver the section.
                 NotificationCenter.default.post(name: .sonasWindowOpenRequested, object: nil)
             }
         }
         completionHandler()
+    }
+}
+
+// MARK: - PendingNavigation
+
+/// A section a clicked notification asked for, held until the dashboard window can show it.
+@MainActor
+enum PendingNavigation {
+    static var section: AppSection?
+
+    /// Posts the waiting navigation request, if any. It is posted on the next turn of the run loop so the
+    /// window's views are listening by then.
+    static func deliver() {
+        guard let target = section else { return }
+        section = nil
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .sonasNavigationRequested, object: target)
+        }
     }
 }

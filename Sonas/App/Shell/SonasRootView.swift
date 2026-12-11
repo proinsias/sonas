@@ -15,13 +15,37 @@ struct SonasRootView: View {
     @Environment(\.horizontalSizeClass) private var hSizeClass
     @Environment(\.verticalSizeClass) private var vSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    #if os(macOS)
+        @Environment(\.openSettings) private var openSettingsWindow
+    #endif
     @SceneStorage("selectedSection") private var selectedSection: AppSection?
 
-    @State private var dashboardVM = DashboardViewModel.makeDefault()
-    @State private var weatherVM = WeatherViewModel.makeDefault()
-    @State private var tasksVM = TasksViewModel.makeDefault()
-    @State private var photoVM = PhotoViewModel.makeDefault()
-    @State private var nowPlayingVM = NowPlayingViewModel.makeDefault()
+    @State private var models: AppViewModels
+
+    init(offline: OfflineStatus? = nil, models: AppViewModels = AppViewModels()) {
+        self.offline = offline
+        _models = State(initialValue: models)
+    }
+
+    private var dashboardVM: DashboardViewModel {
+        models.dashboard
+    }
+
+    private var weatherVM: WeatherViewModel {
+        models.weather
+    }
+
+    private var tasksVM: TasksViewModel {
+        models.tasks
+    }
+
+    private var photoVM: PhotoViewModel {
+        models.photo
+    }
+
+    private var nowPlayingVM: NowPlayingViewModel {
+        models.nowPlaying
+    }
 
     /// Changes whenever the home place does (`AppConfiguration` is observable, so reading it here tracks it).
     private var homePlaceKey: String {
@@ -45,12 +69,26 @@ struct SonasRootView: View {
         )
     }
 
-    /// iPhone shows Settings as a sheet over the dashboard; iPad and Mac select the Settings section.
+    /// The Mac opens Settings in its own window; iPhone and iPad have it inside the app.
+    private var hasSettingsWindow: Bool {
+        #if os(macOS)
+            true
+        #else
+            false
+        #endif
+    }
+
+    /// iPhone shows Settings as a sheet over the dashboard, iPad selects the Settings section, and the Mac
+    /// opens its Settings window.
     private func openSettings() {
-        switch layout {
-        case .split: selectedSection = .settings
-        case .stack: dashboardVM.showSettings()
-        }
+        #if os(macOS)
+            openSettingsWindow()
+        #else
+            switch layout {
+            case .split: selectedSection = .settings
+            case .stack: dashboardVM.showSettings()
+            }
+        #endif
     }
 
     /// One refresh for every panel, shared by pull-to-refresh, the toolbar button and ⌘R.
@@ -85,6 +123,11 @@ struct SonasRootView: View {
             }
         }
         .environment(\.openSonasSettings) { openSettings() }
+        // Settings has its own window on the Mac, so the dashboard window never selects it. This covers a
+        // selection saved before that, and the shell's own handler for the Settings request.
+        .onChange(of: selectedSection, initial: true) { _, section in
+            if hasSettingsWindow, section == .settings { selectedSection = .dashboard }
+        }
         .syncsToWatch(locationVM: dashboardVM.locationVM, eventsVM: dashboardVM.eventsVM, weatherVM: weatherVM)
         // Pick up a home place chosen on another device (it syncs through the shared keychain).
         .task { AppConfiguration.shared.adoptSyncedHomePlace() }

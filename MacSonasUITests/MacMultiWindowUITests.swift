@@ -18,15 +18,15 @@ final class MacMultiWindowUITests: XCTestCase {
         app.launch()
     }
 
-    func test_multiWindow_independence() {
-        // First window is open
-        let window1 = app.windows.firstMatch
-        XCTAssertTrue(window1.waitForExistence(timeout: 5))
+    /// The dashboard is one window: ⌘N does not open a second copy with its own view models and services.
+    func test_singleWindow_commandNOpensNoSecondWindow() {
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.windows.count, 1)
 
-        // Open second window via File > New Window (Cmd+N)
         app.typeKey("n", modifierFlags: .command)
 
-        // Now there should be 2 windows
-        XCTAssertEqual(app.windows.count, 2)
+        XCTAssertFalse(app.menuBars.menuItems["New Window"].exists, "There is no New Window menu item")
+        XCTAssertEqual(app.windows.count, 1, "⌘N should not open another window")
     }
 }

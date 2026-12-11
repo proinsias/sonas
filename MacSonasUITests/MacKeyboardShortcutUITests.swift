@@ -38,4 +38,23 @@ final class MacKeyboardShortcutUITests: XCTestCase {
         // Refresh is asynchronous, difficult to verify state change without mock control
         // but we can verify it doesn't crash.
     }
+
+    /// The section shortcuts and Refresh All live in the system View menu; there is not a second one.
+    func test_viewMenu_isTheSystemOneAndHoldsTheSections() {
+        let viewMenus = app.menuBars.menuBarItems.matching(identifier: "View")
+        XCTAssertEqual(viewMenus.count, 1, "There should be one View menu")
+
+        viewMenus.firstMatch.click()
+        XCTAssertTrue(app.menuBars.menuItems["Calendar"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.menuBars.menuItems["Refresh All"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    /// ⌘, opens the Settings window, not a section of the dashboard window. The Mac sidebar has no Settings row.
+    func test_commandComma_opensTheSettingsWindow() {
+        app.typeKey(",", modifierFlags: .command)
+
+        XCTAssertTrue(app.windows["Settings"].waitForExistence(timeout: 5), "⌘, should open the Settings window")
+        XCTAssertTrue(app.windows.count >= 2, "The dashboard window stays open behind it")
+    }
 }

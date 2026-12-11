@@ -172,9 +172,12 @@ struct SonasSidebar: View {
                     row(for: section)
                 }
             }
-            Section {
-                row(for: .settings)
-            }
+            #if !os(macOS)
+                // The Mac opens Settings in its own window (⌘,).
+                Section {
+                    row(for: .settings)
+                }
+            #endif
         }
         .accessibilityIdentifier("Sidebar")
         .listStyle(.sidebar)

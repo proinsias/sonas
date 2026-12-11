@@ -5,7 +5,8 @@ import UserNotifications
 struct MacSonasApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
     @State private var menuBarState = MenuBarState()
-    @Environment(\.openWindow) private var openWindow
+    /// One set of view models for the dashboard window and the Settings window.
+    @State private var models = AppViewModels()
 
     init() {
         Task {
@@ -14,14 +15,12 @@ struct MacSonasApp: App {
     }
 
     var body: some Scene {
-        WindowGroup(id: "main") {
-            MacShell()
+        // One dashboard window. Opening it again brings the existing one forward.
+        Window("Sonas", id: "main") {
+            MacShell(models: models)
                 .sonasAppearance()
                 .environment(menuBarState)
                 .accessibilityIdentifier("main")
-                .onReceive(NotificationCenter.default.publisher(for: .sonasWindowOpenRequested)) { _ in
-                    openWindow(id: "main")
-                }
         }
         .defaultSize(width: 1200, height: 800)
         .windowResizability(.contentMinSize)
@@ -29,11 +28,41 @@ struct MacSonasApp: App {
             MacSonasCommands()
         }
 
-        MenuBarExtra("Sonas", systemImage: "house.fill") {
+        // The standard Mac Settings window; the system gives it the Settings… menu item and ⌘,.
+        Settings {
+            SettingsView(
+                tasksVM: models.tasks,
+                eventsVM: models.dashboard.eventsVM,
+                nowPlayingVM: models.nowPlaying,
+                photoVM: models.photo,
+                embedded: true
+            )
+            .sonasAppearance()
+            .frame(minWidth: 520, idealWidth: 560, minHeight: 520, idealHeight: 680)
+        }
+
+        MenuBarExtra {
             MacMenuBarPopoverView()
                 .environment(menuBarState)
                 .sonasAppearance()
+        } label: {
+            MenuBarLabel()
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+// MARK: - MenuBarLabel
+
+/// The menu bar icon. It exists for as long as the app runs, so it is where a clicked notification is heard
+/// even when the dashboard window is closed.
+private struct MenuBarLabel: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Label("Sonas", systemImage: "house.fill")
+            .onReceive(NotificationCenter.default.publisher(for: .sonasWindowOpenRequested)) { _ in
+                openWindow(id: "main")
+            }
     }
 }
