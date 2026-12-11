@@ -15,6 +15,13 @@ public extension PlatformImage {
                   let bitmapImage = NSBitmapImageRep(data: tiffRepresentation) else { return nil }
             return bitmapImage.representation(using: .png, properties: [:])
         }
+
+        /// Same signature as `UIImage.jpegData(compressionQuality:)`, so shared code needs no branch.
+        func jpegData(compressionQuality: CGFloat) -> Data? {
+            guard let tiffRepresentation,
+                  let bitmapImage = NSBitmapImageRep(data: tiffRepresentation) else { return nil }
+            return bitmapImage.representation(using: .jpeg, properties: [.compressionFactor: compressionQuality])
+        }
     #endif
 }
 
