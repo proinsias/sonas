@@ -9,10 +9,17 @@ import SwiftUI
 // `panelContentFrame()`, but its content is ~400 pt, so the attribute grid and forecast were
 // cut off on every platform.
 
+extension EnvironmentValues {
+    /// True when a hero card above this panel already shows the current temperature and condition,
+    /// so the compact card leaves that row out.
+    @Entry var heroShowsCurrentConditions = false
+}
+
 struct WeatherPanelView: View {
     @State var viewModel: WeatherViewModel
     @State private var config = AppConfiguration.shared
     @Environment(\.panelDensity) private var density
+    @Environment(\.heroShowsCurrentConditions) private var heroShowsConditions
 
     var body: some View {
         PanelView(
@@ -45,7 +52,10 @@ struct WeatherPanelView: View {
 
     private func weatherContent(snapshot: WeatherSnapshot) -> some View {
         VStack(alignment: .leading, spacing: Layout.spacingL) {
-            currentConditionsRow(snapshot: snapshot)
+            // The phone's hero card, just above, already shows these.
+            if !(heroShowsConditions && density == .compact) {
+                currentConditionsRow(snapshot: snapshot)
+            }
             switch density {
             case .compact: keyAttributesRow(snapshot: snapshot)
             case .expanded: attributeGrid(snapshot: snapshot)

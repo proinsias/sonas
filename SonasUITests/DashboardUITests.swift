@@ -69,6 +69,36 @@ final class DashboardUITests: XCTestCase {
         }
     }
 
+    // MARK: - Events grouped by day, no duplicate weather (iPhone)
+
+    func testCalendarCardGroupsEventsUnderDayHeader() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("Phone layout only")
+        }
+        let panel = app.otherElements["EventsPanel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCTAssertTrue(panel.staticTexts["TODAY"].exists || panel.staticTexts["Today"].exists, "Day header")
+        let dinner = panel.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Family Dinner")).firstMatch
+        XCTAssertTrue(dinner.exists, "First event is listed under the header")
+    }
+
+    func testPhoneWeatherCardLeavesOutCurrentConditions() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("Phone layout only")
+        }
+        let card = app.otherElements["WeatherPanel"]
+        for _ in 0 ..< 4 where !card.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.staticTexts["Humidity"].exists, "Attributes stay")
+        XCTAssertEqual(
+            card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Feels like'")).count, 0,
+            "The hero already shows the temperature",
+        )
+    }
+
     // MARK: - T080.3: Now Playing shows the family's Spotify track with no taps
 
     func testNowPlayingShowsCurrentTrack() {

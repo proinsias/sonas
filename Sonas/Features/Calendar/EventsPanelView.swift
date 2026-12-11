@@ -30,13 +30,35 @@ struct EventsPanelView: View {
         }
     }
 
-    // MARK: - Event list (max 3 on the dashboard card; everything when expanded)
+    // MARK: - Event list (3 lines on the dashboard card, headers included; everything when expanded)
+
+    private static let compactRowBudget = 3
 
     private var eventList: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(density == .expanded ? viewModel.events : Array(viewModel.events.prefix(3))) { event in
-                EventRow(event: event)
-                    .eventRowContextMenu(event: event)
+        // Every minute, so "in 25 min" and "Now" stay true while the card is on screen.
+        TimelineView(.everyMinute) { timeline in
+            let now = timeline.date
+            let items = EventAgenda.items(
+                for: viewModel.events,
+                now: now,
+                rowBudget: density == .expanded ? nil : Self.compactRowBudget,
+            )
+            let next = EventAgenda.nextEvent(in: viewModel.events, now: now)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(items) { item in
+                    switch item {
+                    case let .header(_, title):
+                        Text(title)
+                            .font(.timestamp.weight(.semibold))
+                            .foregroundStyle(Color.secondaryLabel)
+                            .textCase(.uppercase)
+                            .accessibilityAddTraits(.isHeader)
+                    case let .event(event):
+                        let isNext = event.id == next?.id
+                        EventRow(event: event, badge: isNext ? EventAgenda.badge(for: event, now: now) : nil)
+                            .eventRowContextMenu(event: event)
+                    }
+                }
             }
         }
     }
@@ -75,14 +97,28 @@ struct EventsPanelView: View {
 
 private struct EventRow: View {
     let event: CalendarEvent
+    /// "Now" or "in 25 min" on the next event, otherwise nil.
+    let badge: String?
+
+    /// Wide enough for "10:30 AM" and "All day"; grows with Dynamic Type so they never truncate.
+    @ScaledMetric(relativeTo: .caption) private var timeColumnWidth: CGFloat = 68
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
+            Text(event.formattedTime)
+                .font(.caption.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(Color.secondaryLabel)
+                .frame(width: timeColumnWidth, alignment: .leading)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.top, 2)
+
             // Calendar colour dot
             Circle()
                 .fill(event.calendarColorHex.map { Color(hex: $0) } ?? Color.accent)
                 .frame(width: 8, height: 8)
-                .padding(.top, 4)
+                .padding(.top, 6)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -91,21 +127,21 @@ private struct EventRow: View {
                     .foregroundStyle(Color.panelForeground)
                     .lineLimit(1)
 
-                HStack(spacing: 6) {
-                    Text(event.formattedDateRange)
+                if !event.attendees.isEmpty {
+                    Text(event.attendees.prefix(2).joined(separator: ", "))
                         .font(.caption)
                         .foregroundStyle(Color.secondaryLabel)
-
-                    if !event.attendees.isEmpty {
-                        Text("· \(event.attendees.prefix(2).joined(separator: ", "))")
-                            .font(.caption)
-                            .foregroundStyle(Color.secondaryLabel)
-                            .lineLimit(1)
-                    }
+                        .lineLimit(1)
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 4)
+
+            if let badge {
+                Text(badge)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accent)
+            }
 
             // Source badge. `icloud`, not `applelogo`: Apple restricts use of its logo in apps.
             Image(systemName: event.source == .google ? "g.circle.fill" : "icloud")
@@ -117,6 +153,11 @@ private struct EventRow: View {
         // without this the context menu only opens when the press lands on the text or icon.
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(event.title), \(event.formattedDateRange)")
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        let when = event.isAllDay ? "all day" : "at \(event.formattedTime)"
+        return [event.title, when, badge].compactMap(\.self).joined(separator: ", ")
     }
 }

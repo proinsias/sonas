@@ -186,6 +186,7 @@ struct DashboardView: View {
             .accessibilityIdentifier("TasksPanel")
 
         WeatherPanelView(viewModel: weatherVM)
+            .environment(\.heroShowsCurrentConditions, true)
             .wholeCardLink(to: .weather)
             .accessibilityIdentifier("WeatherPanel")
 
