@@ -102,7 +102,7 @@ struct SonasShell: View {
                 photoVM: photoVM,
                 embedded: true
             )
-            .background(Color.dashboardBackground.ignoresSafeArea())
+            .background(Color.detailCanvas.ignoresSafeArea())
         case .location:
             panelDetail(section) { LocationPanelView(viewModel: dashboardVM.locationVM) }
         case .calendar:
@@ -132,7 +132,7 @@ struct SonasShell: View {
             .navigationBarTitleDisplayMode(.inline)
         #endif
             .toolbar { refreshToolbarItem }
-            .background(Color.dashboardBackground.ignoresSafeArea())
+            .background(Color.detailCanvas.ignoresSafeArea())
     }
 
     /// The Refresh button every section in the detail column shows, the dashboard included.

@@ -133,6 +133,17 @@ extension Color {
     /// Text/icons placed on a solid `errorRed` or `accent` fill.
     static let onStatusFill = Color(theme: Palette.onStatusFill)
 
+    /// The canvas behind cards in a navigation detail column. On the Mac it is the system window
+    /// background, so the column matches the translucent sidebar instead of reading as a web page;
+    /// elsewhere it is `dashboardBackground`.
+    static var detailCanvas: Color {
+        #if os(macOS)
+            Color(nsColor: .windowBackgroundColor)
+        #else
+            dashboardBackground
+        #endif
+    }
+
     // MARK: Section tints (identity colours; see `Palette` for the rules)
 
     static let tintCalendar = Color(theme: Palette.tintCalendar)

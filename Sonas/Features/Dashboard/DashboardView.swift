@@ -54,7 +54,7 @@ struct DashboardView: View {
             // iPad / Mac: Content is hosted in NavigationSplitView detail column
             dashboardContent
                 // Same canvas as SonasShell.panelDetail, so the dashboard matches the other sections.
-                .background(Color.dashboardBackground.ignoresSafeArea())
+                .background(Color.detailCanvas.ignoresSafeArea())
                 .navigationTitle("Sonas")
                 .onReceive(NotificationCenter.default.publisher(for: .sonasRefreshRequested)) { _ in
                     Task { await refreshAll() }
