@@ -154,6 +154,12 @@ extension CacheService {
         try context.save()
     }
 
+    /// When the cached family locations were saved, for the menu bar popover's "last updated".
+    func loadLocationsSavedAt() async -> Date? {
+        guard let modelContainer else { return nil }
+        return try? modelContainer.mainContext.fetch(FetchDescriptor<CachedLocationSnapshot>()).first?.lastUpdated
+    }
+
     func loadLocations() async -> [FamilyMember] {
         guard let modelContainer else { return [] }
         let context = modelContainer.mainContext
@@ -188,6 +194,12 @@ extension CacheService {
             context.insert(cached)
         }
         try context.save()
+    }
+
+    /// When the cached events were saved, for the menu bar popover's "last updated".
+    func loadEventsSavedAt() async -> Date? {
+        guard let modelContainer else { return nil }
+        return try? modelContainer.mainContext.fetch(FetchDescriptor<CachedCalendarEvent>()).first?.lastUpdated
     }
 
     func loadEvents() async -> [CalendarEvent] {

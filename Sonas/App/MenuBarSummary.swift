@@ -1,0 +1,31 @@
+import Foundation
+
+// MARK: - MenuBarSummary
+
+/// What the Mac menu bar popover shows, worked out from cached data. Apart from `MenuBarState` so it can be
+/// tested on any platform.
+enum MenuBarSummary {
+    /// How old the cached data may be before opening the popover fetches fresh data.
+    static let maxAgeBeforeRefresh: TimeInterval = 120
+
+    /// The first event that starts after `now` and within 24 hours, or nil. An event that has started is not
+    /// "next", and nil is a real answer: it clears the popover's event.
+    static func nextEvent(in events: [CalendarEvent], now: Date) -> CalendarEvent? {
+        let horizon = now.addingTimeInterval(24 * 60 * 60)
+        return events
+            .filter { $0.startDate > now && $0.startDate < horizon }
+            .min { $0.startDate < $1.startDate }
+    }
+
+    /// When the popover's data was last saved: the most recent of the caches' own save times. Nil when nothing
+    /// has been cached, so the popover says nothing rather than "just now".
+    static func lastUpdated(_ savedAt: [Date?]) -> Date? {
+        savedAt.compactMap(\.self).max()
+    }
+
+    /// Whether the cache is old enough, or empty, that opening the popover should fetch.
+    static func needsRefresh(lastUpdated: Date?, now: Date) -> Bool {
+        guard let lastUpdated else { return true }
+        return now.timeIntervalSince(lastUpdated) > maxAgeBeforeRefresh
+    }
+}

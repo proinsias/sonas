@@ -13,30 +13,25 @@ final class MenuBarState: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let monitorQueue = DispatchQueue(label: "MenuBarStateMonitor")
 
+    /// Reads the cache. `lastUpdated` is when the cached data was saved, not when it was read, and `nextEvent`
+    /// is worked out afresh each time, so an event that has started drops off.
     @MainActor
     func refresh() async {
         let cache = CacheService.shared
         async let locations = cache.loadLocations()
         async let events = cache.loadEvents()
         async let weather = cache.loadWeather()
+        async let locationsSavedAt = cache.loadLocationsSavedAt()
+        async let eventsSavedAt = cache.loadEventsSavedAt()
 
         let (fetchedLocations, fetchedEvents, fetchedWeather) = await (locations, events, weather)
+        let savedAt = await [locationsSavedAt, eventsSavedAt, fetchedWeather?.fetchedAt]
 
         // Only update if we have data, or keep old cached data if offline
         if !fetchedLocations.isEmpty { familyLocations = fetchedLocations }
         if fetchedWeather != nil { weatherSummary = fetchedWeather }
-
-        // Compute nextEvent: first event with startDate > now within 24 hours
-        let now = Date.now
-        let upcoming = fetchedEvents
-            .filter { $0.startDate > now && $0.startDate < now.addingTimeInterval(86400) }
-            .sorted { $0.startDate < $1.startDate }
-
-        if !upcoming.isEmpty {
-            nextEvent = upcoming.first
-        }
-
-        lastUpdated = now
+        nextEvent = MenuBarSummary.nextEvent(in: fetchedEvents, now: .now)
+        lastUpdated = MenuBarSummary.lastUpdated(savedAt)
     }
 
     init() {

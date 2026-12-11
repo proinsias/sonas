@@ -18,6 +18,7 @@ final class LocationViewModel {
     typealias ArrivalHandler = @Sendable (_ memberName: String, _ placeName: String) async -> Void
 
     private let service: any LocationServiceProtocol
+    private let cache: CacheServiceProtocol
     private let onArrival: ArrivalHandler?
     private var streamTask: Task<Void, Never>?
     private var arrivalDetector = ArrivalDetector()
@@ -34,8 +35,13 @@ final class LocationViewModel {
         #endif
     }
 
-    init(service: any LocationServiceProtocol, onArrival: ArrivalHandler? = LocationViewModel.defaultArrivalHandler) {
+    init(
+        service: any LocationServiceProtocol,
+        onArrival: ArrivalHandler? = LocationViewModel.defaultArrivalHandler,
+        cache: CacheServiceProtocol? = nil
+    ) {
         self.service = service
+        self.cache = cache ?? CacheService.shared
         self.onArrival = onArrival
     }
 
@@ -74,6 +80,7 @@ final class LocationViewModel {
                     }
 
                     self?.members = sorted
+                    await self?.saveForMenuBar(sorted)
                     self?.hasReceivedMembers = true
                     self?.isLoading = false
                     if !signaled {
@@ -87,6 +94,11 @@ final class LocationViewModel {
                 }
             }
         }
+    }
+
+    /// The Mac menu bar popover reads the family from the cache.
+    private func saveForMenuBar(_ members: [FamilyMember]) async {
+        try? await cache.saveLocations(members)
     }
 
     private func newArrivals(in members: [FamilyMember]) -> [ArrivalDetector.Arrival] {

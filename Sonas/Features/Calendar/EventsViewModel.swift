@@ -18,9 +18,11 @@ final class EventsViewModel {
 
     private var hasLoaded = false
     private let service: any CalendarServiceProtocol
+    private let cache: CacheServiceProtocol
 
-    init(service: any CalendarServiceProtocol) {
+    init(service: any CalendarServiceProtocol, cache: CacheServiceProtocol? = nil) {
         self.service = service
+        self.cache = cache ?? CacheService.shared
         isGoogleConnected = service.isGoogleConnected
     }
 
@@ -32,6 +34,8 @@ final class EventsViewModel {
         error = nil
         do {
             events = try await service.fetchUpcomingEvents(hours: 48)
+            // The Mac menu bar popover reads its next event from the cache.
+            try? await cache.saveEvents(events)
             isGoogleConnected = service.isGoogleConnected
             needsGoogleReconnect = service.needsGoogleReconnect
 

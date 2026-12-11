@@ -47,7 +47,7 @@ struct MacSonasApp: App {
         }
 
         MenuBarExtra {
-            MacMenuBarPopoverView()
+            MacMenuBarPopoverView(models: models)
                 .environment(menuBarState)
                 .sonasAppearance()
         } label: {

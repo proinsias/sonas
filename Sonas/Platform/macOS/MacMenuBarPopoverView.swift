@@ -3,6 +3,9 @@ import SwiftUI
 /// The menu bar popover: a compact glance at family, next event and weather, drawn on the same
 /// panel surface and palette as the main window so the two read as one app.
 struct MacMenuBarPopoverView: View {
+    /// The app's view models, so opening the popover can fetch fresh weather and events even when the dashboard
+    /// window is closed. They save to the cache the popover reads.
+    let models: AppViewModels
     @Environment(MenuBarState.self) private var state
     @Environment(\.openWindow) private var openWindow
 
@@ -10,13 +13,13 @@ struct MacMenuBarPopoverView: View {
         VStack(alignment: .leading, spacing: Layout.spacingL) {
             header
 
-            Divider().background(Color.divider)
+            Divider().overlay(Color.divider)
 
             locationSection
             eventSection
             weatherSection
 
-            Divider().background(Color.divider)
+            Divider().overlay(Color.divider)
 
             footer
 
@@ -32,8 +35,19 @@ struct MacMenuBarPopoverView: View {
         .background(Color.panelBackground)
         .accessibilityIdentifier("MenuBarPopover")
         .task {
-            await state.refresh()
+            await refreshOnOpen()
         }
+    }
+
+    /// Shows what is cached at once, then fetches fresh weather and events if that is old or missing and
+    /// shows those too.
+    private func refreshOnOpen() async {
+        await state.refresh()
+        guard MenuBarSummary.needsRefresh(lastUpdated: state.lastUpdated, now: .now) else { return }
+        async let weather: () = models.weather.refresh()
+        async let events: () = models.dashboard.eventsVM.refresh()
+        _ = await (weather, events)
+        await state.refresh()
     }
 
     private var header: some View {
