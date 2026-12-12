@@ -207,7 +207,7 @@ private struct StaleDataBadge: View {
         .font(.timestamp.weight(.medium))
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule())
+        .sonasGlassCapsule()
         .accessibilityElement(children: .contain)
     }
 }

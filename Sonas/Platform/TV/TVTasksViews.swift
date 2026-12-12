@@ -87,7 +87,7 @@ private struct TVUndoToast: View {
                 .accessibilityInfo("Undo", hint: "Puts the task back on the list")
         }
         .padding(Layout.spacingM)
-        .background(.regularMaterial, in: Capsule())
+        .sonasGlassCapsule()
         .padding(Layout.spacingL)
     }
 }
@@ -112,16 +112,21 @@ struct TVTasksDetailView: View {
             if let task = vm.pendingUndo {
                 TVUndoToast(task: task) { vm.undoCompletion() }
             } else if let toast = vm.completionErrorToast {
-                Text(toast)
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(Color.onStatusFill)
-                    .padding(Layout.spacingM)
-                    .background(Color.errorRed, in: Capsule())
-                    .padding(Layout.spacingL)
-                    .task {
-                        try? await Task.sleep(for: .seconds(4))
-                        vm.dismissToast()
-                    }
+                Label {
+                    Text(toast)
+                } icon: {
+                    Image(systemName: Icon.error)
+                        .foregroundStyle(Color.errorRed)
+                }
+                .font(.callout.weight(.medium))
+                .foregroundStyle(Color.panelForeground)
+                .padding(Layout.spacingM)
+                .sonasGlassCapsule()
+                .padding(Layout.spacingL)
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    vm.dismissToast()
+                }
             }
         }
     }

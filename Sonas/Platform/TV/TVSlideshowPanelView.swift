@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - TVSlideshowPanelView (T026)
 
 /// Full-bleed photo slideshow tile. Advances every 10 seconds; the caption
-/// sits on a gradient scrim so it stays legible over any photo, in either theme.
+/// sits in a glass capsule so it stays legible over any photo, in either theme.
 struct TVSlideshowPanelView: View {
     @State private var selectedIndex = 0
     @State private var imageData: Data?
@@ -48,7 +48,7 @@ struct TVSlideshowPanelView: View {
         }
     }
 
-    /// Fixed dark scrim: text over a photo is always white regardless of theme.
+    /// Dark glass with white text, regardless of theme, because it sits over a photo.
     private var caption: some View {
         HStack(spacing: Layout.spacingS) {
             Image(systemName: Icon.photos)
@@ -58,11 +58,11 @@ struct TVSlideshowPanelView: View {
         }
         .font(.callout.weight(.medium))
         .foregroundStyle(Color.white)
+        .padding(.horizontal, Layout.spacingM)
+        .padding(.vertical, Layout.spacingS)
+        .environment(\.colorScheme, .dark)
+        .sonasGlassCapsule()
         .padding(Layout.panelPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
-        )
         .opacity(imageData == nil ? 0 : 1)
         .accessibilityHidden(true)
     }

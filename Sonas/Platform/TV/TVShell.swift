@@ -274,7 +274,7 @@ struct TVShellView: View {
             .accessibilityValue(config.useFahrenheit ? "Fahrenheit" : "Celsius")
             .accessibilityIdentifier("UnitButton")
         }
-        .buttonStyle(TVChipButtonStyle())
+        .tvChipButtons()
     }
 
     // MARK: Tile helper

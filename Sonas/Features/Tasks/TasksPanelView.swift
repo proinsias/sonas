@@ -176,25 +176,30 @@ private struct ToastView: View {
     let action: () -> Void
 
     var body: some View {
-        HStack {
-            if style == .info {
+        HStack(spacing: 8) {
+            switch style {
+            case .info:
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.onStatusFill)
+                    .foregroundStyle(Color.accent)
                     .symbolBounceOnAppear()
+                    .accessibilityHidden(true)
+            case .error:
+                Image(systemName: Icon.error)
+                    .foregroundStyle(Color.errorRed)
                     .accessibilityHidden(true)
             }
             Text(message)
                 .font(.caption)
-                .foregroundStyle(Color.onStatusFill)
+                .foregroundStyle(Color.panelForeground)
                 .lineLimit(2)
             Spacer()
             Button(actionTitle, action: action)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(Color.onStatusFill)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.panelForeground)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(style == .error ? Color.errorRed : Color.accent, in: RoundedRectangle(cornerRadius: 10))
+        .sonasGlassCapsule()
         .padding(.horizontal, 16)
     }
 }

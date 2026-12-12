@@ -42,6 +42,18 @@ struct TVChipButtonStyle: ButtonStyle {
     }
 }
 
+extension View {
+    /// The theme and unit chips: the system glass button on tvOS 26, `TVChipButtonStyle` before that.
+    @ViewBuilder
+    func tvChipButtons() -> some View {
+        if #available(iOS 26, tvOS 26, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(TVChipButtonStyle())
+        }
+    }
+}
+
 private struct TVChipBody: View {
     let configuration: ButtonStyle.Configuration
     @Environment(\.isFocused) private var isFocused

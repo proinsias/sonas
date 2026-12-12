@@ -35,6 +35,22 @@ extension View {
     }
 }
 
+// MARK: - Floating glass
+
+extension View {
+    /// A capsule for controls and notices that float over content (badges, toasts, captions). Liquid Glass on
+    /// OS 26 and later, a material before that, so call sites carry no availability checks.
+    /// Glass is for this layer only, never for content cards.
+    @ViewBuilder
+    func sonasGlassCapsule() -> some View {
+        if #available(iOS 26, macOS 26, tvOS 26, watchOS 26, *) {
+            glassEffect(.regular, in: .capsule)
+        } else {
+            background(.regularMaterial, in: Capsule())
+        }
+    }
+}
+
 // MARK: - Buttons
 
 extension View {
