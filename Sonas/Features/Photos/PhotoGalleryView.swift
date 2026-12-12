@@ -9,6 +9,8 @@ struct PhotoGalleryView: View {
     @State var viewModel: PhotoViewModel
     @State private var selectedIndex: Int = 0
     @State private var isFullScreen: Bool = false
+    @Namespace private var zoomNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Time each photo stays on screen.
     static let advanceInterval: Duration = .seconds(10)
@@ -19,7 +21,7 @@ struct PhotoGalleryView: View {
                 .panelContentFrame(expandedScale: 2.6)
         }
         .task { await viewModel.load() }
-        .photoViewer(isPresented: $isFullScreen) {
+        .photoViewer(isPresented: $isFullScreen, zoomFrom: reduceMotion ? nil : zoomNamespace) {
             FullScreenPhotoView(
                 photos: viewModel.photos,
                 selectedIndex: $selectedIndex,
@@ -66,6 +68,7 @@ struct PhotoGalleryView: View {
         let index = selectedIndex % photos.count
         return AsyncPhotoView(photo: photos[index], viewModel: viewModel)
             .clipShape(RoundedRectangle(cornerRadius: Layout.spacingM, style: .continuous))
+            .photoZoomSource(in: reduceMotion ? nil : zoomNamespace)
             .contentShape(Rectangle())
             .onTapGesture { isFullScreen = true }
             .task(id: photos.count) { await autoAdvance() }
@@ -147,14 +150,52 @@ private struct AsyncPhotoView: View {
 
 // MARK: - photoViewer
 
+private enum PhotoZoom {
+    static let sourceID = "photo-carousel"
+}
+
 private extension View {
     /// The photo viewer: edge to edge on iOS and iPadOS, a sheet where there is no full-screen cover.
+    /// On iOS 18 and later the viewer zooms out of the carousel (`zoomFrom`); nil skips the zoom.
     @ViewBuilder
-    func photoViewer(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> some View) -> some View {
+    func photoViewer(
+        isPresented: Binding<Bool>,
+        zoomFrom namespace: Namespace.ID?,
+        @ViewBuilder content: @escaping () -> some View
+    ) -> some View {
         #if os(iOS)
-            fullScreenCover(isPresented: isPresented, content: content)
+            fullScreenCover(isPresented: isPresented) {
+                content().photoZoomDestination(in: namespace)
+            }
         #else
             sheet(isPresented: isPresented, content: content)
+        #endif
+    }
+
+    /// Marks the carousel as where the viewer zooms from. Only iOS 18 and later has zoom transitions.
+    @ViewBuilder
+    func photoZoomSource(in namespace: Namespace.ID?) -> some View {
+        #if os(iOS)
+            if #available(iOS 18.0, *), let namespace {
+                matchedTransitionSource(id: PhotoZoom.sourceID, in: namespace)
+            } else {
+                self
+            }
+        #else
+            self
+        #endif
+    }
+
+    @ViewBuilder
+    func photoZoomDestination(in namespace: Namespace.ID?) -> some View {
+        #if os(iOS)
+            if #available(iOS 18.0, *), let namespace {
+                navigationTransition(.zoom(sourceID: PhotoZoom.sourceID, in: namespace))
+            } else {
+                self
+            }
+        #else
+            self
         #endif
     }
 }
