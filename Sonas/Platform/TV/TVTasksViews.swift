@@ -176,23 +176,21 @@ private struct TVTodoistConnectView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        VStack(spacing: Layout.spacingL) {
-            Image(systemName: Icon.connect)
-                .font(.system(size: 64))
-                .foregroundStyle(Color.accent)
-                .accessibilityHidden(true)
-            Text("Connect Todoist")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Color.panelForeground)
+        ContentUnavailableView {
+            Label("Connect Todoist", systemImage: Icon.connect)
+        } description: {
             Text(
                 "Connect Todoist in the Sonas iPhone app and it appears here automatically via iCloud Keychain. "
                     + "Or enter your API token (Todoist > Settings > Integrations > Developer) below."
             )
-            .font(.callout)
-            .foregroundStyle(Color.secondaryLabel)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 900)
+        } actions: {
+            tokenEntry
+        }
+        .padding(Layout.screenInsets)
+    }
 
+    private var tokenEntry: some View {
+        VStack(spacing: Layout.spacingL) {
             SecureField("Todoist API token", text: $token)
                 .frame(maxWidth: 700)
                 .accessibilityIdentifier("TodoistTokenField")
@@ -209,8 +207,6 @@ private struct TVTodoistConnectView: View {
                     .foregroundStyle(Color.errorRed)
             }
         }
-        .padding(Layout.screenInsets)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func connect() async {

@@ -71,6 +71,10 @@ extension Font {
         static let timestamp: Font = .caption2
     #endif
 
+    /// Symbol above a quiet empty or info message in a tile (`TVPlaceholder`). Scales with the
+    /// text style, so it needs no point-size literal.
+    static let placeholderSymbol: Font = .largeTitle
+
     // MARK: Interactive elements
 
     /// Button label text

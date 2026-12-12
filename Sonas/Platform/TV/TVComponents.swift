@@ -178,7 +178,7 @@ struct TVPlaceholder: View {
     var body: some View {
         VStack(spacing: Layout.spacingS) {
             Image(systemName: icon)
-                .font(.largeTitle)
+                .font(.placeholderSymbol)
                 .foregroundStyle(Color.secondaryLabel)
                 .accessibilityHidden(true)
             Text(message)

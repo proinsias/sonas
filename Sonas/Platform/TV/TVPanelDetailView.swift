@@ -133,8 +133,9 @@ private struct TVWeatherCurrentView: View {
                 ))
                 .font(.displayNumeral(size: 96))
                 Image(systemName: snapshot.conditionSymbolName)
+                    .symbolRenderingMode(.multicolor)
                     .font(.system(size: 48))
-                    .foregroundStyle(Color.secondaryLabel)
+                    .accessibilityHidden(true)
             }
             Text(snapshot.conditionDescription)
                 .font(.title2)
@@ -259,15 +260,7 @@ private struct TVCalendarDetailView: View {
             } else if needsAuth {
                 connectInstructions
             } else if events.isEmpty {
-                VStack(spacing: 20) {
-                    Image(systemName: "calendar.badge.checkmark")
-                        .font(.system(size: 72))
-                        .foregroundStyle(Color.secondaryLabel)
-                    Text("Nothing Coming Up")
-                        .font(.title2)
-                        .foregroundStyle(Color.secondaryLabel)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ContentUnavailableView("Nothing Coming Up", systemImage: "calendar.badge.checkmark")
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
@@ -287,24 +280,15 @@ private extension TVCalendarDetailView {
     /// Apple TV can't sign in to Google (Google's TV sign-in flow doesn't offer the Calendar
     /// scope), so the phone does it and the TV picks the credential up from iCloud Keychain.
     var connectInstructions: some View {
-        VStack(spacing: Layout.spacingM) {
-            Image(systemName: Icon.connect)
-                .font(.system(size: 72))
-                .foregroundStyle(Color.accent)
-                .accessibilityHidden(true)
-            Text("Connect Google Calendar")
-                .font(.title2.weight(.semibold))
+        ContentUnavailableView {
+            Label("Connect Google Calendar", systemImage: Icon.connect)
+        } description: {
             Text(
                 "Open Sonas on your iPhone or Mac, go to Settings and connect Google Calendar. "
                     + "This Apple TV picks it up automatically through iCloud Keychain "
                     + "(same Apple ID, iCloud Keychain turned on)."
             )
-            .font(.callout)
-            .foregroundStyle(Color.secondaryLabel)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 900)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("CalendarConnectInstructions")
     }
 }

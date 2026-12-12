@@ -73,19 +73,12 @@ struct TVAlbumPickerView: View {
     }
 
     private func message(icon: String, title: String, detail: String) -> some View {
-        VStack(spacing: Layout.spacingM) {
-            Image(systemName: icon)
-                .font(.system(size: 72))
-                .foregroundStyle(Color.secondaryLabel)
-                .accessibilityHidden(true)
-            Text(title).font(.title2.weight(.semibold))
+        ContentUnavailableView {
+            Label(title, systemImage: icon)
+        } description: {
             Text(detail)
-                .font(.callout)
-                .foregroundStyle(Color.secondaryLabel)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 800)
+        } actions: {
             Button("Close") { isPresented = false }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

@@ -96,20 +96,17 @@ struct TVPhotoDetailView: View {
 
     /// No album chosen yet (or it's empty): the first thing to do is pick one.
     private var emptyState: some View {
-        VStack(spacing: Layout.spacingL) {
-            Image(systemName: Icon.photos)
-                .font(.system(size: 72))
-                .foregroundStyle(Color.secondaryLabel)
-                .accessibilityHidden(true)
-            Text(vm.selectedAlbumName == nil ? "Choose a photo album" : "This album has no photos")
-                .font(.title2.weight(.semibold))
+        ContentUnavailableView {
+            Label(
+                vm.selectedAlbumName == nil ? "Choose a photo album" : "This album has no photos",
+                systemImage: Icon.photos
+            )
+        } description: {
             Text("Pick the album the slideshow should play. It's remembered on this Apple TV.")
-                .font(.callout)
-                .foregroundStyle(Color.secondaryLabel)
+        } actions: {
             Button("Choose Album") { isChoosingAlbum = true }
                 .accessibilityIdentifier("ChooseAlbumButton")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var viewer: some View {
@@ -240,12 +237,7 @@ struct TVNowPlayingDetailView: View {
                     .font(.title2)
                     .foregroundStyle(Color.secondaryLabel)
             } else {
-                Image(systemName: "music.note.slash")
-                    .font(.system(size: 80))
-                    .foregroundStyle(Color.secondaryLabel)
-                Text("Nothing Playing")
-                    .font(.largeTitle)
-                    .foregroundStyle(Color.secondaryLabel)
+                ContentUnavailableView("Nothing Playing", systemImage: "music.note.slash")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
