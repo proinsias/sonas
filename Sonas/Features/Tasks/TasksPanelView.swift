@@ -5,6 +5,7 @@ import SwiftUI
 struct TasksPanelView: View {
     @State var viewModel: TasksViewModel
     @Environment(\.panelDensity) private var density
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Tasks shown on a dashboard card; the detail screen shows all of them.
     private static let compactLimit = 4
@@ -19,6 +20,7 @@ struct TasksPanelView: View {
         .overlay(alignment: .bottom) { toast }
         .animation(.easeInOut(duration: 0.2), value: viewModel.completionErrorToast)
         .animation(.easeInOut(duration: 0.2), value: viewModel.pendingUndo?.id)
+        .completionFeedback(completed: viewModel.pendingUndo?.id, failure: viewModel.completionErrorToast)
     }
 
     @ViewBuilder
@@ -80,7 +82,8 @@ struct TasksPanelView: View {
     }
 
     private func sectionStack(_ shown: (sections: [TaskSection], hidden: Int)) -> some View {
-        LazyVStack(alignment: .leading, spacing: 16) {
+        let ids = shown.sections.flatMap { $0.tasks.map(\.id) }
+        return LazyVStack(alignment: .leading, spacing: 16) {
             ForEach(shown.sections) { section in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(section.project)
@@ -95,6 +98,8 @@ struct TasksPanelView: View {
                 }
             }
         }
+        // The row slides out when it is completed, and back in if the completion fails or is undone.
+        .animation(reduceMotion ? nil : .snappy, value: ids)
     }
 
     // MARK: - Empty / connect states
@@ -169,8 +174,18 @@ private struct ToastView: View {
     let style: Style
     let action: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Flips once the toast is on screen, which is what makes the checkmark bounce.
+    @State private var appeared = false
+
     var body: some View {
         HStack {
+            if style == .info {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Color.onStatusFill)
+                    .symbolEffect(.bounce, options: .nonRepeating, value: appeared)
+                    .accessibilityHidden(true)
+            }
             Text(message)
                 .font(.caption)
                 .foregroundStyle(Color.onStatusFill)
@@ -184,5 +199,22 @@ private struct ToastView: View {
         .padding(.vertical, 10)
         .background(style == .error ? Color.errorRed : Color.accent, in: RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal, 16)
+        .onAppear { appeared = !reduceMotion }
+    }
+}
+
+// MARK: - Completion feedback
+
+private extension View {
+    /// A success tap when a completion starts (the undo toast appears) and an error tap when it fails.
+    /// Apple TV has no haptics.
+    @ViewBuilder
+    func completionFeedback(completed: String?, failure: String?) -> some View {
+        #if os(tvOS)
+            self
+        #else
+            sensoryFeedback(.success, trigger: completed) { _, new in new != nil }
+                .sensoryFeedback(.error, trigger: failure) { _, new in new != nil }
+        #endif
     }
 }

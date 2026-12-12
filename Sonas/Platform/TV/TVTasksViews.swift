@@ -68,12 +68,41 @@ struct TVTasksPanel: View {
     }
 }
 
+// MARK: - TVUndoToast
+
+private struct TVUndoToast: View {
+    let task: TodoTask
+    let undo: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Flips once the toast is on screen, which is what makes the checkmark bounce.
+    @State private var appeared = false
+
+    var body: some View {
+        HStack(spacing: Layout.spacingM) {
+            Image(systemName: "checkmark.circle.fill")
+                .symbolEffect(.bounce, options: .nonRepeating, value: appeared)
+                .accessibilityHidden(true)
+            Text("Completed \u{201C}\(task.content)\u{201D}")
+                .font(.callout.weight(.medium))
+                .lineLimit(1)
+            Button("Undo", action: undo)
+                .accessibilityInfo("Undo", hint: "Puts the task back on the list")
+        }
+        .padding(Layout.spacingM)
+        .background(.regularMaterial, in: Capsule())
+        .padding(Layout.spacingL)
+        .onAppear { appeared = !reduceMotion }
+    }
+}
+
 // MARK: - TVTasksDetailView
 
 /// Full task list. Selecting a task completes it (optimistically, with rollback on failure).
 /// When Todoist isn't connected, shows a token form as a fallback to iCloud Keychain sync.
 struct TVTasksDetailView: View {
     let vm: TasksViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -85,16 +114,7 @@ struct TVTasksDetailView: View {
         }
         .overlay(alignment: .bottom) {
             if let task = vm.pendingUndo {
-                HStack(spacing: Layout.spacingM) {
-                    Text("Completed \u{201C}\(task.content)\u{201D}")
-                        .font(.callout.weight(.medium))
-                        .lineLimit(1)
-                    Button("Undo") { vm.undoCompletion() }
-                        .accessibilityInfo("Undo", hint: "Puts the task back on the list")
-                }
-                .padding(Layout.spacingM)
-                .background(.regularMaterial, in: Capsule())
-                .padding(Layout.spacingL)
+                TVUndoToast(task: task) { vm.undoCompletion() }
             } else if let toast = vm.completionErrorToast {
                 Text(toast)
                     .font(.callout.weight(.medium))
@@ -135,6 +155,8 @@ struct TVTasksDetailView: View {
                     }
                 }
                 .padding(Layout.screenInsets)
+                // The row slides out when it is completed, and back in if the completion fails or is undone.
+                .animation(reduceMotion ? nil : .snappy, value: vm.flattenedTasks.map(\.id))
             }
         }
     }
