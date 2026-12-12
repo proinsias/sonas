@@ -91,7 +91,9 @@ final class DashboardUITests: XCTestCase {
         }
         let panel = app.otherElements["EventsPanel"]
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
-        XCTAssertTrue(panel.staticTexts["TODAY"].exists || panel.staticTexts["Today"].exists, "Day header")
+        // The mock's first event starts three hours from now, so after 9 pm it lands on tomorrow.
+        let headers = ["TODAY", "Today", "TOMORROW", "Tomorrow"]
+        XCTAssertTrue(headers.contains { panel.staticTexts[$0].exists }, "Day header")
         let dinner = panel.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Family Dinner")).firstMatch
         XCTAssertTrue(dinner.exists, "First event is listed under the header")
