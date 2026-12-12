@@ -187,6 +187,7 @@ private struct StaleDataBadge: View {
         HStack(spacing: 6) {
             Image(systemName: Icon.offline)
                 .foregroundStyle(Color.errorRed)
+                .symbolBounceOnAppear()
                 .accessibilityHidden(true)
             Group {
                 if let lastUpdated {

@@ -18,9 +18,14 @@ struct JamLinkSection: View {
                     accessibilityText: "Spotify Jam QR code. Scan to join."
                 )
                 .accessibilityIdentifier("JamQRCode")
-                Text("Scan to join the Jam")
-                    .font(.rowDetail)
-                    .foregroundStyle(Color.secondaryLabel)
+                Label {
+                    Text("Scan to join the Jam")
+                } icon: {
+                    Image(systemName: Icon.spotifyQR)
+                        .symbolBounceOnAppear()
+                }
+                .font(.rowDetail)
+                .foregroundStyle(Color.secondaryLabel)
                 Button("Clear", role: .destructive) { viewModel.clearJamLink() }
                     .sonasSecondaryButton(tint: .errorRed)
                     .accessibilityInfo("Clear Jam link", hint: "Remove the Jam QR code")

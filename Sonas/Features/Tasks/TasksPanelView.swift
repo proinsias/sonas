@@ -175,16 +175,12 @@ private struct ToastView: View {
     let style: Style
     let action: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Flips once the toast is on screen, which is what makes the checkmark bounce.
-    @State private var appeared = false
-
     var body: some View {
         HStack {
             if style == .info {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Color.onStatusFill)
-                    .symbolEffect(.bounce, options: .nonRepeating, value: appeared)
+                    .symbolBounceOnAppear()
                     .accessibilityHidden(true)
             }
             Text(message)
@@ -200,7 +196,6 @@ private struct ToastView: View {
         .padding(.vertical, 10)
         .background(style == .error ? Color.errorRed : Color.accent, in: RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal, 16)
-        .onAppear { appeared = !reduceMotion }
     }
 }
 

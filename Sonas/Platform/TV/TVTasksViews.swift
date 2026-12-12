@@ -75,14 +75,10 @@ private struct TVUndoToast: View {
     let task: TodoTask
     let undo: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Flips once the toast is on screen, which is what makes the checkmark bounce.
-    @State private var appeared = false
-
     var body: some View {
         HStack(spacing: Layout.spacingM) {
             Image(systemName: "checkmark.circle.fill")
-                .symbolEffect(.bounce, options: .nonRepeating, value: appeared)
+                .symbolBounceOnAppear()
                 .accessibilityHidden(true)
             Text("Completed \u{201C}\(task.content)\u{201D}")
                 .font(.callout.weight(.medium))
@@ -93,7 +89,6 @@ private struct TVUndoToast: View {
         .padding(Layout.spacingM)
         .background(.regularMaterial, in: Capsule())
         .padding(Layout.spacingL)
-        .onAppear { appeared = !reduceMotion }
     }
 }
 
