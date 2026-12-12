@@ -65,7 +65,7 @@ private struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Label("Sonas", systemImage: "house.fill")
+        Label("Sonas", systemImage: "figure.2.and.child.holdinghands")
             .onReceive(NotificationCenter.default.publisher(for: .sonasWindowOpenRequested)) { _ in
                 openWindow(id: "main")
             }
