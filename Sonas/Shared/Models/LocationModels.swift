@@ -19,6 +19,15 @@ struct FamilyMember: Identifiable, Equatable {
     }
 }
 
+// MARK: - Loading placeholders
+
+extension FamilyMember {
+    /// Stand-in members for a loading skeleton.
+    static func placeholders(count: Int) -> [FamilyMember] {
+        (0 ..< count).map { FamilyMember(id: "placeholder-\($0)", displayName: "Placeholder Name", location: nil) }
+    }
+}
+
 // MARK: - LocationSnapshot
 
 /// A single location sample for one family member at a point in time.

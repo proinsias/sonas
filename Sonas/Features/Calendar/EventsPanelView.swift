@@ -16,7 +16,7 @@ struct EventsPanelView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            LoadingStateView(rows: 3)
+            skeleton
         } else if let error = viewModel.error {
             ErrorStateView(error: error) {
                 Task { await viewModel.refresh() }
@@ -37,27 +37,37 @@ struct EventsPanelView: View {
     private var eventList: some View {
         // Every minute, so "in 25 min" and "Now" stay true while the card is on screen.
         TimelineView(.everyMinute) { timeline in
-            let now = timeline.date
-            let items = EventAgenda.items(
-                for: viewModel.events,
-                now: now,
-                rowBudget: density == .expanded ? nil : Self.compactRowBudget,
-            )
-            let next = EventAgenda.nextEvent(in: viewModel.events, now: now)
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(items) { item in
-                    switch item {
-                    case let .header(_, title):
-                        Text(title)
-                            .font(.timestamp.weight(.semibold))
-                            .foregroundStyle(Color.secondaryLabel)
-                            .textCase(.uppercase)
-                            .accessibilityAddTraits(.isHeader)
-                    case let .event(event):
-                        let isNext = event.id == next?.id
-                        EventRow(event: event, badge: isNext ? EventAgenda.badge(for: event, now: now) : nil)
-                            .eventRowContextMenu(event: event)
-                    }
+            agenda(of: viewModel.events, now: timeline.date)
+        }
+    }
+
+    /// The loading state is the real agenda, built from stand-in events, so nothing shifts when data arrives.
+    private var skeleton: some View {
+        let now = Date.now
+        return agenda(of: CalendarEvent.placeholders(now: now), now: now)
+            .skeleton(panelName: "Calendar")
+    }
+
+    private func agenda(of events: [CalendarEvent], now: Date) -> some View {
+        let items = EventAgenda.items(
+            for: events,
+            now: now,
+            rowBudget: density == .expanded ? nil : Self.compactRowBudget,
+        )
+        let next = EventAgenda.nextEvent(in: events, now: now)
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(items) { item in
+                switch item {
+                case let .header(_, title):
+                    Text(title)
+                        .font(.timestamp.weight(.semibold))
+                        .foregroundStyle(Color.secondaryLabel)
+                        .textCase(.uppercase)
+                        .accessibilityAddTraits(.isHeader)
+                case let .event(event):
+                    let isNext = event.id == next?.id
+                    EventRow(event: event, badge: isNext ? EventAgenda.badge(for: event, now: now) : nil)
+                        .eventRowContextMenu(event: event)
                 }
             }
         }
@@ -102,6 +112,8 @@ private struct EventRow: View {
 
     /// Wide enough for "10:30 AM" and "All day"; grows with Dynamic Type so they never truncate.
     @ScaledMetric(relativeTo: .caption) private var timeColumnWidth: CGFloat = 68
+    /// Set while a skeleton is drawn, when the calendar colour would be a made-up one.
+    @Environment(\.redactionReasons) private var redactionReasons
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -116,7 +128,7 @@ private struct EventRow: View {
 
             // Calendar colour dot
             Circle()
-                .fill(event.calendarColorHex.map { Color(hex: $0) } ?? Color.accent)
+                .fill(dotColor)
                 .frame(width: 8, height: 8)
                 .padding(.top, 6)
                 .accessibilityHidden(true)
@@ -154,6 +166,11 @@ private struct EventRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
+    }
+
+    private var dotColor: Color {
+        if !redactionReasons.isEmpty { return Color.secondaryLabel.opacity(0.25) }
+        return event.calendarColorHex.map { Color(hex: $0) } ?? Color.accent
     }
 
     private var accessibilityText: String {

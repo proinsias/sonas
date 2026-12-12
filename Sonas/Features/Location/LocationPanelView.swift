@@ -20,7 +20,7 @@ struct LocationPanelView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            LoadingStateView(rows: 3)
+            skeleton
         } else if let error = viewModel.error {
             ErrorStateView(error: error) {
                 Task { await viewModel.refresh() }
@@ -53,6 +53,14 @@ struct LocationPanelView: View {
                     .accessibilityLabel("\(list.hidden) more family members")
             }
         }
+    }
+
+    /// The loading state is the real rows, built from stand-in members, so nothing shifts when data arrives.
+    private var skeleton: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(FamilyMember.placeholders(count: Self.compactLimit)) { MemberRow(member: $0) }
+        }
+        .skeleton(panelName: "Family")
     }
 
     // MARK: - Permission prompt (no members available)

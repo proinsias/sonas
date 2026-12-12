@@ -109,4 +109,15 @@ struct EventAgendaTests {
         let holiday = event("h", hoursFromNow: -1, lasting: 24, allDay: true)
         #expect(EventAgenda.badge(for: holiday, now: Self.now) == nil)
     }
+
+    @Test
+    func `placeholder events fill a three row card with a header and two events`() {
+        let items = EventAgenda.items(
+            for: CalendarEvent.placeholders(now: Self.now),
+            now: Self.now,
+            calendar: Self.calendar,
+            rowBudget: 3,
+        )
+        #expect(titles(items) == ["# Today", "placeholder-1", "placeholder-2"])
+    }
 }

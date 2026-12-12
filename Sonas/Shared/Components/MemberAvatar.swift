@@ -12,6 +12,8 @@ struct MemberAvatar: View {
     let isStale: Bool
 
     @ScaledMetric private var size: CGFloat
+    /// Set while a skeleton is drawn: a plain grey disc, without a colour, initials or badge.
+    @Environment(\.redactionReasons) private var redactionReasons
 
     init(id: String, name: String, isStale: Bool, size: CGFloat = 36) {
         self.id = id
@@ -21,6 +23,14 @@ struct MemberAvatar: View {
     }
 
     var body: some View {
+        if redactionReasons.isEmpty {
+            avatar
+        } else {
+            Circle().fill(Color.secondaryLabel.opacity(0.25)).frame(width: size, height: size)
+        }
+    }
+
+    private var avatar: some View {
         Text(MemberAvatarStyle.initials(for: name))
             .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
             .foregroundStyle(Color(hex: Palette.onAvatar))

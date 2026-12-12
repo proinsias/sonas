@@ -76,3 +76,26 @@ enum EventAgenda {
         return "in \(Int((seconds / 60).rounded(.up))) min"
     }
 }
+
+// MARK: - Loading placeholders
+
+extension CalendarEvent {
+    /// Stand-in events for a loading skeleton: three timed events later today, the first with attendees so the
+    /// two-line row height is drawn. They go through `EventAgenda` like real ones, so the skeleton has the same
+    /// header-and-rows shape as the loaded card.
+    static func placeholders(now: Date) -> [CalendarEvent] {
+        (1 ... 3).map { hour in
+            CalendarEvent(
+                id: "placeholder-\(hour)",
+                title: "Placeholder event title",
+                startDate: now.addingTimeInterval(TimeInterval(hour) * 3600),
+                endDate: now.addingTimeInterval(TimeInterval(hour) * 3600 + 1800),
+                isAllDay: false,
+                calendarName: "Calendar",
+                source: .iCloud,
+                attendees: hour == 1 ? ["Alex Sample", "Sam Sample"] : [],
+                calendarColorHex: nil
+            )
+        }
+    }
+}
