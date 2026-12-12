@@ -33,6 +33,7 @@ struct WatchDashboardView: View {
                             .accessibilityHidden(true)
                         Text(temperature)
                             .font(.displayNumeral(size: 44))
+                            .numericTransition(value: weather.temperatureCelsius)
                             .foregroundStyle(Color.panelForeground)
                             .minimumScaleFactor(0.6)
                             .lineLimit(1)

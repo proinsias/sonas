@@ -75,6 +75,7 @@ struct WeatherPanelView: View {
                 Text(temperature(snapshot.temperature))
                     .font(.dataLarge)
                     .monospacedDigit()
+                    .numericTransition(value: snapshot.temperature)
                     .foregroundStyle(Color.panelForeground)
                     .accessibilityLabel("Temperature: \(temperature(snapshot.temperature))")
 

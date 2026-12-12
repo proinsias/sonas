@@ -30,6 +30,7 @@ struct HomeHeroView: View {
                 Text(context.date, format: .dateTime.hour().minute())
                     .font(.displayNumeral(size: timeSize))
                     .monospacedDigit()
+                    .numericTransition(value: context.date.formatted(.dateTime.hour().minute()))
                     .foregroundStyle(Color.panelForeground)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
@@ -53,6 +54,7 @@ struct HomeHeroView: View {
                     Text(temperature(snapshot.temperature))
                         .font(.dataLarge)
                         .monospacedDigit()
+                        .numericTransition(value: snapshot.temperature)
                         .foregroundStyle(Color.panelForeground)
                 }
                 Text(snapshot.conditionDescription)

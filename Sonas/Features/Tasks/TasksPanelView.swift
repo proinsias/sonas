@@ -75,6 +75,7 @@ struct TasksPanelView: View {
                     Text("+\(shown.hidden) more")
                         .font(.caption)
                         .foregroundStyle(Color.secondaryLabel)
+                        .numericTransition(value: shown.hidden)
                         .accessibilityLabel("\(shown.hidden) more tasks")
                 }
             }

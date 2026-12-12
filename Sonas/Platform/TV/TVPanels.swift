@@ -28,6 +28,7 @@ struct TVHeroPanel: View {
                 Text(context.date, format: .dateTime.hour().minute())
                     .font(.displayNumeral(size: 132))
                     .monospacedDigit()
+                    .numericTransition(value: context.date.formatted(.dateTime.hour().minute()))
                     .foregroundStyle(Color.panelForeground)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
@@ -49,6 +50,7 @@ struct TVHeroPanel: View {
                 VStack(alignment: .leading, spacing: Layout.spacingXS) {
                     Text(TemperatureFormat.string(celsius: snapshot.temperature, useFahrenheit: useFahrenheit))
                         .font(.displayNumeral(size: 88))
+                        .numericTransition(value: snapshot.temperature)
                         .foregroundStyle(Color.panelForeground)
                     Text(snapshot.conditionDescription)
                         .font(.callout)
@@ -113,6 +115,7 @@ struct TVEventsPanel: View {
                         Text("+\(events.count - Self.maxRows) more")
                             .font(.timestamp)
                             .foregroundStyle(Color.secondaryLabel)
+                            .numericTransition(value: events.count)
                     }
                 }
             }

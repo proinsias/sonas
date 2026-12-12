@@ -50,6 +50,7 @@ struct LocationPanelView: View {
                 Text("+\(list.hidden) more")
                     .font(.caption)
                     .foregroundStyle(Color.secondaryLabel)
+                    .numericTransition(value: list.hidden)
                     .accessibilityLabel("\(list.hidden) more family members")
             }
         }

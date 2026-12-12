@@ -61,6 +61,7 @@ struct TVTasksPanel: View {
                         Text("+\(tasks.count - Self.maxRows) more")
                             .font(.timestamp)
                             .foregroundStyle(Color.secondaryLabel)
+                            .numericTransition(value: tasks.count)
                     }
                 }
             }
