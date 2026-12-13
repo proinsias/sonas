@@ -68,3 +68,27 @@ enum TaskPriority: Int, CaseIterable, Equatable, Comparable {
         self = TaskPriority(rawValue: todoistPriority) ?? .normal
     }
 }
+
+// MARK: - Loading placeholders
+
+extension TodoTask {
+    /// Stand-in tasks for a loading skeleton, all in one project; the first has a due date so the two-line row
+    /// height is drawn.
+    static func placeholders(count: Int) -> [TodoTask] {
+        (0 ..< count).map { index in
+            TodoTask(
+                id: "placeholder-\(index)",
+                content: "Placeholder task title",
+                description: "",
+                projectID: "placeholder",
+                projectName: "Placeholder",
+                due: index == 0 ? TaskDue(date: nil, string: "Today", isRecurring: false) : nil,
+                priority: .normal,
+                isCompleted: false,
+                isCompleting: false,
+                createdAt: nil,
+                orderIndex: index
+            )
+        }
+    }
+}

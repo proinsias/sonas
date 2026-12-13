@@ -138,3 +138,47 @@ enum AQICategory: Equatable {
         }
     }
 }
+
+// MARK: - Loading placeholders
+
+extension WeatherSnapshot {
+    /// A stand-in for a loading skeleton. No air quality, so the compact card draws the pressure cell, as it does
+    /// when that fetch fails.
+    static func placeholder(now: Date) -> WeatherSnapshot {
+        WeatherSnapshot(
+            temperature: 20,
+            feelsLike: 20,
+            conditionDescription: "Placeholder",
+            conditionSymbolName: "cloud.sun.fill",
+            humidity: 0.5,
+            windSpeed: 10,
+            windDirection: 0,
+            windCompassLabel: "N",
+            pressure: 1013,
+            pressureTrend: .steady,
+            airQualityIndex: nil,
+            aiqCategory: nil,
+            sunriseTime: now,
+            sunsetTime: now,
+            moonPhase: .newMoon,
+            fetchedAt: now
+        )
+    }
+}
+
+extension DayForecast {
+    /// Seven stand-in days for a loading skeleton.
+    static func placeholders(now: Date, calendar: Calendar = .current) -> [DayForecast] {
+        (0 ..< 7).map { offset in
+            DayForecast(
+                id: "placeholder-\(offset)",
+                date: calendar.date(byAdding: .day, value: offset, to: now) ?? now,
+                highTemperature: 20,
+                lowTemperature: 10,
+                conditionSymbolName: "cloud.sun.fill",
+                conditionDescription: "Placeholder",
+                precipitationChance: 0
+            )
+        }
+    }
+}

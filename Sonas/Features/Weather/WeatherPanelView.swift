@@ -37,11 +37,11 @@ struct WeatherPanelView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading, viewModel.snapshot == nil {
-            LoadingStateView(rows: 4, showsLargeBlock: true)
+            skeleton
         } else if let error = viewModel.error, viewModel.snapshot == nil {
             ErrorStateView(error: error) { Task { await viewModel.refresh() } }
         } else if let snapshot = viewModel.snapshot {
-            weatherContent(snapshot: snapshot)
+            weatherContent(snapshot: snapshot, forecast: viewModel.forecast)
                 .staleDataBadge(isStale: viewModel.liveDataFailed, lastUpdated: viewModel.lastUpdated) {
                     Task { await viewModel.refresh() }
                 }
@@ -50,7 +50,14 @@ struct WeatherPanelView: View {
 
     // MARK: - Main weather content
 
-    private func weatherContent(snapshot: WeatherSnapshot) -> some View {
+    /// The loading state is the real layout, built from a stand-in snapshot, so nothing shifts when data arrives.
+    private var skeleton: some View {
+        let now = Date.now
+        return weatherContent(snapshot: .placeholder(now: now), forecast: DayForecast.placeholders(now: now))
+            .skeleton(panelName: "Weather")
+    }
+
+    private func weatherContent(snapshot: WeatherSnapshot, forecast: [DayForecast]) -> some View {
         VStack(alignment: .leading, spacing: Layout.spacingL) {
             // The phone's hero card, just above, already shows these.
             if !(heroShowsConditions && density == .compact) {
@@ -60,9 +67,9 @@ struct WeatherPanelView: View {
             case .compact: keyAttributesRow(snapshot: snapshot)
             case .expanded: attributeGrid(snapshot: snapshot)
             }
-            if !viewModel.forecast.isEmpty {
+            if !forecast.isEmpty {
                 Divider().overlay(Color.divider)
-                forecastStrip
+                forecastStrip(forecast)
             }
         }
     }
@@ -175,10 +182,10 @@ struct WeatherPanelView: View {
 
     // MARK: - 7-day forecast strip
 
-    private var forecastStrip: some View {
+    private func forecastStrip(_ forecast: [DayForecast]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Layout.spacingM) {
-                ForEach(viewModel.forecast) { day in
+                ForEach(forecast) { day in
                     ForecastDayCell(day: day, useFahrenheit: config.useFahrenheit)
                 }
             }

@@ -45,7 +45,7 @@ struct TasksPanelView: View {
         if !viewModel.isConnected {
             connectPrompt
         } else if viewModel.isLoading, viewModel.tasksByProject.isEmpty {
-            LoadingStateView(rows: 3)
+            skeleton
         } else if let error = viewModel.error {
             ErrorStateView(error: error) { Task { await viewModel.refresh() } }
         } else if viewModel.tasksByProject.isEmpty {
@@ -56,6 +56,13 @@ struct TasksPanelView: View {
                     Task { await viewModel.refresh() }
                 }
         }
+    }
+
+    /// The loading state is the real rows, built from stand-in tasks, so nothing shifts when data arrives.
+    private var skeleton: some View {
+        let tasks = TodoTask.placeholders(count: 3)
+        return sectionStack(([TaskSection(project: "Placeholder", tasks: tasks)], 0))
+            .skeleton(panelName: "Tasks")
     }
 
     // MARK: - Task list grouped by project
