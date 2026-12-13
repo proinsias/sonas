@@ -22,18 +22,9 @@ final class SettingsUITests: XCTestCase {
         app.launch()
     }
 
-    /// The location sheet from the inline Settings on iPad never appears under XCUITest. The cause is unknown
-    /// (the same symptom was a real bug on Mac), so these tests run on iPhone only. See "Still open" in HANDOFF.md.
-    private func skipOnIPad() throws {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            throw XCTSkip("The location sheet from the inline iPad Settings doesn't appear; see HANDOFF.md")
-        }
-    }
-
     // MARK: - T094.1: Home location picker saves coordinate and reflects in WeatherPanel
 
-    func testHomeLocationSavesAndReflectsInWeatherPanel() throws {
-        try skipOnIPad()
+    func testHomeLocationSavesAndReflectsInWeatherPanel() {
         // Open Settings
         let settingsButton = app.buttons["Settings"]
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 2))
@@ -62,17 +53,21 @@ final class SettingsUITests: XCTestCase {
         // The sheet closes and Settings shows the chosen place.
         XCTAssertTrue(app.staticTexts["Dublin, Ireland"].waitForExistence(timeout: 3))
 
-        // Close settings (iPad shows Settings inline in the split view, with no Done button)
+        // Leave Settings: a sheet on iPhone has Done; on iPad it is a sidebar section, so go back to the dashboard.
         let done = app.buttons["Done"]
-        if done.exists { done.tap() }
+        let dashboard = app.buttons["Dashboard"]
+        if done.exists {
+            done.tap()
+        } else if dashboard.exists {
+            dashboard.tap()
+        }
 
         // The Weather panel loads without a relaunch.
         XCTAssertTrue(app.otherElements["WeatherPanel"].waitForExistence(timeout: 5))
     }
 
     /// Cancel closes the search sheet without choosing a place.
-    func testCancelClosesTheLocationSearch() throws {
-        try skipOnIPad()
+    func testCancelClosesTheLocationSearch() {
         let settingsButton = app.buttons["Settings"]
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 2))
         settingsButton.tap()

@@ -22,6 +22,11 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        // FIXIT: reading the sheet flags here is a workaround. Without it the inline iPad Settings never presented
+        // the location sheet (found with UI tests on the iPad simulator, cause not found). Remove it if a later OS
+        // presents the sheets without it.
+        // swiftlint:disable:next redundant_discardable_let
+        let _ = (isSearchingLocation, isSelectingAlbum)
         NavigationStack {
             Form {
                 yourNameSection
