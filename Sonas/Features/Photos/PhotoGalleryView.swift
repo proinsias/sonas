@@ -33,7 +33,7 @@ struct PhotoGalleryView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            LoadingStateView(rows: 1, showsLargeBlock: true)
+            skeleton
         } else if let error = viewModel.error {
             ErrorStateView(error: error) { Task { await viewModel.reload() } }
         } else if viewModel.photos.isEmpty, viewModel.selectedAlbumName == nil {
@@ -55,6 +55,13 @@ struct PhotoGalleryView: View {
         } else {
             carousel
         }
+    }
+
+    /// The loading state is the carousel's own grey block, so the card keeps its size when the first photo arrives.
+    private var skeleton: some View {
+        Color.secondaryLabel.opacity(0.15)
+            .clipShape(RoundedRectangle(cornerRadius: Layout.spacingM, style: .continuous))
+            .skeleton(panelName: "Photos")
     }
 
     // MARK: - Carousel

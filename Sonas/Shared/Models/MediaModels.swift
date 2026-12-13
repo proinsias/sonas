@@ -46,3 +46,19 @@ struct NowPlayingTrack: Identifiable, Equatable {
     let isPlaying: Bool
     let fetchedAt: Date
 }
+
+// MARK: - Loading placeholders
+
+extension NowPlayingTrack {
+    /// A stand-in for a loading skeleton: playing, with no artwork.
+    static func placeholder(now: Date) -> NowPlayingTrack {
+        NowPlayingTrack(
+            id: "placeholder",
+            title: "Placeholder track title",
+            artistName: "Placeholder artist",
+            albumArtURL: nil,
+            isPlaying: true,
+            fetchedAt: now
+        )
+    }
+}

@@ -26,6 +26,13 @@ struct SkeletonPlaceholderTests {
     }
 
     @Test
+    func `placeholder track is playing and has no artwork to fetch`() {
+        let track = NowPlayingTrack.placeholder(now: Self.now)
+        #expect(track.isPlaying)
+        #expect(track.albumArtURL == nil)
+    }
+
+    @Test
     func `placeholder weather has no air quality so the card draws pressure`() {
         #expect(WeatherSnapshot.placeholder(now: Self.now).airQualityIndex == nil)
     }

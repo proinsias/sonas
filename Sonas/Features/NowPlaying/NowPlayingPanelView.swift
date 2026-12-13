@@ -36,7 +36,7 @@ struct NowPlayingPanelView: View {
                     .sonasProminentButton()
             }
         } else if viewModel.isLoading {
-            LoadingStateView(rows: 1)
+            skeleton
         } else if let track = viewModel.track {
             trackRow(track)
         } else if let error = viewModel.error {
@@ -50,6 +50,12 @@ struct NowPlayingPanelView: View {
         } else {
             EmptyStateView("Nothing Playing", systemImage: Icon.music)
         }
+    }
+
+    /// The loading state is the real row, built from a stand-in track, so nothing shifts when data arrives.
+    private var skeleton: some View {
+        trackRow(.placeholder(now: .now))
+            .skeleton(panelName: "Now Playing")
     }
 
     private var artworkSize: CGFloat {
