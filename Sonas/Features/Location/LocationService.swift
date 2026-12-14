@@ -81,21 +81,27 @@ final class LocationService: NSObject, LocationServiceProtocol {
     /// because creating the container would trap.
     private let cloudKitEnabled: Bool
 
+    /// False on Apple TV, which has no location services: it only reads the family's locations.
+    private let reportsOwnLocation: Bool
+
     var unavailableReason: LocationServiceError? {
         cloudKitEnabled ? nil : .cloudKitUnavailable
     }
 
     /// - Parameters:
+    ///   - reportsOwnLocation: Whether this device publishes its own location. Defaults to true except on Apple TV.
     ///   - store: Where locations are kept. Defaults to the private CloudKit database.
     ///   - geocode: Names a coordinate. Defaults to `CLGeocoder`.
     init(
         containerIdentifier: String = Constants.containerID,
         cloudKitEnabled: Bool = CloudKitAvailability.isEnabled(),
+        reportsOwnLocation: Bool = LocationService.deviceReportsLocation,
         store: (any FamilyRecordStoring)? = nil,
         config: AppConfiguration = .shared,
         geocode: @escaping @Sendable (CLLocation) async -> String? = LocationService.reverseGeocode
     ) {
         self.cloudKitEnabled = cloudKitEnabled
+        self.reportsOwnLocation = reportsOwnLocation
         self.store = store ?? CloudKitFamilyRecordStore(containerIdentifier: containerIdentifier)
         self.config = config
         self.geocode = geocode
@@ -118,10 +124,23 @@ final class LocationService: NSObject, LocationServiceProtocol {
             SonasLogger.location.info("LocationService: CloudKit disabled in this build; not publishing")
             return
         }
+        SonasLogger.location.info("LocationService: startPublishing")
+        if reportsOwnLocation { startLocationUpdates() }
+        listenForRemoteChanges()
+        await subscribe()
+        _ = try? await refresh()
+        // Announce this device when the panel opens, so a changed name or a long-still device shows
+        // up without waiting for the next move.
+        if reportsOwnLocation, let location = currentLocation {
+            await publish(location: location, force: true)
+        }
+    }
+
+    /// Asks for permission, or starts the location manager when it is already allowed. Apple TV has no
+    /// location services, so it never gets here.
+    private func startLocationUpdates() {
         #if !os(tvOS)
-            SonasLogger.location.info("LocationService: startPublishing")
-            let status = locationManager.authorizationStatus
-            switch status {
+            switch locationManager.authorizationStatus {
             case .notDetermined:
                 #if os(macOS)
                     locationManager.requestAlwaysAuthorization()
@@ -138,14 +157,14 @@ final class LocationService: NSObject, LocationServiceProtocol {
             default:
                 break
             }
-            listenForRemoteChanges()
-            await subscribe()
-            _ = try? await refresh()
-            // Announce this device when the panel opens, so a changed name or a long-still device shows
-            // up without waiting for the next move.
-            if let location = locationManager.location {
-                await publish(location: location, force: true)
-            }
+        #endif
+    }
+
+    private var currentLocation: CLLocation? {
+        #if os(tvOS)
+            nil
+        #else
+            locationManager.location
         #endif
     }
 
@@ -222,6 +241,14 @@ final class LocationService: NSObject, LocationServiceProtocol {
     }
 
     // MARK: - Geocoding
+
+    static var deviceReportsLocation: Bool {
+        #if os(tvOS)
+            false
+        #else
+            true
+        #endif
+    }
 
     @Sendable
     static func reverseGeocode(_ location: CLLocation) async -> String? {

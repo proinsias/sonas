@@ -165,6 +165,29 @@ struct FamilyLocationServiceTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func `given a device that cannot report its location then it still shows the family`() async {
+        let other = FamilyMember(
+            id: "member-other",
+            displayName: "Sam",
+            location: LocationSnapshot(coordinate: dublinCentre.coordinate, placeName: "Cork", recordedAt: .now)
+        )
+        let store = InMemoryFamilyRecordStore(others: [other])
+        let service = LocationService(
+            cloudKitEnabled: true,
+            reportsOwnLocation: false,
+            store: store,
+            config: makeConfig()
+        ) { _ in nil }
+        await service.startPublishing()
+
+        let members = await nextMembers(from: service)
+
+        #expect(members?.map(\.id) == ["member-other"])
+        #expect(await store.subscribeCount == 1)
+        #expect(await store.publishCount == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func `given a name in Settings then it is the published display name`() async throws {
         let service = makeService(store: InMemoryFamilyRecordStore(), config: makeConfig(userName: "Alice"))
         await service.startPublishing()
