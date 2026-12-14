@@ -37,6 +37,16 @@ struct CloudKitAvailabilityTests {
     }
 
     @Test
+    func `given CloudKit disabled when the panel refreshes then it keeps the iCloud unavailable state`() async {
+        let vm = LocationViewModel(service: LocationService(cloudKitEnabled: false))
+        await vm.start()
+
+        await vm.refresh()
+
+        #expect(vm.error?.title == "iCloud Unavailable")
+    }
+
+    @Test
     func `given CloudKit disabled when refreshing then throws cloudKitUnavailable`() async {
         let service = LocationService(cloudKitEnabled: false)
 

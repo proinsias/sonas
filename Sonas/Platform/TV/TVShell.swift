@@ -79,8 +79,8 @@ final class TVShell {
         writeTopShelfSnapshot()
     }
 
-    /// Keeps a wall-mounted display fresh: Now Playing every minute, calendar every 5 minutes.
-    /// (Weather and location refresh themselves via their view models.)
+    /// Keeps a wall-mounted display fresh: Now Playing and family locations every minute, calendar every 5 minutes.
+    /// (Weather refreshes itself via its view model.)
     func runRefreshLoop() async {
         var tick = 0
         while !Task.isCancelled {
@@ -90,6 +90,8 @@ final class TVShell {
                 await weatherVM.refresh()
             }
             await refreshNowPlaying()
+            // The Apple TV gets no CloudKit push, so it asks for the family's locations.
+            await locationVM.refresh()
             if tick.isMultiple(of: 5) {
                 await refreshCalendar()
                 writeTopShelfSnapshot()

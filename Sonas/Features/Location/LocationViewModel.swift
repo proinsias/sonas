@@ -121,6 +121,8 @@ final class LocationViewModel {
     }
 
     func refresh() async {
+        // A build that cannot run the service keeps showing why, instead of a retryable error.
+        guard service.unavailableReason == nil else { return }
         do {
             _ = try await service.refresh()
         } catch {
