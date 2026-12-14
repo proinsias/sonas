@@ -573,7 +573,9 @@ Apple intends glass for the **controls and navigation layer floating over conten
   red symbol. Also the undo toast from Step 3.2.
 - The photo caption scrim on TV (`TVSlideshowPanelView.swift`) and in the full-screen photo viewer.
 - The TV theme and unit chips (`TVChipButtonStyle` in `TVComponents.swift`): `.buttonStyle(.glass)`.
-- On 26, `sonasProminentButton()` can switch to `.glassProminent` with the amber tint; check label contrast.
+- On 26, `sonasProminentButton()` could switch to `.glassProminent` with the amber tint. **Decided 2026-12-14: keep
+  `.borderedProminent`.** The solid fill has an asserted 4.5:1 label contrast; a glass tint moves with the backdrop, so
+  no test could assert it.
 
 Wrap each in a helper in `Surfaces.swift`, for example `func sonasGlassCapsule() -> some View`, which uses `glassEffect`
 on 26 and the existing material or fill before, so views stay free of `#available` branches.
@@ -622,20 +624,21 @@ Ask before committing to these. Each has a recommended default.
 
 <!-- editorconfig-checker-disable -->
 
-| Decision                        | Step | Recommended default                                                                  |
-| ------------------------------- | ---- | ------------------------------------------------------------------------------------ |
-| Spotify Jam                     | 2.1  | Hide it everywhere until a real join link exists; optionally show "Now Playing".     |
-| Share home location via iCloud  | 2.2  | Yes, through `NSUbiquitousKeyValueStore`, so the TV needn't be set up separately.    |
-| Family sharing across Apple IDs | 2.3  | Specify as its own feature (005) with `/speckit-specify`; not part of this handoff.  |
-| Section names                   | 3.1  | "Family" and "Calendar" everywhere; Jam/Now Playing per decision 2.1.                |
-| Mac Settings                    | 3.3  | A standard Settings window (⌘,); sidebar entry on iPad only.                         |
-| Mac windows                     | 3.3  | A single `Window` scene.                                                             |
-| Watch first page                | 3.5  | Weather and next event first; small or no clock.                                     |
-| Section tint hues               | 4    | Keep the current six (they pass contrast); tints on the dashboard, optional sidebar. |
-| Mac detail background           | 4.2  | Show navy and system background side by side; the user picks.                        |
-| Hero contents on iPad and Mac   | 4.2  | Time, weather and the next event.                                                    |
-| TV focus                        | 5.3  | Decide from the recording: custom amber ring versus system `.card`.                  |
-| Icon direction                  | 6    | Show two or three concepts before building the layered file.                         |
+| Decision                        | Step | Recommended default                                                                    |
+| ------------------------------- | ---- | -------------------------------------------------------------------------------------- |
+| Spotify Jam                     | 2.1  | Hide it everywhere until a real join link exists; optionally show "Now Playing".       |
+| Share home location via iCloud  | 2.2  | Yes, through `NSUbiquitousKeyValueStore`, so the TV needn't be set up separately.      |
+| Family sharing across Apple IDs | 2.3  | Specify as its own feature (005) with `/speckit-specify`; not part of this handoff.    |
+| Section names                   | 3.1  | "Family" and "Calendar" everywhere; Jam/Now Playing per decision 2.1.                  |
+| Mac Settings                    | 3.3  | A standard Settings window (⌘,); sidebar entry on iPad only.                           |
+| Mac windows                     | 3.3  | A single `Window` scene.                                                               |
+| Watch first page                | 3.5  | Weather and next event first; small or no clock.                                       |
+| Section tint hues               | 4    | Keep the current six (they pass contrast); tints on the dashboard, optional sidebar.   |
+| Mac detail background           | 4.2  | Show navy and system background side by side; the user picks.                          |
+| Hero contents on iPad and Mac   | 4.2  | Time, weather and the next event.                                                      |
+| TV focus                        | 5.3  | Decide from the recording: custom amber ring versus system `.card`.                    |
+| Icon direction                  | 6    | Show two or three concepts before building the layered file.                           |
+| Prominent button glass          | 5.2  | Keep `.borderedProminent` (decided 2026-12-14): glass makes label contrast untestable. |
 
 <!-- editorconfig-checker-enable -->
 
