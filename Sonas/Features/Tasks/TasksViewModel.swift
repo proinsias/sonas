@@ -18,6 +18,8 @@ final class TasksViewModel {
     private(set) var error: PanelError?
     private(set) var completionErrorToast: String?
     private(set) var lastUpdated: Date?
+    /// The project tab chosen on the panel; nil is the "All" tab. Not saved between launches.
+    private(set) var selectedProject: String?
     /// True while cached tasks are shown because the last live fetch failed (drives the
     /// panel's offline badge). Mirrors `WeatherViewModel.liveDataFailed`.
     private(set) var liveDataFailed: Bool = false
@@ -30,6 +32,7 @@ final class TasksViewModel {
     private let refreshInterval: TimeInterval
     private let undoWindow: Duration
     private var pendingToken = 0
+    private var projectsLoad: Task<Void, Never>?
 
     private(set) var isConnected: Bool
     private(set) var availableProjects: [TaskProject] = []
@@ -167,28 +170,16 @@ final class TasksViewModel {
         if !projectOrder.contains(task.projectName) { projectOrder.append(task.projectName) }
     }
 
+    /// Switches the panel to one project's tasks, or back to all of them with nil.
+    func selectProject(_ project: String?) {
+        selectedProject = project
+    }
+
     func dismissToast() {
         completionErrorToast = nil
     }
 
     // MARK: - Display
-
-    /// Project names that have tasks, in Todoist's order.
-    var orderedProjects: [String] {
-        projectOrder.filter { tasksByProject[$0] != nil }
-    }
-
-    /// The tasks in display order, capped at `limit` when given; `hidden` counts what the cap left out.
-    func sections(limit: Int? = nil) -> (sections: [TaskSection], hidden: Int) {
-        var remaining = limit ?? .max
-        var result: [TaskSection] = []
-        for project in orderedProjects where remaining > 0 {
-            let tasks = Array((tasksByProject[project] ?? []).prefix(remaining))
-            remaining -= tasks.count
-            result.append(TaskSection(project: project, tasks: tasks))
-        }
-        return (result, max(0, orderedTasks.count - result.reduce(0) { $0 + $1.tasks.count }))
-    }
 
     // MARK: - Private
 
@@ -203,7 +194,22 @@ final class TasksViewModel {
         projectOrder = tasks.map(\.projectName).filter { seen.insert($0).inserted }
     }
 
+    /// Loads the project list once at a time. The Tasks panel and Settings both ask for it when they appear,
+    /// and a load that ran inside the caller's own task failed whenever that view went away mid-request.
+    /// Running it as its own task lets later callers wait for the same load, and a cancelled caller
+    /// leaves it running.
     private func loadProjects() async {
+        if let projectsLoad {
+            await projectsLoad.value
+            return
+        }
+        let load = Task { await self.fetchProjectList() }
+        projectsLoad = load
+        await load.value
+        projectsLoad = nil
+    }
+
+    private func fetchProjectList() async {
         isLoadingProjects = true
         projectsLoadFailed = false
         do {

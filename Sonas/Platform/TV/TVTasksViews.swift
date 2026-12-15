@@ -138,7 +138,8 @@ struct TVTasksDetailView: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Layout.spacingL) {
-                    ForEach(vm.orderedProjects, id: \.self) { project in
+                    if vm.showsProjectTabs { projectTabs }
+                    ForEach(vm.visibleProjects, id: \.self) { project in
                         VStack(alignment: .leading, spacing: Layout.spacingS) {
                             Text(project)
                                 .font(.headline)
@@ -160,6 +161,28 @@ struct TVTasksDetailView: View {
                 .animation(reduceMotion ? nil : .snappy, value: vm.flattenedTasks.map(\.id))
             }
         }
+    }
+}
+
+extension TVTasksDetailView {
+    /// One focusable tab per project, after "All".
+    private var projectTabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Layout.spacingM) {
+                tab("All", project: nil)
+                ForEach(vm.orderedProjects, id: \.self) { tab($0, project: $0) }
+            }
+            .padding(.vertical, Layout.spacingS)
+        }
+    }
+
+    private func tab(_ title: String, project: String?) -> some View {
+        let isSelected = vm.activeProject == project
+        return Button(title) { vm.selectProject(project) }
+            .buttonBorderShape(.capsule)
+            .tint(isSelected ? Color.accent : nil)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityInfo(title, hint: "Shows tasks from \(project ?? "all projects")")
     }
 }
 

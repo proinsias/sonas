@@ -7,13 +7,15 @@ struct TasksPanelView: View {
     @Environment(\.panelDensity) private var density
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Tasks shown on a dashboard card; the detail screen shows all of them.
-    private static let compactLimit = 4
-
     var body: some View {
         PanelView(title: "Tasks", icon: Icon.tasks, tint: AppSection.tasks.tint, lastUpdated: viewModel.lastUpdated) {
-            content
-                .panelContentFrame(expandedScale: 2.6)
+            // The tabs sit above the fixed-height content frame: inside it, the dashboard card's clipping
+            // cuts off the top of the content, and the tabs with it.
+            VStack(alignment: .leading, spacing: 8) {
+                if viewModel.isConnected, viewModel.error == nil { projectTabs }
+                content
+                    .panelContentFrame(expandedScale: 2.6)
+            }
         }
         .task { await viewModel.start() }
         .onDisappear { viewModel.stop() }
@@ -74,18 +76,22 @@ struct TasksPanelView: View {
                 sectionStack(viewModel.sections())
             }
         } else {
-            // A card on the dashboard: a short list, not a scroll view inside the dashboard's scroll view.
-            let shown = viewModel.sections(limit: Self.compactLimit)
-            VStack(alignment: .leading, spacing: 8) {
-                sectionStack(shown)
-                if shown.hidden > 0 {
-                    Text("+\(shown.hidden) more")
-                        .font(.caption)
-                        .foregroundStyle(Color.secondaryLabel)
-                        .numericTransition(value: shown.hidden)
-                        .accessibilityLabel("\(shown.hidden) more tasks")
-                }
+            // A card on the dashboard has a fixed height, so a long list scrolls inside it.
+            ScrollView {
+                sectionStack(viewModel.sections())
             }
+        }
+    }
+
+    /// One tab per project, after "All". Hidden when there is only one project to show.
+    @ViewBuilder
+    private var projectTabs: some View {
+        if viewModel.showsProjectTabs {
+            ProjectTabBar(
+                projects: viewModel.orderedProjects,
+                selected: viewModel.activeProject,
+                select: viewModel.selectProject
+            )
         }
     }
 
@@ -126,9 +132,63 @@ struct TasksPanelView: View {
     }
 }
 
+// MARK: - ProjectTabBar
+
+private struct ProjectTabBar: View {
+    let projects: [String]
+    let selected: String?
+    let select: (String?) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                tab("All", project: nil)
+                ForEach(projects, id: \.self) { tab($0, project: $0) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Projects")
+    }
+
+    @ViewBuilder
+    private func tab(_ title: String, project: String?) -> some View {
+        let isSelected = selected == project
+        Button { select(project) } label: {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+        }
+        .modifier(TabButtonStyle(isSelected: isSelected))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityInfo(title, hint: "Shows tasks from \(project ?? "all projects")")
+    }
+}
+
+/// The chosen tab is the filled amber capsule, the others the tinted secondary one.
+private struct TabButtonStyle: ViewModifier {
+    let isSelected: Bool
+
+    func body(content: Content) -> some View {
+        if isSelected {
+            content.sonasProminentButton().controlSize(.small)
+        } else {
+            content.sonasSecondaryButton().controlSize(.small)
+        }
+    }
+}
+
 // MARK: - TaskRow
 
 private struct TaskRow: View {
+    /// 44 pt is the minimum touch target; a pointer needs far less, so Mac rows sit closer together.
+    private static let completeButtonSize: CGFloat = {
+        #if os(macOS)
+            28
+        #else
+            44
+        #endif
+    }()
+
     let task: TodoTask
     let onComplete: () -> Void
 
@@ -138,9 +198,10 @@ private struct TaskRow: View {
                 Image(systemName: task.isCompleting ? "circle.dashed" : Icon.incomplete)
                     .font(.title3)
                     .foregroundStyle(Color.accent)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: Self.completeButtonSize, minHeight: Self.completeButtonSize)
                     .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .disabled(task.isCompleting)
             .accessibilityInfo("Mark '\(task.content)' complete", hint: "Removes task from the list")
 
