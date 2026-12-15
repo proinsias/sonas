@@ -20,6 +20,7 @@ uvx --from md-toc md_toc --in-place github -- README.md
   - [Developer Guides](#developer-guides)
     - [Running tests](#running-tests)
   - [Per-family data isolation](#per-family-data-isolation)
+  - [Privacy](#privacy)
   - [Use of speckit](#use-of-speckit)
   - [What to build next](#what-to-build-next)
     - [iOS Support](#ios-support)
@@ -150,6 +151,11 @@ There is no `tests-unit-tv`: all shared business logic is exercised by `tests-un
 
 There is no shared backend. All data lives either on Apple's infrastructure (CloudKit, iCloud) or in third-party
 services under the user's own account. No other fork or family can read or write to your CloudKit container.
+
+## Privacy
+
+Sonas has no backend and contains no analytics or tracking. See the [Privacy Policy](PRIVACY.md) for what data each
+integration uses and how to remove it.
 
 ## Use of speckit
 
