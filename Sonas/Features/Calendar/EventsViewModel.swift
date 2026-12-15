@@ -13,6 +13,11 @@ final class EventsViewModel {
     private(set) var error: PanelError?
     private(set) var isGoogleConnected: Bool
     private(set) var needsGoogleReconnect: Bool = false
+    /// When the events on screen were last fetched successfully.
+    private(set) var lastUpdated: Date?
+    /// True while the events shown are from an earlier fetch because the latest one failed
+    /// (drives the panel's offline badge). Mirrors `TasksViewModel.liveDataFailed`.
+    private(set) var liveDataFailed: Bool = false
 
     // MARK: Dependencies
 
@@ -34,6 +39,8 @@ final class EventsViewModel {
         error = nil
         do {
             events = try await service.fetchUpcomingEvents(hours: 48)
+            lastUpdated = Date()
+            liveDataFailed = false
             // The Mac menu bar popover reads its next event from the cache.
             try? await cache.saveEvents(events)
             isGoogleConnected = service.isGoogleConnected
@@ -51,12 +58,17 @@ final class EventsViewModel {
             #endif
         } catch CalendarServiceError.eventKitPermissionDenied {
             error = .permissionDenied
+            liveDataFailed = false
         } catch {
-            self.error = PanelError(
-                title: "Calendar Unavailable",
-                message: error.localizedDescription,
-                isRetryable: true,
-            )
+            if events.isEmpty {
+                self.error = PanelError(
+                    title: "Calendar Unavailable",
+                    message: error.localizedDescription,
+                    isRetryable: true,
+                )
+            }
+            // With events already on screen, keep them and let the panel say the refresh failed.
+            liveDataFailed = !events.isEmpty
         }
         hasLoaded = true
         isLoading = false
@@ -64,6 +76,16 @@ final class EventsViewModel {
 
     func refresh() async {
         await load()
+    }
+
+    /// Loads now and then every `interval` until the calling task is cancelled (attach it with `.task`, so
+    /// leaving the screen stops it and coming back never starts a second loop). Matches the Apple TV's
+    /// five-minute calendar refresh.
+    func run(every interval: Duration = .seconds(5 * 60)) async {
+        while !Task.isCancelled {
+            await refresh()
+            try? await Task.sleep(for: interval)
+        }
     }
 
     func disconnectGoogle() async {

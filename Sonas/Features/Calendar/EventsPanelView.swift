@@ -10,7 +10,7 @@ struct EventsPanelView: View {
         PanelView(title: "Calendar", icon: Icon.calendar, tint: AppSection.calendar.tint) {
             content
         }
-        .task { await viewModel.load() }
+        .task { await viewModel.run() }
     }
 
     @ViewBuilder
@@ -27,6 +27,9 @@ struct EventsPanelView: View {
             emptyState
         } else {
             eventList
+                .staleDataBadge(isStale: viewModel.liveDataFailed, lastUpdated: viewModel.lastUpdated) {
+                    Task { await viewModel.refresh() }
+                }
         }
     }
 
