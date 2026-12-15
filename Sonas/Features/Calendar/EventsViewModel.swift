@@ -22,6 +22,7 @@ final class EventsViewModel {
     // MARK: Dependencies
 
     private var hasLoaded = false
+    private var loadTask: Task<Void, Never>?
     private let service: any CalendarServiceProtocol
     private let cache: CacheServiceProtocol
 
@@ -33,7 +34,22 @@ final class EventsViewModel {
 
     // MARK: - Data loading
 
+    /// Loads the events once at a time. The dashboard card and the Calendar screen both load when they appear,
+    /// and a load that ran inside the caller's own task failed whenever that view went away mid-request (the
+    /// window changing size or opening full screen does this). Running it as its own task lets later callers
+    /// wait for the same load, and a cancelled caller leaves it running.
     func load() async {
+        if let loadTask {
+            await loadTask.value
+            return
+        }
+        let task = Task { await self.performLoad() }
+        loadTask = task
+        await task.value
+        loadTask = nil
+    }
+
+    private func performLoad() async {
         // Only the first load shows the skeleton; a refresh keeps the events on screen.
         if !hasLoaded { isLoading = true }
         error = nil

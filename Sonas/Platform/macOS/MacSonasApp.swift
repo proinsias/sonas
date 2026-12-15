@@ -27,6 +27,7 @@ struct MacSonasApp: App {
                 .sonasAppearance()
                 .environment(menuBarState)
                 .accessibilityIdentifier("main")
+                .fullScreenOnLaunch()
                 .onOpenURL { url in
                     // Google OAuth redirect (com.googleusercontent.apps.* scheme)
                     GIDSignIn.sharedInstance.handle(url)
