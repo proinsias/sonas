@@ -123,6 +123,7 @@ struct SonasShell: View {
         ScrollView {
             content()
                 .environment(\.panelDensity, .expanded)
+                .environment(\.panelResizeKey, "detail.\(section.title)")
                 .frame(maxWidth: 820)
                 .frame(maxWidth: .infinity)
                 .padding(Layout.spacingL)

@@ -135,6 +135,7 @@ struct DashboardView: View {
                             VStack(spacing: Self.gridSpacing) {
                                 ForEach(gridColumns[index], id: \.self) { panel in
                                     widePanel(panel)
+                                        .environment(\.panelResizeKey, "dashboard.\(panel)")
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .top)
@@ -234,6 +235,7 @@ struct DashboardView: View {
                 }
             }
             .environment(\.panelDensity, .expanded)
+            .environment(\.panelResizeKey, "detail.\(section.title)")
             .padding(16)
         }
         .navigationTitle(section.title)

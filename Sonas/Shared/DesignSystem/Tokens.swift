@@ -63,20 +63,25 @@ extension EnvironmentValues {
 private struct PanelContentHeight: ViewModifier {
     @ScaledMetric(relativeTo: .body) private var height = Layout.panelContentHeight
     @Environment(\.panelDensity) private var density
+    @Environment(\.panelHasCustomHeight) private var hasCustomHeight
     let expandedScale: CGFloat?
 
     func body(content: Content) -> some View {
         switch (density, expandedScale) {
         case let (.expanded, scale?):
             content
-                .frame(maxWidth: .infinity, minHeight: height * scale, maxHeight: height * scale)
+                .frame(
+                    maxWidth: .infinity,
+                    minHeight: height * scale,
+                    maxHeight: hasCustomHeight ? .infinity : height * scale
+                )
                 .clipped()
         case (.expanded, nil):
             content
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
         case (.compact, _):
             content
-                .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+                .frame(maxWidth: .infinity, minHeight: height, maxHeight: hasCustomHeight ? .infinity : height)
                 .clipped()
         }
     }

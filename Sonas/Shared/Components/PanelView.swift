@@ -38,6 +38,7 @@ struct PanelView<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.panelAccessory) private var accessory
     @Environment(\.panelCardLink) private var panelCardLink
+    @Environment(\.panelResizeKey) private var resizeKey
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
@@ -62,6 +63,7 @@ struct PanelView<Content: View>: View {
                 .padding(.top, Layout.spacingXS)
                 .padding(.bottom, Layout.panelPadding)
         }
+        .panelResizable(key: resizeKey)
         .background { cardLink }
         .sonasCard()
         // No hover effect: most panels are not themselves tappable, and a pointer highlight on a
