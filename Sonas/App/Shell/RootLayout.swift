@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - RootLayout
 
 /// Which navigation container `SonasRootView` shows.
-enum RootLayout: Equatable {
+enum RootLayout: Hashable {
     /// Sidebar of sections plus a detail column (`SonasShell`): full-screen iPad and Mac.
     case split
     /// One `NavigationStack` with the dashboard at its root (`DashboardView`): iPhone in either

@@ -122,7 +122,7 @@ struct SonasRootView: View {
                 )
             }
         }
-        .environment(\.openSonasSettings) { openSettings() }
+        .environment(\.openSonasSettings, OpenSettingsAction(id: layout) { openSettings() })
         // Settings has its own window on the Mac, so the dashboard window never selects it. This covers a
         // selection saved before that, and the shell's own handler for the Settings request.
         .onChange(of: selectedSection, initial: true) { _, section in

@@ -21,8 +21,8 @@ enum WeatherServiceError: LocalizedError {
         switch self {
         case .locationNotConfigured:
             "Set your home location in Settings to view weather."
-        case let .weatherKitUnavailable(err):
-            "Weather service unavailable: \(err.localizedDescription)"
+        case .weatherKitUnavailable:
+            "Weather service is unavailable"
         case .aqiFetchFailed:
             nil // Non-fatal — weather still shown without AQI
         }
