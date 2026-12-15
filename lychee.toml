@@ -16,6 +16,7 @@ exclude = [
 exclude_path = [
     "\\.swift$",      # skip .swift extensions
     "(^|/)lychee\\.toml$", # its exclude regexes look like URLs to the extractor
+    "(^|/)Package\\.resolved$", # SwiftPM lockfile, its .git clone URLs are not links
 ]
 
 exclude_loopback = true

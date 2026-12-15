@@ -27,9 +27,8 @@ settings:
     CURRENT_PROJECT_VERSION: '1'
     DEVELOPMENT_TEAM: 'YOUR_TEAM_ID' # Replace with your 10-character Apple Developer Team ID
 packages:
-  GoogleSignIn:
-    url: https://github.com/google/GoogleSignIn-iOS
-    exactVersion: "7.1.0"
+  SonasDependencies:
+    path: Packages/SonasDependencies
 targets:
   # ─── Main iOS App ────────────────────────────────────────────────────────────
   Sonas:
@@ -119,7 +118,7 @@ targets:
     #       entitlement). Without it, family locations stay off instead of crashing; see
     #       Sonas/Features/Location/CloudKitAvailability.swift.
     dependencies:
-      - package: GoogleSignIn
+      - package: SonasDependencies
       # Embeds the watch app (and, through it, the complications extension) in the iOS app, so it
       # installs on the paired watch together with the iPhone app.
       - target: WatchSonas
@@ -423,7 +422,7 @@ targets:
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
-      - package: GoogleSignIn
+      - package: SonasDependencies
   # ─── macOS UI Tests ───────────────────────────────────────────────────────────
   MacSonasUITests:
     type: bundle.ui-testing

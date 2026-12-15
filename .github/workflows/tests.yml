@@ -90,6 +90,16 @@ jobs:
             "INSERT OR REPLACE INTO access ($COLS) VALUES $ROW_TOOL,$ROW_APP,$ROW_TESTS;"
       - name: Run UI tests
         run: mise run tests-ui-mac
+      # Xcode reports only "Launchd job spawn failed"; the cause is in the signature and system log.
+      - name: Diagnose Mac app launch failure
+        if: failure()
+        run: |
+          APP=".build/DerivedData/ui-mac/Build/Products/Debug/MacSonas.app"
+          codesign --verify --deep --strict --verbose=4 "$APP" || true
+          codesign -dvvv --entitlements - "$APP" || true
+          PRED='process IN {"amfid","taskgated","launchd","runningboardd"}'
+          PRED+=' OR eventMessage CONTAINS "MacSonas"'
+          sudo log show --last 15m --style compact --predicate "$PRED" | tail -150 || true
 
   ui-tv:
     name: UI Tests (tvOS Simulator)

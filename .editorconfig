@@ -79,6 +79,10 @@ indent_size = 1
 [*.pbxproj]
 max_line_length = off
 
+# SwiftPM writes this lockfile with 2-space indent
+[Package.resolved]
+indent_size = 2
+
 # Exclude auto-generated or Claude-specific directories from linting
 [{.claude/**,.gemini/**,.specify/**}]
 max_line_length = off

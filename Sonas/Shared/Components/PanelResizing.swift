@@ -14,10 +14,10 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Adds the bottom-edge drag handle when `panelResizeKey` is set. Apple TV has no pointer or drag.
+    /// Adds the bottom-edge drag handle when `panelResizeKey` is set. Apple TV and Apple Watch have no pointer or drag.
     @ViewBuilder
     func panelResizable(key: String?) -> some View {
-        #if os(tvOS)
+        #if os(tvOS) || os(watchOS)
             self
         #else
             if let key { modifier(PanelResize(key: key)) } else { self }
@@ -25,7 +25,7 @@ extension View {
     }
 }
 
-#if !os(tvOS)
+#if !os(tvOS) && !os(watchOS)
 
     // MARK: - PanelResize
 

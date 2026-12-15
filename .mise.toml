@@ -228,7 +228,7 @@ prettier = "latest"
 ripsecrets = "latest"
 shellcheck = "latest"
 shfmt = "latest"
-swiftformat = { version = "latest", no_app = "true", rename_exe = "swiftformat" }
+swiftformat = { version = "0.61.1", no_app = "true", rename_exe = "swiftformat" }
 swiftlint = "latest"
 xcodegen = "latest"
 yamllint = "latest"
