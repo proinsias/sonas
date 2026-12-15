@@ -1,3 +1,4 @@
+@preconcurrency import GoogleSignIn
 import SwiftUI
 import UserNotifications
 
@@ -26,6 +27,10 @@ struct MacSonasApp: App {
                 .sonasAppearance()
                 .environment(menuBarState)
                 .accessibilityIdentifier("main")
+                .onOpenURL { url in
+                    // Google OAuth redirect (com.googleusercontent.apps.* scheme)
+                    GIDSignIn.sharedInstance.handle(url)
+                }
         }
         .defaultSize(width: 1200, height: 800)
         .windowResizability(.contentMinSize)

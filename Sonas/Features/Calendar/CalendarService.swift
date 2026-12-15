@@ -132,63 +132,6 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
     }
 }
 
-// MARK: - Google Calendar REST response types
-
-private struct GoogleCalendarResponse: Decodable {
-    let items: [GoogleCalendarItem]
-}
-
-private struct GoogleCalendarItem: Decodable {
-    let id: String?
-    let summary: String?
-    let start: GoogleCalendarDateTime?
-    let end: GoogleCalendarDateTime?
-    let attendees: [GoogleCalendarAttendee]?
-
-    struct GoogleCalendarDateTime: Decodable {
-        let dateTime: String?
-        let date: String?
-    }
-
-    struct GoogleCalendarAttendee: Decodable {
-        let displayName: String?
-        let email: String?
-    }
-
-    func toCalendarEvent() -> CalendarEvent {
-        let isoFormatter = ISO8601DateFormatter()
-        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd"
-
-        let startDate: Date = {
-            if let dateTime = start?.dateTime { return isoFormatter.date(from: dateTime) ?? .now }
-            if let date = start?.date { return dateFormatter.date(from: date) ?? .now }
-            return .now
-        }()
-        let endDate: Date = {
-            if let dateTime = end?.dateTime { return isoFormatter.date(from: dateTime) ?? startDate }
-            if let date = end?.date { return dateFormatter.date(from: date) ?? startDate }
-            return startDate
-        }()
-        let isAllDay = start?.dateTime == nil
-
-        let names = (attendees ?? []).compactMap { $0.displayName ?? $0.email }
-
-        return CalendarEvent(
-            id: id ?? UUID().uuidString,
-            title: summary ?? "(No title)",
-            startDate: startDate,
-            endDate: endDate,
-            isAllDay: isAllDay,
-            calendarName: "Google Calendar",
-            source: .google,
-            attendees: names,
-            calendarColorHex: nil,
-        )
-    }
-}
-
 // MARK: - CalendarService (T033)
 
 #if !os(tvOS)
@@ -211,11 +154,23 @@ private struct GoogleCalendarItem: Decodable {
             let now = Date.now
             let end = now.addingTimeInterval(TimeInterval(hours) * 3600)
             #if !os(tvOS)
-                async let iCloudEvents = fetchEventKitEvents(from: now, to: end)
+                async let iCloudEvents = eventKitOutcome(from: now, to: end)
             #endif
             async let googleEvents = fetchGoogleEvents(from: now, to: end)
             #if !os(tvOS)
-                let (ical, gcal) = try await (iCloudEvents, googleEvents)
+                let gcal = try await googleEvents
+                let ical: [CalendarEvent]
+                switch await iCloudEvents {
+                case let .success(events):
+                    ical = events
+                case let .failure(error):
+                    // Without calendar permission the Google events are still worth showing; only a
+                    // user with no connected Google account gets the permission error.
+                    guard isGoogleConnected, case CalendarServiceError.eventKitPermissionDenied = error else {
+                        throw error
+                    }
+                    ical = []
+                }
                 let merged = deduplicated(ical + gcal)
             #else
                 let gcal = try await googleEvents
@@ -281,6 +236,14 @@ private struct GoogleCalendarItem: Decodable {
         }
 
         // MARK: - Private
+
+        private func eventKitOutcome(from start: Date, to end: Date) async -> Result<[CalendarEvent], Error> {
+            do {
+                return try await .success(fetchEventKitEvents(from: start, to: end))
+            } catch {
+                return .failure(error)
+            }
+        }
 
         private func fetchEventKitEvents(from start: Date, to end: Date) async throws -> [CalendarEvent] {
             let granted = try await eventStore.requestFullAccessToEvents()

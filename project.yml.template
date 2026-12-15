@@ -56,11 +56,12 @@ targets:
           'Sonas updates your location in the background so family members always see where you are.'
         # Photo permissions
         NSPhotoLibraryUsageDescription: 'Sonas reads your iCloud Shared Album to display family photos.'
-        # Google Sign-In — replace with the OAuth 2.0 Client ID from console.cloud.google.com
+        NSCalendarsFullAccessUsageDescription: 'Sonas shows your upcoming events from the calendars on this device.'
         # Shared keychain access group (iOS + tvOS + macOS must use the same value).
         # Lets a Todoist token / Google refresh token saved on the iPhone sync to the Apple TV
         # through iCloud Keychain. See Sonas/Shared/Security/SharedKeychain.swift.
         SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
+        # Google Sign-In — replace with the OAuth 2.0 Client ID from console.cloud.google.com
         GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
         # Spotify — replace with your Spotify Client ID from developer.spotify.com/dashboard, and
         # register the redirect URI sonas-spotify://callback for it (see SpotifyConfig).
@@ -281,6 +282,7 @@ targets:
       - path: Sonas/App/AppearanceMode.swift
       - path: Sonas/Platform/TV/TVSlideshowPanelView.swift
       - path: Sonas/Features/Calendar/CalendarService.swift
+      - path: Sonas/Features/Calendar/GoogleCalendarResponse.swift
       - path: Sonas/Features/Weather
         excludes:
           - 'WeatherPanelView.swift'
@@ -398,11 +400,16 @@ targets:
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
         NSLocationWhenInUseUsageDescription: 'Sonas shows your family members on a map.'
         NSPhotoLibraryUsageDescription: 'Sonas reads your iCloud Shared Album to display family photos.'
+        NSCalendarsFullAccessUsageDescription: 'Sonas shows your upcoming events from the calendars on this device.'
         GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
         SPTClientID: 'YOUR_SPOTIFY_CLIENT_ID'
         SonasKeychainGroup: '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
         LSApplicationCategoryType: 'public.app-category.lifestyle'
         LSUIElement: false
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              # Replace YOUR_GOOGLE_CLIENT_ID with the client ID from console.cloud.google.com
+              - 'com.googleusercontent.apps.YOUR_GOOGLE_CLIENT_ID'
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.mac
@@ -410,6 +417,9 @@ targets:
     entitlements:
       path: MacSonas/MacSonas.entitlements
       properties:
+        # Hardened runtime blocks PhotoKit without this, so macOS never prompts or lists the app.
+        com.apple.security.personal-information.photos-library: true
+        com.apple.security.personal-information.calendars: true
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:

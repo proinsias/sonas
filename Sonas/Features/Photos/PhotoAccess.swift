@@ -31,7 +31,12 @@ final class PhotoAccess {
     /// Returns whether Photos access is granted (full or limited), prompting at most once.
     func ensureAccess() async -> Bool {
         let status = currentStatus()
-        if status != .notDetermined { return Self.isGranted(status) }
+        if status != .notDetermined {
+            if !Self.isGranted(status) {
+                SonasLogger.photos.error("PhotoAccess: status is \(status.rawValue) (1 restricted, 2 denied)")
+            }
+            return Self.isGranted(status)
+        }
 
         let task = inFlight ?? Task { await requestStatus() }
         inFlight = task
