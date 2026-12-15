@@ -17,7 +17,7 @@ options:
     watchOS: '11.0'
     tvOS: '18.0'
     macOS: '15.0'
-  xcodeVersion: '16'
+  xcodeVersion: '27.2'
   createIntermediateGroups: true
   groupSortPosition: top
 settings:
