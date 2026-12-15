@@ -6,7 +6,8 @@ import Foundation
 /// The Spotify app registration Sonas signs in with.
 ///
 /// Sign-in uses the Authorization Code with PKCE flow, which needs no client secret, so the
-/// iPhone, iPad, Mac and Apple TV apps all use the same client ID from Info.plist (`SPTClientID`).
+/// iPhone, iPad, Mac and Apple TV apps all use the same client ID: the one entered in Settings
+/// (shared through iCloud Keychain, see `SpotifyClientIDStore`), else the one in Info.plist (`SPTClientID`).
 /// Register `redirectURI` for that client in the Spotify developer dashboard.
 /// https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow
 struct SpotifyConfig: Equatable {
@@ -28,16 +29,25 @@ struct SpotifyConfig: Equatable {
         self.clientID = clientID
     }
 
-    /// The configuration in this app's Info.plist, if it has a real client ID.
+    /// The client ID entered in Settings wins over the one built into Info.plist, so a user can set up
+    /// Spotify without rebuilding the app. Nil when neither is a real client ID.
+    static func resolve(stored: String?, bundled: String?) -> SpotifyConfig? {
+        SpotifyConfig(clientID: stored) ?? SpotifyConfig(clientID: bundled)
+    }
+
+    /// The configuration this app signs in with right now.
     static var current: SpotifyConfig? {
-        SpotifyConfig(clientID: Bundle.main.object(forInfoDictionaryKey: "SPTClientID") as? String)
+        resolve(
+            stored: SpotifyClientIDStore.clientID,
+            bundled: Bundle.main.object(forInfoDictionaryKey: "SPTClientID") as? String
+        )
     }
 }
 
 // MARK: - SpotifyError
 
 enum SpotifyError: LocalizedError, Equatable {
-    /// `SPTClientID` is missing from Info.plist or still a placeholder.
+    /// No real Spotify client ID is saved in Settings or set as `SPTClientID` in Info.plist.
     case notConfigured
     /// No refresh token is stored: nobody has connected Spotify on this Apple ID yet.
     case notConnected
@@ -51,7 +61,7 @@ enum SpotifyError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured: "Spotify isn't set up: add a Spotify client ID to Sonas's Info.plist."
+        case .notConfigured: "Spotify isn't set up: enter a Spotify client ID in Sonas's Settings."
         case .notConnected: "Spotify isn't connected."
         case .revoked: "Spotify access has expired. Connect Spotify again in Settings."
         case .denied: "Spotify access was declined."
@@ -77,6 +87,25 @@ enum SpotifyCredentialStore {
     /// keychain item isn't re-synced on every refresh.
     static func save(refreshToken newValue: String?) {
         guard newValue != refreshToken else { return }
+        SharedKeychain.save(newValue, service: service)
+    }
+}
+
+// MARK: - SpotifyClientIDStore
+
+/// Holds the Spotify client ID entered in Settings in the shared, iCloud-synchronizable keychain, so
+/// it only has to be typed once per Apple ID. A client ID is public, but the keychain is what already
+/// syncs between the iPhone, iPad, Mac and Apple TV apps.
+enum SpotifyClientIDStore {
+    static let service = "sonas.spotify.clientID"
+
+    static var clientID: String? {
+        SharedKeychain.load(service: service)
+    }
+
+    /// Stores (or, with `nil`, removes) the client ID, skipping unchanged writes.
+    static func save(clientID newValue: String?) {
+        guard newValue != clientID else { return }
         SharedKeychain.save(newValue, service: service)
     }
 }

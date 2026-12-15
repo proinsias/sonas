@@ -20,10 +20,9 @@ final class NowPlayingViewModel {
     /// Why the last attempt to share a Jam link was refused; cleared by the next successful one.
     private(set) var jamLinkMessage: String?
 
-    /// False when the app has no Spotify client ID: show setup help, not a Connect button.
-    var isConfigured: Bool {
-        service.isConfigured
-    }
+    /// False when the app has no Spotify client ID: show setup help, not a Connect button. Read from the
+    /// service again on each `refresh()`, since the ID can be saved in Settings or arrive from another device.
+    private(set) var isConfigured: Bool
 
     private let service: any NowPlayingServiceProtocol
     private let jamLinks: any JamLinkStoring
@@ -39,6 +38,7 @@ final class NowPlayingViewModel {
         self.jamLinks = jamLinks
         self.now = now
         isConnected = service.isConnected
+        isConfigured = service.isConfigured
         jamLink = currentJamLink()
     }
 
@@ -61,6 +61,7 @@ final class NowPlayingViewModel {
         // Before the sign-in check: sharing a Jam link needs no Spotify account.
         jamLink = currentJamLink()
         // Another device may have connected or disconnected the shared account since last time.
+        isConfigured = service.isConfigured
         isConnected = service.isConnected
         guard isConnected else {
             track = nil

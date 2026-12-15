@@ -28,8 +28,10 @@ struct NowPlayingPanelView: View {
             EmptyStateView(
                 "Spotify Not Set Up",
                 systemImage: Icon.music,
-                message: "Add a Spotify client ID to Sonas to see what's playing."
-            )
+                message: "Enter a Spotify client ID in Settings to see what's playing."
+            ) {
+                OpenSettingsButton()
+            }
         } else if !viewModel.isConnected {
             EmptyStateView("Connect Spotify", systemImage: Icon.connect, message: "See what's playing on Spotify.") {
                 SpotifyConnectButton(viewModel: viewModel)

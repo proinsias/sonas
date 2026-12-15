@@ -16,6 +16,25 @@ struct SpotifyPKCETests {
         #expect(SpotifyConfig(clientID: "0a1b2c3d")?.clientID == "0a1b2c3d")
     }
 
+    @Test(arguments: [
+        ("entered-id", "entered-id"),
+        (nil, "bundled-id"),
+        ("placeholder", "bundled-id")
+    ] as [(String?, String)])
+    func `the client ID entered in Settings wins over the built-in one`(stored: String?, expected: String) {
+        #expect(SpotifyConfig.resolve(stored: stored, bundled: "bundled-id")?.clientID == expected)
+    }
+
+    @Test
+    func `a placeholder built-in client ID does not hide an entered one`() {
+        #expect(SpotifyConfig.resolve(stored: "entered-id", bundled: "placeholder")?.clientID == "entered-id")
+    }
+
+    @Test
+    func `no real client ID anywhere is not configured`() {
+        #expect(SpotifyConfig.resolve(stored: nil, bundled: "placeholder") == nil)
+    }
+
     /// Worked example from RFC 7636 Appendix B.
     @Test
     func `challenge matches the RFC 7636 example`() {

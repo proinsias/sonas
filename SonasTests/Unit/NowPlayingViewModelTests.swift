@@ -54,6 +54,19 @@ struct NowPlayingViewModelTests {
     }
 
     @Test
+    func `refresh picks up a client ID saved after launch`() async {
+        let service = ScriptedNowPlayingService(connected: false)
+        service.isConfigured = false
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())
+        #expect(!vm.isConfigured)
+
+        service.isConfigured = true
+        await vm.refresh()
+
+        #expect(vm.isConfigured)
+    }
+
+    @Test
     func `connecting loads the current track`() async {
         let service = ScriptedNowPlayingService(connected: false, results: [.success(song)])
         let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore())

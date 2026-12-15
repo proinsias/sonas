@@ -34,7 +34,7 @@ struct SettingsView: View {
                 googleCalendarSection
                 todoistSection
                 todoistProjectsSection
-                spotifySection
+                SpotifySettingsSection(nowPlayingVM: nowPlayingVM)
                 photoAlbumSection
                 temperatureSection
                 appearanceSection
@@ -43,6 +43,8 @@ struct SettingsView: View {
                     NotificationsSettingsSection()
                 #endif
             }
+            // macOS defaults to the flat "columns" style, which stacks the sections with no grouping.
+            .formStyle(.grouped)
             .navigationTitle("Settings")
             #if !os(macOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -290,38 +292,6 @@ private extension SettingsView {
         .accessibilityLabel(project.name)
         .accessibilityValue(selectedProjectIDs.contains(project.id) ? "Selected" : "Not selected")
         .accessibilityHint("Double tap to toggle project selection")
-    }
-
-    // MARK: - Spotify
-
-    var spotifySection: some View {
-        Section("Spotify") {
-            if !nowPlayingVM.isConfigured {
-                HStack {
-                    Image(systemName: "exclamationmark.circle")
-                        .foregroundStyle(Color.secondaryLabel)
-                        .accessibilityHidden(true)
-                    Text("Not set up: add a Spotify client ID")
-                        .foregroundStyle(Color.secondaryLabel)
-                }
-            } else if nowPlayingVM.isConnected {
-                HStack {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.successGreen)
-                        .accessibilityHidden(true)
-                    Text("Connected")
-                    Spacer()
-                    Button("Disconnect") {
-                        Task { await nowPlayingVM.disconnect() }
-                    }
-                    .foregroundStyle(Color.errorRed)
-                    .accessibilityInfo("Disconnect Spotify", hint: "Sign out of Spotify on every device")
-                }
-            } else {
-                SpotifyConnectButton(viewModel: nowPlayingVM)
-                    .foregroundStyle(Color.accent)
-            }
-        }
     }
 
     // MARK: - Photo Album
