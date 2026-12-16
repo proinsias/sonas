@@ -94,6 +94,16 @@ run = '''
     find "$(pwd)/.build/DerivedData/ui-mac/Build/Products" \
         -depth -name "*.*" -exec codesign --force --deep --sign - {} + || true
 
+    # keychain-access-groups is a restricted entitlement: macOS kills an ad-hoc signed app that claims it
+    # without a provisioning profile (exit 137), which Xcode reports as "Launchd job spawn failed".
+    # Re-sign the app without that one key. Tests use mocks, so they do not touch the shared keychain.
+    APP="$(pwd)/.build/DerivedData/ui-mac/Build/Products/Debug/MacSonas.app"
+    ENT="$(mktemp)"
+    codesign -d --entitlements :- "$APP" 2>/dev/null >"$ENT"
+    plutil -remove keychain-access-groups "$ENT" 2>/dev/null || true
+    codesign --force --sign - --entitlements "$ENT" "$APP"
+    codesign --verify --strict "$APP"
+
     xcodebuild test-without-building \
         -scheme MacSonas \
         -destination 'platform=macOS' \
