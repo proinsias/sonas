@@ -108,7 +108,10 @@ final class DashboardUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        XCTAssertTrue(card.staticTexts["Humidity"].exists, "Attributes stay")
+        // Each attribute is one combined element labelled "Humidity: 58%", so match the label prefix.
+        let humidity = card.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Humidity")).firstMatch
+        XCTAssertTrue(humidity.exists, "Attributes stay")
         XCTAssertEqual(
             card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Feels like'")).count, 0,
             "The hero already shows the temperature",
