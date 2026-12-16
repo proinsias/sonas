@@ -10,7 +10,7 @@ let package = Package(
         .library(name: "SonasDependencies", targets: ["SonasDependencies"])
     ],
     dependencies: [
-        .package(url: "https://github.com/google/GoogleSignIn-iOS", exact: "7.1.0")
+        .package(url: "https://github.com/google/GoogleSignIn-iOS", exact: "10.1.0")
     ],
     targets: [
         .target(
