@@ -39,8 +39,10 @@ final class TasksUndoUITests: XCTestCase {
     func testCompletionButtonIsAtLeast44Points() {
         scrollToCompleteButton()
 
-        XCTAssertGreaterThanOrEqual(completeButton.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(completeButton.frame.width, 44)
+        // Layout reports 43.99999999999989 for a 44 pt frame, so allow for float noise.
+        let minimumTarget = 44 - 0.01
+        XCTAssertGreaterThanOrEqual(completeButton.frame.height, minimumTarget)
+        XCTAssertGreaterThanOrEqual(completeButton.frame.width, minimumTarget)
     }
 
     func testCompletingATaskOffersUndoAndUndoRestoresIt() {
