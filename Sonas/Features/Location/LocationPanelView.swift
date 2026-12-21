@@ -13,8 +13,7 @@ struct LocationPanelView: View {
         PanelView(title: "Family", icon: Icon.location, tint: AppSection.location.tint) {
             content
         }
-        .task { await viewModel.start() }
-        .onDisappear { Task { await viewModel.stop() } }
+        .task { await viewModel.run() }
     }
 
     @ViewBuilder

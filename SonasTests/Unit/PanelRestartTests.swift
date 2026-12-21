@@ -69,6 +69,31 @@ struct PanelRestartTests {
         ))
     }
 
+    /// Counts how often the service is started and stopped. Each start opens a stream that yields at once.
+    private final class StartStopCountingLocationService: LocationServiceProtocol, @unchecked Sendable {
+        private(set) var starts = 0
+        private(set) var stops = 0
+        private(set) var familyLocations = AsyncStream<[FamilyMember]> { $0.finish() }
+        private var continuation: AsyncStream<[FamilyMember]>.Continuation?
+
+        func startPublishing() async {
+            starts += 1
+            let (stream, continuation) = AsyncStream.makeStream(of: [FamilyMember].self)
+            familyLocations = stream
+            self.continuation = continuation
+            continuation.yield([])
+        }
+
+        func stopPublishing() async {
+            stops += 1
+            continuation?.finish()
+        }
+
+        func refresh() async throws -> [FamilyMember] {
+            []
+        }
+    }
+
     // MARK: Tests
 
     @Test
@@ -96,5 +121,26 @@ struct PanelRestartTests {
 
         #expect(service.terminatedStreams == 1)
         await vm.stop()
+    }
+
+    @Test
+    func `given the card and the detail screen overlap when the card goes away then the family stays live`(
+    ) async throws {
+        let service = StartStopCountingLocationService()
+        let vm = LocationViewModel(service: service, onArrival: nil, cache: CacheService(container: nil))
+
+        let card = Task { await vm.run() }
+        try await Task.sleep(for: .milliseconds(100))
+        let detail = Task { await vm.run() }
+        try await Task.sleep(for: .milliseconds(100))
+        card.cancel()
+        await card.value
+
+        #expect(service.starts == 1, "The screen reuses the card's stream")
+        #expect(service.stops == 0, "The screen is still showing the family")
+
+        detail.cancel()
+        await detail.value
+        #expect(service.stops == 1, "The last panel to leave stops the service")
     }
 }
