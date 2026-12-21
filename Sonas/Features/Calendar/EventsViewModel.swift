@@ -64,14 +64,8 @@ final class EventsViewModel {
             needsGoogleReconnect = service.needsGoogleReconnect
 
             #if os(macOS)
-                for event in events {
-                    Task {
-                        await MacNotificationService.shared.scheduleCalendarReminder(
-                            eventTitle: event.title,
-                            startDate: event.startDate
-                        )
-                    }
-                }
+                let upcoming = events
+                Task { await MacNotificationService.shared.syncCalendarReminders(for: upcoming) }
             #endif
         } catch CalendarServiceError.eventKitPermissionDenied {
             error = .permissionDenied
