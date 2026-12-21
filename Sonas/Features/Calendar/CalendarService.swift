@@ -258,7 +258,11 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             let events = eventStore.events(matching: predicate)
             return events.map { event in
                 CalendarEvent(
-                    id: event.eventIdentifier ?? UUID().uuidString,
+                    id: CalendarEvent.occurrenceID(
+                        eventIdentifier: event.eventIdentifier,
+                        calendarItemIdentifier: event.calendarItemIdentifier,
+                        startDate: event.startDate
+                    ),
                     title: event.title ?? "(No title)",
                     startDate: event.startDate,
                     endDate: event.endDate,

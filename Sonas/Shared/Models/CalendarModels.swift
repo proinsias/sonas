@@ -25,6 +25,25 @@ enum CalendarSource: String, Equatable {
     case google = "Google"
 }
 
+// MARK: - Occurrence identity
+
+extension CalendarEvent {
+    /// A stable, unique id for one occurrence of an EventKit event.
+    ///
+    /// EventKit gives every occurrence of a repeating event the same `eventIdentifier`, so a daily event showed
+    /// up twice in the 48-hour window under one id: SwiftUI's lists need unique ids, and both copies were marked
+    /// "next". Adding the start time separates the occurrences and stays the same from one fetch to the next
+    /// (a random UUID, the old fallback, changed every five minutes).
+    ///
+    /// ```swift
+    /// let start = Date(timeIntervalSince1970: 60)
+    /// CalendarEvent.occurrenceID(eventIdentifier: "ABC", calendarItemIdentifier: "X", startDate: start) // "ABC@60"
+    /// ```
+    static func occurrenceID(eventIdentifier: String?, calendarItemIdentifier: String, startDate: Date) -> String {
+        "\(eventIdentifier ?? calendarItemIdentifier)@\(Int(startDate.timeIntervalSince1970))"
+    }
+}
+
 // MARK: - Convenience computed properties
 
 extension CalendarEvent {

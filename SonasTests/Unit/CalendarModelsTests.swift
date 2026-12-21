@@ -108,3 +108,30 @@ struct CalendarModelsTests {
         #expect(e1 == e2)
     }
 }
+
+// MARK: - Occurrence identity
+
+@Suite("CalendarEvent occurrence id")
+struct CalendarOccurrenceIDTests {
+    private let today = Date(timeIntervalSince1970: 1_798_000_000)
+
+    @Test
+    func `given two occurrences of a repeating event when ids are made then they differ`() {
+        let first = CalendarEvent.occurrenceID(
+            eventIdentifier: "school-run", calendarItemIdentifier: "x", startDate: today
+        )
+        let second = CalendarEvent.occurrenceID(
+            eventIdentifier: "school-run", calendarItemIdentifier: "x", startDate: today.addingTimeInterval(86400)
+        )
+
+        #expect(first != second)
+    }
+
+    @Test
+    func `given the same occurrence fetched twice when ids are made then they match`() {
+        let first = CalendarEvent.occurrenceID(eventIdentifier: nil, calendarItemIdentifier: "item", startDate: today)
+        let again = CalendarEvent.occurrenceID(eventIdentifier: nil, calendarItemIdentifier: "item", startDate: today)
+
+        #expect(first == again, "No random part, so rows keep their identity between refreshes")
+    }
+}
