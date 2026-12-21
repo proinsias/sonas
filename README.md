@@ -114,17 +114,17 @@ All test tasks are managed via [`mise`](https://mise.jdx.dev/). Run `mise instal
 
 <!-- editorconfig-checker-disable -->
 
-| Command                     | What it does                                                |
-| --------------------------- | ----------------------------------------------------------- |
-| `mise run tests-unit-ios`   | Unit & contract tests on iOS Simulator                      |
-| `mise run tests-unit-mac`   | Mac-only unit tests (shared logic covered by iOS tests)     |
-| `mise run tests-unit-watch` | watchOS compilation check (no XCTest runner on watchOS)     |
-| `mise run tests-ui-ios`     | UI tests on iOS Simulator                                   |
-| `mise run tests-ui-mac`     | UI tests on macOS (native)                                  |
-| `mise run tests-ui-tv`      | UI tests on tvOS Simulator                                  |
-| `mise run tests-unit`       | All unit tests                                              |
-| `mise run tests-ui`         | All UI tests                                                |
-| `mise run tests`            | Everything                                                  |
+| Command                     | What it does                                            |
+| --------------------------- | ------------------------------------------------------- |
+| `mise run tests-unit-ios`   | Unit & contract tests on iOS Simulator                  |
+| `mise run tests-unit-mac`   | Mac-only unit tests (shared logic covered by iOS tests) |
+| `mise run tests-unit-watch` | watchOS compilation check (no XCTest runner on watchOS) |
+| `mise run tests-ui-ios`     | UI tests on iOS Simulator                               |
+| `mise run tests-ui-mac`     | UI tests on macOS (native)                              |
+| `mise run tests-ui-tv`      | UI tests on tvOS Simulator                              |
+| `mise run tests-unit`       | All unit tests                                          |
+| `mise run tests-ui`         | All UI tests                                            |
+| `mise run tests`            | Everything                                              |
 
 <!-- editorconfig-checker-enable -->
 
