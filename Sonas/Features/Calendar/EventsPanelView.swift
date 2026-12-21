@@ -1,3 +1,6 @@
+#if !os(tvOS) && !os(watchOS)
+    import EventKit
+#endif
 import SwiftUI
 
 // MARK: - EventsPanelView (T039)
@@ -11,6 +14,11 @@ struct EventsPanelView: View {
             content
         }
         .task { await viewModel.run() }
+        #if !os(tvOS) && !os(watchOS)
+            .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
+                viewModel.calendarStoreDidChange()
+            }
+        #endif
     }
 
     @ViewBuilder
