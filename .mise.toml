@@ -187,19 +187,47 @@ run = '''
 '''
 
 [tasks.tests-unit-mac]
-description = 'Run unit tests on Mac (Native build check)'
+description = 'Build the Mac app and run the Mac-only unit tests (MacSonasTests)'
 run = '''
     set -euo pipefail
-    # We build the MacSonas target to verify compilation in CI.
-    # Unit tests for shared logic are covered by tests-unit-ios.
-    xcodebuild build \
-        -scheme MacSonas \
+    # Shared logic is covered by tests-unit-ios; MacSonasTests covers the Mac-only code. The tests run inside
+    # the app, so it is signed ad hoc the same way as for tests-ui-mac (see there for why).
+    DD="$(pwd)/.build/DerivedData/unit-mac"
+    rm -rf "$DD"
+    mkdir -p "$DD"
+    SIGNING=(
+        CODE_SIGN_IDENTITY="-"
+        CODE_SIGNING_REQUIRED=YES
+        CODE_SIGNING_ALLOWED=YES
+        AD_HOC_CODE_SIGNING_ALLOWED=YES
+        ENABLE_HARDENED_RUNTIME=NO
+        PROVISIONING_PROFILE_SPECIFIER=""
+        ALLOW_PROVISIONING_DEVICE_REGISTRATION=NO
+        ALLOW_PROVISIONING_UPDATES=NO
+    )
+    xcodebuild build-for-testing \
+        -scheme MacSonasTests \
         -destination 'platform=macOS' \
-        -derivedDataPath "$(pwd)/.build/DerivedData/unit-mac" \
+        -derivedDataPath "$DD" \
         -configuration Debug \
-        CODE_SIGN_IDENTITY="" \
-        CODE_SIGNING_REQUIRED=NO \
-        CODE_SIGNING_ALLOWED=NO
+        "${SIGNING[@]}"
+
+    find "$DD/Build/Products" -depth -name "*.*" -exec xattr -cr {} + || true
+    find "$DD/Build/Products" -depth -name "*.*" -exec codesign --force --deep --sign - {} + || true
+
+    APP="$DD/Build/Products/Debug/MacSonas.app"
+    ENT="$(mktemp)"
+    codesign -d --entitlements :- "$APP" 2>/dev/null >"$ENT"
+    plutil -remove keychain-access-groups "$ENT" 2>/dev/null || true
+    codesign --force --sign - --entitlements "$ENT" "$APP"
+    codesign --verify --strict "$APP"
+
+    xcodebuild test-without-building \
+        -scheme MacSonasTests \
+        -destination 'platform=macOS' \
+        -derivedDataPath "$DD" \
+        -configuration Debug \
+        "${SIGNING[@]}"
 '''
 
 [tasks.tests-unit-watch]

@@ -6,13 +6,19 @@ protocol UserNotificationCenterProtocol {
     var delegate: UNUserNotificationCenterDelegate? { get set }
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
-    func notificationSettings() async -> UNNotificationSettings
+    /// Whether Sonas may post notifications. A plain value, so a test double can answer it (the system's
+    /// `UNNotificationSettings` has no public initialiser).
+    func authorizationStatus() async -> UNAuthorizationStatus
     func add(_ request: UNNotificationRequest) async throws
     func pendingNotificationRequests() async -> [UNNotificationRequest]
     func removePendingNotificationRequests(withIdentifiers identifiers: [String])
 }
 
-extension UNUserNotificationCenter: UserNotificationCenterProtocol {}
+extension UNUserNotificationCenter: UserNotificationCenterProtocol {
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        await notificationSettings().authorizationStatus
+    }
+}
 
 protocol MacNotificationServiceProtocol: Sendable {
     func register() async
@@ -87,7 +93,7 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
 
     /// Whether macOS already lets Sonas post notifications, without asking.
     func isAuthorized() async -> Bool {
-        let status = await center.notificationSettings().authorizationStatus
+        let status = await center.authorizationStatus()
         return status == .authorized || status == .provisional
     }
 
@@ -99,10 +105,7 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
     }
 
     func scheduleLocationArrival(memberName: String, placeName: String) async {
-        guard NotificationPreferences.isEnabled(.arrivals, in: .shared) else { return }
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-        else { return }
+        guard NotificationPreferences.isEnabled(.arrivals, in: .shared), await isAuthorized() else { return }
 
         let content = UNMutableNotificationContent()
         content.title = "\(memberName) arrived"

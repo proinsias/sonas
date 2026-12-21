@@ -3,6 +3,7 @@ included:
   - Sonas
   - SonasTests
   - SonasUITests
+  - MacSonasTests
 excluded:
   - Sonas/Shared/Mocks # Mock files are test-only; relaxed complexity limits acceptable
 # Enabled rules on top of the default set
