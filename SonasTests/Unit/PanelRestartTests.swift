@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 @testable import Sonas
 import SwiftData
@@ -142,5 +143,67 @@ struct PanelRestartTests {
         detail.cancel()
         await detail.value
         #expect(service.stops == 1, "The last panel to leave stops the service")
+    }
+
+    // MARK: run()
+
+    private final class CountingWeatherService: WeatherServiceProtocol, @unchecked Sendable {
+        private(set) var fetchCount = 0
+
+        func fetchWeather(for _: CLLocationCoordinate2D) async throws
+            -> (current: WeatherSnapshot, forecast: [DayForecast]) {
+            fetchCount += 1
+            return (WeatherServiceMock.currentFixture, WeatherServiceMock.forecastFixtures)
+        }
+    }
+
+    @Test
+    func `given two weather panels overlap when both run then the weather is fetched once`() async throws {
+        let service = CountingWeatherService()
+        let defaults = UserDefaults(suiteName: "PanelRestartTests-\(UUID().uuidString)") ?? .standard
+        let config = AppConfiguration(defaults: defaults)
+        config.setHome(HomePlace(latitude: 53.35, longitude: -6.26, name: "Dublin"))
+        let vm = try WeatherViewModel(service: service, cache: Self.inMemoryCache(), config: config)
+
+        let card = Task { await vm.run() }
+        try await Task.sleep(for: .milliseconds(200))
+        let screen = Task { await vm.run() }
+        try await Task.sleep(for: .milliseconds(200))
+        card.cancel()
+        screen.cancel()
+        await card.value
+        await screen.value
+
+        #expect(service.fetchCount == 1, "The second panel reuses the weather the first one fetched")
+    }
+
+    @Test
+    func `given the tasks panel comes back within the refresh interval then it does not fetch again`() async throws {
+        let service = CountingTaskService()
+        let vm = try TasksViewModel(service: service, cache: Self.inMemoryCache(), refreshInterval: 60)
+
+        let first = Task { await vm.run() }
+        try await Task.sleep(for: .milliseconds(200))
+        first.cancel()
+        await first.value
+        let again = Task { await vm.run() }
+        try await Task.sleep(for: .milliseconds(200))
+        again.cancel()
+        await again.value
+
+        #expect(service.fetchCount == 1)
+    }
+
+    @Test
+    func `given the refresh interval passes when the tasks panel runs then it fetches again`() async throws {
+        let service = CountingTaskService()
+        let vm = try TasksViewModel(service: service, cache: Self.inMemoryCache(), refreshInterval: Self.fastRefresh)
+
+        let loop = Task { await vm.run() }
+        try await Task.sleep(for: .milliseconds(400))
+        loop.cancel()
+        await loop.value
+
+        #expect(service.fetchCount >= 3, "One fetch per interval while the panel shows")
     }
 }

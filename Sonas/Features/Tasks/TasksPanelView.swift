@@ -17,8 +17,7 @@ struct TasksPanelView: View {
                     .panelContentFrame(expandedScale: 2.6)
             }
         }
-        .task { await viewModel.start() }
-        .onDisappear { viewModel.stop() }
+        .task { await viewModel.run() }
         .overlay(alignment: .bottom) { toast }
         .animation(.easeInOut(duration: 0.2), value: viewModel.completionErrorToast)
         .animation(.easeInOut(duration: 0.2), value: viewModel.pendingUndo?.id)

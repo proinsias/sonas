@@ -33,6 +33,8 @@ final class TasksViewModel {
     private let undoWindow: Duration
     private var pendingToken = 0
     private var projectsLoad: Task<Void, Never>?
+    /// When the last live fetch began, whether or not it worked.
+    private var lastFetchAttempt: Date?
 
     private(set) var isConnected: Bool
     private(set) var availableProjects: [TaskProject] = []
@@ -59,18 +61,10 @@ final class TasksViewModel {
 
     // MARK: - Data loading
 
+    /// Loads the cache, fetches, then refreshes on a timer until `stop()`. For the Apple TV, which shows the
+    /// tasks for the app's lifetime; panels use `run()`.
     func start() async {
-        if isConnected, availableProjects.isEmpty, !projectsLoadFailed {
-            await loadProjects()
-        }
-        // Load cached tasks first
-        let cached = await cache.loadTasks()
-        if !cached.isEmpty {
-            // The cache returns tasks in no particular order, so put each project's back in Todoist's order.
-            setTasks(cached.sorted { ($0.projectName, $0.orderIndex) < ($1.projectName, $1.orderIndex) })
-            lastUpdated = await cache.loadTasksSavedAt()
-            isLoading = false
-        }
+        await prepare()
         await fetchLive()
         startRefreshTimer()
     }
@@ -90,7 +84,10 @@ final class TasksViewModel {
         try await service.connectTodoist(apiToken: apiToken)
         isConnected = true
         await loadProjects()
-        await start()
+        // Fetch now; the panel's `run()` (or the Apple TV's timer) keeps it fresh. `start()` here used to leave
+        // a refresh timer running that no panel would stop.
+        await prepare()
+        await fetchLive()
     }
 
     func disconnectTodoist() async {
@@ -223,6 +220,7 @@ final class TasksViewModel {
     }
 
     private func fetchLive() async {
+        lastFetchAttempt = .now
         guard service.isConnected else {
             isLoading = false
             return
@@ -262,6 +260,45 @@ final class TasksViewModel {
         refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.fetchLive() }
+        }
+    }
+}
+
+// MARK: - Refresh loop
+
+extension TasksViewModel {
+    /// Keeps the tasks current while the calling panel shows them; attach with `.task`, so leaving the panel ends
+    /// the loop.
+    ///
+    /// Each pass fetches only when no fetch has begun within the refresh interval, so coming back to the panel,
+    /// or the dashboard card and the Tasks screen overlapping, reuses the list on screen instead of fetching it
+    /// again.
+    func run() async {
+        await prepare()
+        while !Task.isCancelled {
+            if isDue { await fetchLive() }
+            try? await Task.sleep(for: .seconds(refreshInterval))
+        }
+    }
+
+    /// True when no live fetch has begun within the refresh interval.
+    private var isDue: Bool {
+        guard let lastFetchAttempt else { return true }
+        return Date.now.timeIntervalSince(lastFetchAttempt) >= refreshInterval
+    }
+
+    /// The project list, if not loaded yet, and the cached tasks while nothing newer is on screen.
+    private func prepare() async {
+        if isConnected, availableProjects.isEmpty, !projectsLoadFailed {
+            await loadProjects()
+        }
+        guard lastUpdated == nil else { return }
+        let cached = await cache.loadTasks()
+        if !cached.isEmpty {
+            // The cache returns tasks in no particular order, so put each project's back in Todoist's order.
+            setTasks(cached.sorted { ($0.projectName, $0.orderIndex) < ($1.projectName, $1.orderIndex) })
+            lastUpdated = await cache.loadTasksSavedAt()
+            isLoading = false
         }
     }
 }

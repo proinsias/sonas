@@ -26,6 +26,12 @@ final class WeatherViewModel {
     /// How long fetched weather counts as current. Older cached weather is shown with its age.
     static let currentFor: TimeInterval = 3600
 
+    /// How often a panel refreshes the weather.
+    static let refreshInterval: TimeInterval = 15 * 60
+
+    /// When the last live fetch began, whether or not it worked.
+    private var lastFetchAttempt: Date?
+
     init(
         service: any WeatherServiceProtocol,
         cache: CacheServiceProtocol? = nil,
@@ -45,8 +51,37 @@ final class WeatherViewModel {
 
     // MARK: - Data loading
 
+    /// Loads the cache, fetches, then refreshes on a timer until `stop()`. For the Apple TV, which shows the
+    /// weather for the app's lifetime; panels use `run()`.
     func start() async {
-        // 1. Load cached data immediately for ≤500ms first frame (SC-002)
+        await showCachedWeather()
+        await fetchLive()
+        startRefreshTimer()
+    }
+
+    /// Keeps the weather current while the calling panel shows it; attach with `.task`, so leaving the panel
+    /// ends the loop.
+    ///
+    /// Each pass fetches only when no fetch has begun within `interval`. Coming back to a panel, or a second
+    /// panel showing the weather at the same time, reuses what is on screen instead of fetching again, which
+    /// `start()` in `.task` and `stop()` in `onDisappear` did on every appearance.
+    func run(every interval: TimeInterval = WeatherViewModel.refreshInterval) async {
+        await showCachedWeather()
+        while !Task.isCancelled {
+            if isDue(every: interval) { await fetchLive() }
+            try? await Task.sleep(for: .seconds(interval))
+        }
+    }
+
+    /// True when no live fetch has begun within `interval`.
+    private func isDue(every interval: TimeInterval) -> Bool {
+        guard let lastFetchAttempt else { return true }
+        return Date.now.timeIntervalSince(lastFetchAttempt) >= interval
+    }
+
+    /// Shows the cached weather while nothing newer is on screen, so the first frame has data (SC-002).
+    private func showCachedWeather() async {
+        guard snapshot == nil else { return }
         if let cached = await cache.loadWeather() {
             snapshot = cached
             forecast = await cache.loadForecast()
@@ -56,12 +91,6 @@ final class WeatherViewModel {
             liveDataFailed = Date.now.timeIntervalSince(cached.fetchedAt) > Self.currentFor
             isLoading = false
         }
-
-        // 2. Fetch live data
-        await fetchLive()
-
-        // 3. Schedule 15-min foreground refresh timer
-        startRefreshTimer()
     }
 
     func stop() {
@@ -76,6 +105,7 @@ final class WeatherViewModel {
     // MARK: - Private
 
     private func fetchLive() async {
+        lastFetchAttempt = .now
         guard let coordinate = config.homeLocation else {
             isLoading = false
             error = PanelError.notConfigured
@@ -113,7 +143,7 @@ final class WeatherViewModel {
     private func startRefreshTimer() {
         // start() runs each time the panel appears; replace the timer instead of stacking another.
         refreshTimer?.invalidate()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { [weak self] _ in
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.fetchLive() }
         }
     }
