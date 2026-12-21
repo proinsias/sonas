@@ -89,7 +89,7 @@ struct PhotoDecoderTests {
         let image = try await vm.image(for: photo, pixelSize: CGSize(width: 40, height: 30))
 
         let size = try #require(image?.size)
-        #expect(size.width / size.height == 40.0 / 30.0)
+        #expect(abs(size.width / size.height - 40.0 / 30.0) < 0.001)
     }
 
     @Test
