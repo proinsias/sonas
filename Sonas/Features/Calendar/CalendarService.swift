@@ -59,10 +59,17 @@ protocol TVCalendarClientProtocol: AnyObject, Sendable {
 
 final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
     private enum Endpoint {
-        static let events = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+        static func events(calendarID: String) -> String {
+            // Calendar ids hold characters such as `#` (holiday calendars) that a path cannot carry as they are.
+            var allowed = CharacterSet.urlPathAllowed
+            allowed.remove(charactersIn: "/")
+            let escaped = calendarID.addingPercentEncoding(withAllowedCharacters: allowed) ?? calendarID
+            return "https://www.googleapis.com/calendar/v3/calendars/\(escaped)/events"
+        }
     }
 
-    private let session: URLSession
+    /// Shared with the calendar-list extension in `GoogleCalendarList.swift`.
+    let session: URLSession
     /// Supplies and invalidates access tokens for `fetchEvents(from:to:)` (the tvOS path).
     private let tokenProvider: GoogleAccessTokenProvider
 
@@ -71,15 +78,16 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         self.tokenProvider = tokenProvider
     }
 
-    /// Fetch events from Google Calendar REST v3 for the given time window.
+    /// Fetch events from one Google calendar (the primary one unless `calendar` is given) for the time window.
     /// - Throws `CalendarServiceError.fetchFailed` on network or decoding error.
     /// - Throws `CalendarServiceError.googleAuthFailed` on HTTP 401.
     func fetchEvents(
         accessToken: String,
         timeMin: Date,
         timeMax: Date,
+        calendar: GoogleCalendarListEntry? = nil
     ) async throws -> [CalendarEvent] {
-        guard var components = URLComponents(string: Endpoint.events) else {
+        guard var components = URLComponents(string: Endpoint.events(calendarID: calendar?.id ?? "primary")) else {
             throw CalendarServiceError.fetchFailed(NSError(domain: "GoogleCalendar", code: -1))
         }
         let formatter = ISO8601DateFormatter()
@@ -106,7 +114,12 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         }
 
         let decoded = try JSONDecoder().decode(GoogleCalendarResponse.self, from: data)
-        return decoded.items.map { $0.toCalendarEvent() }
+        return decoded.items.map {
+            $0.toCalendarEvent(
+                calendarName: calendar?.displayName ?? "Google Calendar",
+                colorHex: calendar?.backgroundColor
+            )
+        }
     }
 
     /// Fetches with a token minted from the shared refresh token (see `GoogleCredentialStore`).
@@ -123,7 +136,7 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             }
         }
         do {
-            return try await fetchEvents(accessToken: token, timeMin: start, timeMax: end)
+            return try await fetchShownCalendarEvents(accessToken: token, timeMin: start, timeMax: end)
         } catch let CalendarServiceError.googleAuthFailed(error) {
             // The API rejected a token we believed valid: drop it so the next attempt refreshes.
             await tokenProvider.invalidate()
@@ -278,7 +291,7 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
                 // Hand the refresh token to the Apple TV (shared iCloud Keychain); see GoogleCredentialStore.
                 GoogleCredentialStore.save(refreshToken: refreshedUser.refreshToken.tokenString)
                 let token = refreshedUser.accessToken.tokenString
-                return try await googleClient.fetchEvents(accessToken: token, timeMin: start, timeMax: end)
+                return try await googleClient.fetchShownCalendarEvents(accessToken: token, timeMin: start, timeMax: end)
             } catch let calendarError as CalendarServiceError {
                 // HTTP 401 from the REST client — token is invalid despite successful refresh
                 if case .googleAuthFailed = calendarError {

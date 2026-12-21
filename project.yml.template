@@ -282,6 +282,7 @@ targets:
       - path: Sonas/Platform/TV/TVSlideshowPanelView.swift
       - path: Sonas/Features/Calendar/CalendarService.swift
       - path: Sonas/Features/Calendar/GoogleCalendarResponse.swift
+      - path: Sonas/Features/Calendar/GoogleCalendarList.swift
       - path: Sonas/Features/Weather
         excludes:
           - 'WeatherPanelView.swift'

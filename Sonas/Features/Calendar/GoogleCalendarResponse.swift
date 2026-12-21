@@ -23,7 +23,8 @@ struct GoogleCalendarItem: Decodable {
         let email: String?
     }
 
-    func toCalendarEvent() -> CalendarEvent {
+    /// The event, labelled with the calendar it came from.
+    func toCalendarEvent(calendarName: String = "Google Calendar", colorHex: String? = nil) -> CalendarEvent {
         let startDate: Date = start.flatMap(GoogleEventDate.parse) ?? .now
         let endDate: Date = end.flatMap(GoogleEventDate.parse) ?? startDate
         let isAllDay = start?.dateTime == nil
@@ -36,10 +37,10 @@ struct GoogleCalendarItem: Decodable {
             startDate: startDate,
             endDate: endDate,
             isAllDay: isAllDay,
-            calendarName: "Google Calendar",
+            calendarName: calendarName,
             source: .google,
             attendees: names,
-            calendarColorHex: nil,
+            calendarColorHex: colorHex,
         )
     }
 }
