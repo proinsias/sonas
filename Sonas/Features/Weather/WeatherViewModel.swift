@@ -23,6 +23,9 @@ final class WeatherViewModel {
     private let config: AppConfiguration
     private var refreshTimer: Timer?
 
+    /// How long fetched weather counts as current. Older cached weather is shown with its age.
+    static let currentFor: TimeInterval = 3600
+
     init(
         service: any WeatherServiceProtocol,
         cache: CacheServiceProtocol? = nil,
@@ -48,6 +51,9 @@ final class WeatherViewModel {
             snapshot = cached
             forecast = await cache.loadForecast()
             lastUpdated = cached.fetchedAt
+            // Weather from hours ago is shown with its age (the stale badge) until a live fetch replaces it,
+            // rather than an error, which is what an offline start used to show once the cache was an hour old.
+            liveDataFailed = Date.now.timeIntervalSince(cached.fetchedAt) > Self.currentFor
             isLoading = false
         }
 
