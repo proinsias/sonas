@@ -138,7 +138,7 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
     @MainActor
     final class CalendarService: CalendarServiceProtocol {
         #if !os(tvOS)
-            private let eventStore = EKEventStore()
+            private let eventKit = EventKitReader()
         #endif
         private let googleClient: GoogleCalendarClient
         private(set) var isGoogleConnected: Bool
@@ -246,33 +246,10 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         }
 
         private func fetchEventKitEvents(from start: Date, to end: Date) async throws -> [CalendarEvent] {
-            let granted = try await eventStore.requestFullAccessToEvents()
-            guard granted else {
+            guard try await eventKit.requestAccess() else {
                 throw CalendarServiceError.eventKitPermissionDenied
             }
-            let predicate = eventStore.predicateForEvents(
-                withStart: start,
-                end: end,
-                calendars: nil,
-            )
-            let events = eventStore.events(matching: predicate)
-            return events.map { event in
-                CalendarEvent(
-                    id: CalendarEvent.occurrenceID(
-                        eventIdentifier: event.eventIdentifier,
-                        calendarItemIdentifier: event.calendarItemIdentifier,
-                        startDate: event.startDate
-                    ),
-                    title: event.title ?? "(No title)",
-                    startDate: event.startDate,
-                    endDate: event.endDate,
-                    isAllDay: event.isAllDay,
-                    calendarName: event.calendar?.title ?? "iCloud",
-                    source: .iCloud,
-                    attendees: event.attendees?.compactMap(\.name) ?? [],
-                    calendarColorHex: nil,
-                )
-            }
+            return await eventKit.occurrences(from: start, to: end)
         }
 
         private func fetchGoogleEvents(from start: Date, to end: Date) async throws -> [CalendarEvent] {
@@ -345,6 +322,40 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             return events.filter { event in
                 let key = "\(event.title)|\(event.startDate.timeIntervalSince1970)"
                 return seen.insert(key).inserted
+            }
+        }
+    }
+
+    // MARK: - EventKitReader
+
+    /// Reads the device's calendars off the main actor. `events(matching:)` is synchronous, and with several
+    /// calendars it can take a noticeable moment; it used to run on the main thread at every refresh.
+    private actor EventKitReader {
+        /// One store for the app's lifetime; while it exists, EventKit posts `EKEventStoreChanged`.
+        private let store = EKEventStore()
+
+        func requestAccess() async throws -> Bool {
+            try await store.requestFullAccessToEvents()
+        }
+
+        func occurrences(from start: Date, to end: Date) -> [CalendarEvent] {
+            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+            return store.events(matching: predicate).map { event in
+                CalendarEvent(
+                    id: CalendarEvent.occurrenceID(
+                        eventIdentifier: event.eventIdentifier,
+                        calendarItemIdentifier: event.calendarItemIdentifier,
+                        startDate: event.startDate
+                    ),
+                    title: event.title ?? "(No title)",
+                    startDate: event.startDate,
+                    endDate: event.endDate,
+                    isAllDay: event.isAllDay,
+                    calendarName: event.calendar?.title ?? "iCloud",
+                    source: .iCloud,
+                    attendees: event.attendees?.compactMap(\.name) ?? [],
+                    calendarColorHex: nil,
+                )
             }
         }
     }
