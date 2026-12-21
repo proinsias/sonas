@@ -21,6 +21,8 @@ final class WeatherViewModel {
     private let service: any WeatherServiceProtocol
     private let cache: CacheServiceProtocol
     private let config: AppConfiguration
+    /// Used when no home place is set: a mock run's stand-in, so the fake weather shows on a fresh simulator.
+    private let fallbackHome: CLLocationCoordinate2D?
     private var refreshTimer: Timer?
 
     /// How long fetched weather counts as current. Older cached weather is shown with its age.
@@ -36,18 +38,27 @@ final class WeatherViewModel {
         service: any WeatherServiceProtocol,
         cache: CacheServiceProtocol? = nil,
         config: AppConfiguration = .shared,
+        fallbackHome: CLLocationCoordinate2D? = nil,
     ) {
         self.service = service
         self.cache = cache ?? CacheService.shared
         self.config = config
+        self.fallbackHome = fallbackHome
     }
 
     // MARK: - Convenience factory
 
     static func makeDefault() -> WeatherViewModel {
         let useMock = ProcessInfo.processInfo.environment["USE_MOCK_WEATHER"] == "1"
-        return WeatherViewModel(service: useMock ? WeatherServiceMock() : WeatherService())
+        // The UI tests run on a fresh simulator with no home place; without a stand-in the mock weather never
+        // showed, and a test that needed it passed only if an earlier test had happened to set one.
+        return useMock
+            ? WeatherViewModel(service: WeatherServiceMock(), fallbackHome: Self.mockHome)
+            : WeatherViewModel(service: WeatherService())
     }
+
+    /// Dublin, where the mock weather is set.
+    static let mockHome = CLLocationCoordinate2D(latitude: 53.3498, longitude: -6.2603)
 
     // MARK: - Data loading
 
@@ -106,7 +117,7 @@ final class WeatherViewModel {
 
     private func fetchLive() async {
         lastFetchAttempt = .now
-        guard let coordinate = config.homeLocation else {
+        guard let coordinate = config.homeLocation ?? fallbackHome else {
             isLoading = false
             error = PanelError.notConfigured
             return

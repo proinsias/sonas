@@ -178,6 +178,7 @@ run = '''
         -scheme SonasTests \
         -destination "platform=iOS Simulator,id=$SIM" \
         -derivedDataPath "$(pwd)/.build/DerivedData/unit-ios" \
+        -parallel-testing-enabled NO \
         -configuration Debug \
         -enableCodeCoverage YES \
         CODE_SIGN_IDENTITY="" \
