@@ -1,3 +1,8 @@
+#if os(macOS)
+    import AppKit
+#else
+    import UIKit
+#endif
 import Foundation
 @preconcurrency import Photos
 
@@ -113,7 +118,22 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: [photo.id], options: nil)
         guard let asset = assets.firstObject else { throw PhotoServiceError.imageLoadFailed }
 
-        return try await withCheckedThrowingContinuation { continuation in
+        let rendered = try await render(asset, size: size, contentMode: contentMode)
+        // Photos hands the image over on the main thread; encoding a large photo there took tens of
+        // milliseconds per photo, a visible hitch with the carousel moving every 10 seconds.
+        let quality = Self.jpegQuality
+        let data = await Task.detached(priority: .userInitiated) {
+            rendered.image.jpegData(compressionQuality: quality)
+        }.value
+        guard let data else { throw PhotoServiceError.imageLoadFailed }
+        return data
+    }
+
+    /// The final (not degraded) image Photos renders for `asset`.
+    private func render(
+        _ asset: PHAsset, size: CGSize, contentMode: PHImageContentMode
+    ) async throws -> UncheckedImage {
+        try await withCheckedThrowingContinuation { continuation in
             let options = PHImageRequestOptions()
             options.deliveryMode = .opportunistic
             options.isNetworkAccessAllowed = true
@@ -126,8 +146,8 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
                 options: options,
             ) { image, info in
                 if let degraded = info?[PHImageResultIsDegradedKey] as? Bool, degraded { return }
-                if let image, let data = image.jpegData(compressionQuality: Self.jpegQuality) {
-                    continuation.resume(returning: data)
+                if let image {
+                    continuation.resume(returning: UncheckedImage(image: image))
                 } else {
                     continuation.resume(throwing: PhotoServiceError.imageLoadFailed)
                 }
@@ -152,5 +172,33 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
 
     func onAlbumChanged(_ handler: @escaping () -> Void) {
         onAlbumChanged = handler
+    }
+}
+
+// MARK: - UncheckedImage
+
+/// An image handed between threads. `UIImage` and `NSImage` are not marked `Sendable` everywhere Sonas runs,
+/// but an image that nothing mutates after it is made is safe to read from another thread.
+struct UncheckedImage: @unchecked Sendable {
+    let image: PlatformImage
+}
+
+// MARK: - PhotoDecoder
+
+/// Turns photo data into an image ready to draw, off the main actor.
+///
+/// `UIImage(data:)` only parses the header; the pixels were decoded on the main thread the first time the view
+/// drew the photo. `preparingForDisplay()` decodes them here instead. (The Mac has no equivalent, so there the
+/// image decodes when drawn, as before.)
+enum PhotoDecoder {
+    /// Wrapped, so a caller on an actor can unwrap it there.
+    static func image(from data: Data) async -> UncheckedImage? {
+        await Task.detached(priority: .userInitiated) { () -> UncheckedImage? in
+            #if os(macOS)
+                return NSImage(data: data).map(UncheckedImage.init)
+            #else
+                return UIImage(data: data).map { UncheckedImage(image: $0.preparingForDisplay() ?? $0) }
+            #endif
+        }.value
     }
 }

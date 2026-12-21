@@ -86,6 +86,16 @@ final class PhotoViewModel {
     private static let step: CGFloat = 100
     private static let maxPixels: CGFloat = 4096
 
+    /// The photo at `pixelSize`, decoded off the main actor and ready to draw.
+    func image(for photo: Photo, pixelSize: CGSize) async throws -> PlatformImage? {
+        try await PhotoDecoder.image(from: loadThumbnail(for: photo, pixelSize: pixelSize))?.image
+    }
+
+    /// The full-size photo, decoded off the main actor and ready to draw.
+    func fullImage(for photo: Photo) async throws -> PlatformImage? {
+        try await PhotoDecoder.image(from: loadFullImage(for: photo))?.image
+    }
+
     func loadFullImage(for photo: Photo) async throws -> Data {
         let key = PhotoDataCache.Key.fullSize(photoID: photo.id)
         if let cached = imageCache.data(for: key) { return cached }

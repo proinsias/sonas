@@ -144,9 +144,8 @@ private struct AsyncPhotoView: View {
         .task(id: request) {
             guard viewSize != .zero else { return }
             let request = request
-            let data = try? await viewModel.loadThumbnail(for: photo, pixelSize: request.pixelSize)
+            let loaded = try? await viewModel.image(for: photo, pixelSize: request.pixelSize)
             guard !Task.isCancelled else { return }
-            let loaded = data.flatMap { PlatformImage(data: $0) }
             withAnimation(.easeInOut(duration: 0.6)) {
                 image = loaded
                 shownPhotoID = photo.id

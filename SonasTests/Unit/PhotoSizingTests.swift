@@ -75,6 +75,29 @@ struct PhotoSizingTests {
     }
 }
 
+// MARK: - PhotoDecoderTests
+
+@MainActor
+@Suite("Photo decoding")
+struct PhotoDecoderTests {
+    @Test
+    func `given photo data when the view model decodes it then the image has the photo's size`() async throws {
+        let vm = PhotoViewModel(service: PhotoServiceMock())
+        await vm.load()
+        let photo = try #require(vm.photos.first)
+
+        let image = try await vm.image(for: photo, pixelSize: CGSize(width: 40, height: 30))
+
+        let size = try #require(image?.size)
+        #expect(size.width / size.height == 40.0 / 30.0)
+    }
+
+    @Test
+    func `given data that is not an image when it is decoded then there is no image`() async {
+        #expect(await PhotoDecoder.image(from: Data("not a photo".utf8)) == nil)
+    }
+}
+
 // MARK: - PhotoDataCacheTests
 
 @Suite("Photo data cache")

@@ -157,8 +157,7 @@ struct AmbientView: View {
         }
         let index = min(photoIndex, photoVM.photos.count - 1)
         // A failed load keeps the photo already on screen.
-        if let data = try? await photoVM.loadFullImage(for: photoVM.photos[index]),
-           let image = PlatformImage(data: data) {
+        if let image = try? await photoVM.fullImage(for: photoVM.photos[index]) {
             photo = image
         }
     }
