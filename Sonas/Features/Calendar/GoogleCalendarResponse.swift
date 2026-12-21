@@ -25,8 +25,8 @@ struct GoogleCalendarItem: Decodable {
 
     /// The event, labelled with the calendar it came from.
     func toCalendarEvent(calendarName: String = "Google Calendar", colorHex: String? = nil) -> CalendarEvent {
-        let startDate: Date = start.flatMap(GoogleEventDate.parse) ?? .now
-        let endDate: Date = end.flatMap(GoogleEventDate.parse) ?? startDate
+        let startDate: Date = start.flatMap { GoogleEventDate.parse($0) } ?? .now
+        let endDate: Date = end.flatMap { GoogleEventDate.parse($0) } ?? startDate
         let isAllDay = start?.dateTime == nil
 
         let names = (attendees ?? []).compactMap { $0.displayName ?? $0.email }

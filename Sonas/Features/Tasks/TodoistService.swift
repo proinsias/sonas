@@ -289,7 +289,7 @@ private struct TodoistTask: Decodable {
     /// The task without its project name or position; `TodoistService.arrange` adds both.
     func toTodoTask() -> TodoTask {
         let taskDue: TaskDue? = due.map {
-            TaskDue(date: $0.date.flatMap(TodoistDueDate.parse), string: $0.string, isRecurring: $0.isRecurring)
+            TaskDue(date: $0.date.flatMap { TodoistDueDate.parse($0) }, string: $0.string, isRecurring: $0.isRecurring)
         }
         return TodoTask(
             id: id, content: content, description: description,

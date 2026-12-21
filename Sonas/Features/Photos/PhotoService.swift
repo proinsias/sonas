@@ -195,7 +195,7 @@ enum PhotoDecoder {
     static func image(from data: Data) async -> UncheckedImage? {
         await Task.detached(priority: .userInitiated) { () -> UncheckedImage? in
             #if os(macOS)
-                return NSImage(data: data).map(UncheckedImage.init)
+                return NSImage(data: data).map { UncheckedImage(image: $0) }
             #else
                 return UIImage(data: data).map { UncheckedImage(image: $0.preparingForDisplay() ?? $0) }
             #endif
