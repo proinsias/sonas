@@ -23,6 +23,9 @@ final class LocationViewModel {
     private var streamTask: Task<Void, Never>?
     private var arrivalDetector = ArrivalDetector()
     private var hasReceivedMembers = false
+    /// Panels currently inside `run()`.
+    private var activeRuns = 0
+    private var runStart: Task<Void, Never>?
 
     /// Mac posts a user notification; other platforms have none.
     static var defaultArrivalHandler: ArrivalHandler? {
@@ -94,6 +97,29 @@ final class LocationViewModel {
                 }
             }
         }
+    }
+
+    /// Keeps the family list live while at least one panel shows it; attach with `.task`.
+    ///
+    /// The dashboard card and the Family screen share this view model, and SwiftUI does not promise which of
+    /// "the card went away" and "the screen appeared" comes first. With `start()` in `.task` and `stop()` in
+    /// `onDisappear`, the card's late `stop()` could end the stream the screen had just opened, leaving it
+    /// without updates and this device no longer publishing. Counting the panels inside `run()` means only the
+    /// last one to leave stops the service, and a panel arriving while another is up reuses its stream.
+    func run() async {
+        activeRuns += 1
+        if activeRuns == 1 {
+            // Its own task, so a run that ends before the first family list arrives can still stop the service.
+            runStart = Task { await self.start() }
+        }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(3600))
+        }
+        activeRuns -= 1
+        guard activeRuns == 0 else { return }
+        runStart?.cancel()
+        runStart = nil
+        await stop()
     }
 
     /// The Mac menu bar popover reads the family from the cache.

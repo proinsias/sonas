@@ -266,6 +266,47 @@ struct FamilyLocationServiceTests {
 
         #expect(await store.subscribeCount == 1)
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `given the panel opens again then the subscription is not saved again`() async {
+        let store = InMemoryFamilyRecordStore()
+        let service = makeService(store: store)
+
+        await service.startPublishing()
+        await service.stopPublishing()
+        await service.startPublishing()
+
+        #expect(await store.subscribeCount == 1)
+    }
+}
+
+// MARK: - Announcing on open
+
+@MainActor
+@Suite("Announcing this device")
+struct AnnounceTests {
+    private let now = Date(timeIntervalSince1970: 1_798_000_000)
+
+    @Test
+    func `given a publish a minute ago under the same name then the panel announces nothing`() {
+        #expect(!LocationService.shouldAnnounce(name: "Ann", lastName: "Ann", lastPublish: now - 60, now: now))
+    }
+
+    @Test
+    func `given a new name then the panel announces it at once`() {
+        #expect(LocationService.shouldAnnounce(name: "Annie", lastName: "Ann", lastPublish: now - 60, now: now))
+    }
+
+    @Test
+    func `given nothing published since launch then the panel announces`() {
+        #expect(LocationService.shouldAnnounce(name: "Ann", lastName: nil, lastPublish: .distantPast, now: now))
+    }
+
+    @Test
+    func `given a long-still device then the panel announces again`() {
+        let stale = now - LocationService.announceInterval
+        #expect(LocationService.shouldAnnounce(name: "Ann", lastName: "Ann", lastPublish: stale, now: now))
+    }
 }
 
 // MARK: - LocationViewModel arrivals

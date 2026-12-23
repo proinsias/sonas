@@ -23,6 +23,7 @@ final class EventsViewModel {
 
     private var hasLoaded = false
     private var loadTask: Task<Void, Never>?
+    private var pendingStoreRefresh: Task<Void, Never>?
     private let service: any CalendarServiceProtocol
     private let cache: CacheServiceProtocol
 
@@ -63,14 +64,8 @@ final class EventsViewModel {
             needsGoogleReconnect = service.needsGoogleReconnect
 
             #if os(macOS)
-                for event in events {
-                    Task {
-                        await MacNotificationService.shared.scheduleCalendarReminder(
-                            eventTitle: event.title,
-                            startDate: event.startDate
-                        )
-                    }
-                }
+                let upcoming = events
+                Task { await MacNotificationService.shared.syncCalendarReminders(for: upcoming) }
             #endif
         } catch CalendarServiceError.eventKitPermissionDenied {
             error = .permissionDenied
@@ -101,6 +96,18 @@ final class EventsViewModel {
         while !Task.isCancelled {
             await refresh()
             try? await Task.sleep(for: interval)
+        }
+    }
+
+    /// Refreshes shortly after the device's calendar database changes, so an event added, moved or deleted in
+    /// Calendar shows here at once instead of at the next five-minute refresh. EventKit posts several changes in
+    /// a row while it syncs; changes that arrive within `delay` of each other cause one refresh.
+    func calendarStoreDidChange(after delay: Duration = .seconds(1)) {
+        pendingStoreRefresh?.cancel()
+        pendingStoreRefresh = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await self?.refresh()
         }
     }
 

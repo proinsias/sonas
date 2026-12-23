@@ -6,7 +6,8 @@ import SwiftUI
 /// sits in a glass capsule so it stays legible over any photo, in either theme.
 struct TVSlideshowPanelView: View {
     @State private var selectedIndex = 0
-    @State private var imageData: Data?
+    /// Decoded off the main actor when it loads; decoding the 4K data in `body` redid it on every redraw.
+    @State private var image: UIImage?
 
     let vm: PhotoViewModel
 
@@ -19,10 +20,8 @@ struct TVSlideshowPanelView: View {
             caption
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onReceive(Timer.publish(every: Self.interval, on: .main, in: .common).autoconnect()) { _ in
-            guard !vm.photos.isEmpty else { return }
-            selectedIndex = (selectedIndex + 1) % vm.photos.count
-        }
+        // A timer publisher made in `body` was remade, and so restarted, each time the photo changed.
+        .task { await advance() }
         .task(id: selectedIndex) {
             await loadCurrentPhoto()
         }
@@ -32,8 +31,8 @@ struct TVSlideshowPanelView: View {
 
     @ViewBuilder
     private var photoContent: some View {
-        if let data = imageData, let uiImage = UIImage(data: data) {
-            Image(uiImage: uiImage)
+        if let image {
+            Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -63,20 +62,29 @@ struct TVSlideshowPanelView: View {
         .environment(\.colorScheme, .dark)
         .sonasGlassCapsule()
         .padding(Layout.panelPadding)
-        .opacity(imageData == nil ? 0 : 1)
+        .opacity(image == nil ? 0 : 1)
         .accessibilityHidden(true)
     }
 
     private func loadCurrentPhoto() async {
         guard !vm.photos.isEmpty else {
-            imageData = nil
+            image = nil
             return
         }
         let index = min(selectedIndex, vm.photos.count - 1)
         // A failed load keeps the photo already on screen.
-        guard let data = try? await vm.loadFullImage(for: vm.photos[index]) else { return }
+        guard let loaded = try? await vm.fullImage(for: vm.photos[index]) else { return }
         withAnimation(.easeInOut(duration: 0.6)) {
-            imageData = data
+            image = loaded
+        }
+    }
+
+    /// Moves to the next photo every `interval` until the tile goes away.
+    private func advance() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(Self.interval))
+            guard !Task.isCancelled, !vm.photos.isEmpty else { continue }
+            selectedIndex = (selectedIndex + 1) % vm.photos.count
         }
     }
 }

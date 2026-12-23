@@ -63,7 +63,7 @@ struct CacheContractTests {
     // MARK: - evictStaleEntries removes weather older than TTL
 
     @Test
-    func `given weather saved more than 1 hour ago when evictStaleEntries_called then loadWeather_returns_nil`(
+    func `given weather saved more than a day ago when evictStaleEntries_called then loadWeather_returns_nil`(
     ) async throws {
         let sut = try makeInMemoryService()
 
@@ -78,7 +78,7 @@ struct CacheContractTests {
         let container = try ModelContainer(for: schema, configurations: config)
         let staleSvc = CacheService(container: container)
 
-        let staleDate = Date.now.addingTimeInterval(-7200) // 2 hours ago
+        let staleDate = Date.now.addingTimeInterval(-25 * 3600) // over a day ago
         let snapshot = WeatherSnapshot(
             temperature: 20.0, feelsLike: 18.0,
             conditionDescription: "Clear", conditionSymbolName: "sun.max.fill",
@@ -91,7 +91,7 @@ struct CacheContractTests {
         try await staleSvc.evictStaleEntries()
 
         let loaded = await staleSvc.loadWeather()
-        #expect(loaded == nil, "Stale weather (>1h old) must be evicted and return nil")
+        #expect(loaded == nil, "Weather over a day old must be evicted and return nil")
     }
 
     // MARK: - Location round-trip

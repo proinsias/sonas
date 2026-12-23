@@ -30,8 +30,7 @@ struct WeatherPanelView: View {
         ) {
             content
         }
-        .task { await viewModel.start() }
-        .onDisappear { viewModel.stop() }
+        .task { await viewModel.run() }
     }
 
     @ViewBuilder

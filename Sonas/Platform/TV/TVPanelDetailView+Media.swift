@@ -73,7 +73,8 @@ struct TVMemberRow: View {
 struct TVPhotoDetailView: View {
     let vm: PhotoViewModel
     @State private var selectedIndex = 0
-    @State private var imageData: Data?
+    /// Decoded off the main actor when it loads, not in `body`.
+    @State private var image: UIImage?
     @State private var isChoosingAlbum = false
     @State private var isPlaying = false
     @FocusState private var isFocused: Bool
@@ -113,8 +114,8 @@ struct TVPhotoDetailView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if let data = imageData, let uiImage = UIImage(data: data) {
-                Image(uiImage: uiImage)
+            if let image {
+                Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
                     .transition(.opacity)
@@ -193,8 +194,8 @@ struct TVPhotoDetailView: View {
     private func loadCurrentPhoto() async {
         guard !vm.photos.isEmpty else { return }
         // Keep the previous photo on screen until the next one arrives.
-        if let data = try? await vm.loadFullImage(for: vm.photos[selectedIndex]) {
-            imageData = data
+        if let loaded = try? await vm.fullImage(for: vm.photos[selectedIndex]) {
+            image = loaded
         }
     }
 }

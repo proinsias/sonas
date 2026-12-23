@@ -73,7 +73,8 @@ final class CacheService: CacheServiceProtocol {
     // MARK: - TTL constants (research.md §Decision 9)
 
     private enum TTL {
-        static let weather: TimeInterval = 3600 // 1 hour
+        /// Weather older than this is still returned (the panel labels it with its age), but no older.
+        static let weather: TimeInterval = 24 * 3600
         static let location: TimeInterval = 300 // 5 minutes
         static let task: TimeInterval = 86400 // 24 hours
         // Calendar events: evicted if past their endDate (handled in evictStaleEntries)

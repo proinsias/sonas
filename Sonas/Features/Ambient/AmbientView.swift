@@ -65,7 +65,8 @@ struct AmbientView: View {
     let photoVM: PhotoViewModel
     let onDismiss: () -> Void
 
-    @State private var photoData: Data?
+    /// Decoded once per photo. Decoding the 4K data inside `body` redid it on every redraw.
+    @State private var photo: PlatformImage?
     @State private var photoIndex = 0
     @State private var startedAt = Date()
     @FocusState private var isFocused: Bool
@@ -91,21 +92,19 @@ struct AmbientView: View {
             isFocused = true
         }
         .task(id: photoIndex) { await loadPhoto() }
-        .onReceive(Timer.publish(every: Self.photoInterval, on: .main, in: .common).autoconnect()) { _ in
-            guard !photoVM.photos.isEmpty else { return }
-            photoIndex = (photoIndex + 1) % photoVM.photos.count
-        }
+        // A timer publisher made in `body` was remade, and so restarted, each time the photo changed.
+        .task { await advancePhotos() }
         #if os(tvOS)
-        .onMoveCommand { _ in onDismiss() }
-        .onExitCommand { onDismiss() }
-        .onPlayPauseCommand { onDismiss() }
+            .onMoveCommand { _ in onDismiss() }
+            .onExitCommand { onDismiss() }
+            .onPlayPauseCommand { onDismiss() }
         #endif
-        .accessibilityLabel("Screen saver. Tap or press any button to return to Sonas.")
+            .accessibilityLabel("Screen saver. Tap or press any button to return to Sonas.")
     }
 
     @ViewBuilder
     private func photoLayer(size: CGSize) -> some View {
-        if let data = photoData, let image = PlatformImage(data: data) {
+        if let image = photo {
             TimelineView(.animation) { context in
                 // Slow zoom that restarts with each photo (Ken Burns), kept dim.
                 let progress = context.date.timeIntervalSince(startedAt)
@@ -153,13 +152,22 @@ struct AmbientView: View {
 
     private func loadPhoto() async {
         guard !photoVM.photos.isEmpty else {
-            photoData = nil
+            photo = nil
             return
         }
         let index = min(photoIndex, photoVM.photos.count - 1)
         // A failed load keeps the photo already on screen.
-        if let data = try? await photoVM.loadFullImage(for: photoVM.photos[index]) {
-            photoData = data
+        if let image = try? await photoVM.fullImage(for: photoVM.photos[index]) {
+            photo = image
+        }
+    }
+
+    /// Moves to the next photo every `photoInterval` until the ambient screen goes away.
+    private func advancePhotos() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(Self.photoInterval))
+            guard !Task.isCancelled, !photoVM.photos.isEmpty else { continue }
+            photoIndex = (photoIndex + 1) % photoVM.photos.count
         }
     }
 }

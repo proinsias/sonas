@@ -42,4 +42,17 @@ struct EventsRefreshLoopTests {
 
         #expect(service.fetchCount == 3)
     }
+
+    @Test
+    func `given a burst of calendar changes when they settle then the events load once`() async throws {
+        let service = CountingCalendarService()
+        let vm = EventsViewModel(service: service, cache: CacheService(container: nil))
+
+        for _ in 0 ..< 5 {
+            vm.calendarStoreDidChange(after: .milliseconds(50))
+        }
+        try await Task.sleep(for: .milliseconds(400))
+
+        #expect(service.fetchCount == 1)
+    }
 }

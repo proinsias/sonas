@@ -47,7 +47,7 @@ struct SonasApp: App {
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
-                scheduleBGRefresh()
+                Self.scheduleBGRefresh()
             }
         }
     }
@@ -63,6 +63,9 @@ struct SonasApp: App {
 
             var completed = false
             let refreshTask = Task {
+                // iOS runs one refresh per request. Without asking for the next one here, the app refreshed
+                // once after going to the background and then not again until it was opened.
+                await MainActor.run { Self.scheduleBGRefresh() }
                 do {
                     try await Self.refreshData()
 
@@ -90,17 +93,29 @@ struct SonasApp: App {
     }
 
     /// Fetches weather and tasks into the cache, and sends events and weather to the watch.
+    ///
+    /// Each source is fetched even when another fails: a WeatherKit outage used to skip the tasks, the watch
+    /// and the cache clean-up too. The first failure is rethrown at the end so the task reports it.
     private static func refreshData() async throws {
+        var firstFailure: Error?
         var freshWeather: WeatherSnapshot?
         if let coord = AppConfiguration.shared.homeLocation {
-            let (snapshot, forecast) = try await WeatherService().fetchWeather(for: coord)
-            try await CacheService.shared.saveWeather(snapshot, forecast: forecast)
-            freshWeather = snapshot
+            do {
+                let (snapshot, forecast) = try await WeatherService().fetchWeather(for: coord)
+                try await CacheService.shared.saveWeather(snapshot, forecast: forecast)
+                freshWeather = snapshot
+            } catch {
+                firstFailure = error
+            }
         }
 
         if AppConfiguration.shared.todoistAPIToken != nil {
-            let tasks = try await TodoistService().fetchTasks()
-            try await CacheService.shared.saveTasks(tasks)
+            do {
+                let tasks = try await TodoistService().fetchTasks()
+                try await CacheService.shared.saveTasks(tasks)
+            } catch {
+                firstFailure = firstFailure ?? error
+            }
         }
 
         // Calendar problems (no permission, offline) must not stop the watch getting weather.
@@ -108,9 +123,10 @@ struct SonasApp: App {
         WatchSync.shared.sendRefresh(events: events, weather: freshWeather)
 
         try await CacheService.shared.evictStaleEntries()
+        if let firstFailure { throw firstFailure }
     }
 
-    private func scheduleBGRefresh() {
+    private static func scheduleBGRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: "com.sonas.refresh")
         request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         do {

@@ -10,35 +10,37 @@ struct HomeHeroView: View {
     @State private var config = AppConfiguration.shared
     @ScaledMetric(relativeTo: .largeTitle) private var timeSize: CGFloat = 54
 
+    /// The whole card follows the minute, not only the clock: VoiceOver reads the card as one label, and a
+    /// label worked out outside the timeline kept reading the time the card was first drawn.
     var body: some View {
-        HStack(alignment: .center, spacing: Layout.spacingL) {
-            clock
-            Spacer(minLength: Layout.spacingM)
-            weather
+        TimelineView(.everyMinute) { context in
+            HStack(alignment: .center, spacing: Layout.spacingL) {
+                clock(at: context.date)
+                Spacer(minLength: Layout.spacingM)
+                weather
+            }
+            .padding(Layout.panelPadding)
+            .frame(maxWidth: .infinity)
+            .sonasCard()
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(accessibilitySummary(at: context.date))
+            .accessibilityIdentifier("ClockPanel")
         }
-        .padding(Layout.panelPadding)
-        .frame(maxWidth: .infinity)
-        .sonasCard()
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilitySummary)
-        .accessibilityIdentifier("ClockPanel")
     }
 
-    private var clock: some View {
-        TimelineView(.everyMinute) { context in
-            VStack(alignment: .leading, spacing: 2) {
-                Text(context.date, format: .dateTime.hour().minute())
-                    .font(.displayNumeral(size: timeSize))
-                    .monospacedDigit()
-                    .numericTransition(value: context.date.formatted(.dateTime.hour().minute()))
-                    .foregroundStyle(Color.panelForeground)
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                Text(context.date, format: .dateTime.weekday(.wide).month().day())
-                    .font(.subheadline)
-                    .foregroundStyle(Color.secondaryLabel)
-                    .lineLimit(1)
-            }
+    private func clock(at date: Date) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(date, format: .dateTime.hour().minute())
+                .font(.displayNumeral(size: timeSize))
+                .monospacedDigit()
+                .numericTransition(value: date.formatted(.dateTime.hour().minute()))
+                .foregroundStyle(Color.panelForeground)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            Text(date, format: .dateTime.weekday(.wide).month().day())
+                .font(.subheadline)
+                .foregroundStyle(Color.secondaryLabel)
+                .lineLimit(1)
         }
     }
 
@@ -71,8 +73,8 @@ struct HomeHeroView: View {
         TemperatureFormat.string(celsius: celsius, useFahrenheit: config.useFahrenheit)
     }
 
-    private var accessibilitySummary: String {
-        let time = Date.now.formatted(.dateTime.hour().minute())
+    private func accessibilitySummary(at date: Date) -> String {
+        let time = date.formatted(.dateTime.hour().minute())
         guard let snapshot = weatherVM.snapshot else { return "Time \(time)" }
         return "Time \(time). \(snapshot.conditionDescription), \(temperature(snapshot.temperature))"
     }

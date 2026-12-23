@@ -282,6 +282,7 @@ targets:
       - path: Sonas/Platform/TV/TVSlideshowPanelView.swift
       - path: Sonas/Features/Calendar/CalendarService.swift
       - path: Sonas/Features/Calendar/GoogleCalendarResponse.swift
+      - path: Sonas/Features/Calendar/GoogleCalendarList.swift
       - path: Sonas/Features/Weather
         excludes:
           - 'WeatherPanelView.swift'
@@ -423,6 +424,20 @@ targets:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
       - package: SonasDependencies
+  # ─── macOS Unit Tests ─────────────────────────────────────────────────────────
+  # Mac-only code (notifications, the menu bar). Shared logic is covered by SonasTests on iOS.
+  MacSonasTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: '15.0'
+    sources:
+      - path: MacSonasTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.mac.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: MacSonas
   # ─── macOS UI Tests ───────────────────────────────────────────────────────────
   MacSonasUITests:
     type: bundle.ui-testing
@@ -500,6 +515,22 @@ schemes:
       targets:
         - name: MacSonasUITests
           parallelizable: false
+  MacSonasTests:
+    build:
+      targets:
+        MacSonasTests: all
+    test:
+      config: Debug
+      # The tests run inside the app, which must not reach iCloud, Google or Spotify.
+      environmentVariables:
+        USE_MOCK_LOCATION: '1'
+        USE_MOCK_WEATHER: '1'
+        USE_MOCK_CALENDAR: '1'
+        USE_MOCK_TASKS: '1'
+        USE_MOCK_PHOTOS: '1'
+        USE_MOCK_JAM: '1'
+      targets:
+        - name: MacSonasTests
   TVSonasUITests:
     build:
       targets:

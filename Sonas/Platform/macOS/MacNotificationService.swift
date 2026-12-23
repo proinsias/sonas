@@ -6,13 +6,19 @@ protocol UserNotificationCenterProtocol {
     var delegate: UNUserNotificationCenterDelegate? { get set }
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
-    func notificationSettings() async -> UNNotificationSettings
+    /// Whether Sonas may post notifications. A plain value, so a test double can answer it (the system's
+    /// `UNNotificationSettings` has no public initialiser).
+    func authorizationStatus() async -> UNAuthorizationStatus
     func add(_ request: UNNotificationRequest) async throws
     func pendingNotificationRequests() async -> [UNNotificationRequest]
     func removePendingNotificationRequests(withIdentifiers identifiers: [String])
 }
 
-extension UNUserNotificationCenter: UserNotificationCenterProtocol {}
+extension UNUserNotificationCenter: UserNotificationCenterProtocol {
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        await notificationSettings().authorizationStatus
+    }
+}
 
 protocol MacNotificationServiceProtocol: Sendable {
     func register() async
@@ -20,7 +26,7 @@ protocol MacNotificationServiceProtocol: Sendable {
     func isAuthorized() async -> Bool
     func cancelCalendarReminders() async
     func scheduleLocationArrival(memberName: String, placeName: String) async
-    func scheduleCalendarReminder(eventTitle: String, startDate: Date) async
+    func syncCalendarReminders(for events: [CalendarEvent]) async
 }
 
 final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @unchecked Sendable {
@@ -87,7 +93,7 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
 
     /// Whether macOS already lets Sonas post notifications, without asking.
     func isAuthorized() async -> Bool {
-        let status = await center.notificationSettings().authorizationStatus
+        let status = await center.authorizationStatus()
         return status == .authorized || status == .provisional
     }
 
@@ -99,10 +105,7 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
     }
 
     func scheduleLocationArrival(memberName: String, placeName: String) async {
-        guard NotificationPreferences.isEnabled(.arrivals, in: .shared) else { return }
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-        else { return }
+        guard NotificationPreferences.isEnabled(.arrivals, in: .shared), await isAuthorized() else { return }
 
         let content = UNMutableNotificationContent()
         content.title = "\(memberName) arrived"
@@ -128,31 +131,44 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
         }
     }
 
-    func scheduleCalendarReminder(eventTitle: String, startDate: Date) async {
-        guard NotificationPreferences.isEnabled(.events, in: .shared) else { return }
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-        else { return }
+    /// Makes the waiting event reminders match `events` (`EventReminderPlan`): adds the new ones, re-adds any
+    /// whose title changed, and removes those for events that moved, were cancelled or are all-day.
+    ///
+    /// Each refresh used to add a reminder per event and remove none, so a moved or cancelled event still
+    /// reminded at its old time, and an all-day event reminded at 11:45 the night before.
+    func syncCalendarReminders(for events: [CalendarEvent]) async {
+        guard NotificationPreferences.isEnabled(.events, in: .shared), await isAuthorized() else { return }
+        let wanted = EventReminderPlan.reminders(for: events, now: .now)
+        let pending = await center.pendingNotificationRequests()
+            .filter { $0.content.categoryIdentifier == Category.calendar }
+        let wantedIDs = Set(wanted.map(\.identifier))
+        let stale = pending.map(\.identifier).filter { !wantedIDs.contains($0) }
+        if !stale.isEmpty {
+            center.removePendingNotificationRequests(withIdentifiers: stale)
+        }
+        let pendingTitles = Dictionary(pending.map { ($0.identifier, $0.content.title) }) { first, _ in first }
+        for reminder in wanted where pendingTitles[reminder.identifier] != reminder.title {
+            await add(reminder)
+        }
+    }
 
+    /// Schedules one reminder; one with the same identifier is replaced.
+    private func add(_ reminder: EventReminderPlan.Reminder) async {
         let content = UNMutableNotificationContent()
-        content.title = "Upcoming Event"
-        content.body = eventTitle
+        content.title = reminder.title
+        content.body = reminder.body
         content.categoryIdentifier = Category.calendar
         content.userInfo = ["section": AppSection.calendar.rawValue]
         content.sound = .default
 
-        // Fire 15 minutes before
-        let triggerDate = startDate.addingTimeInterval(-15 * 60)
         let components = Calendar.current.dateComponents(
             [.year, .month, .day, .hour, .minute, .second],
-            from: triggerDate
+            from: reminder.fireDate
         )
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-
         let request = UNNotificationRequest(
-            identifier: "calendar-\(eventTitle)-\(startDate.timeIntervalSince1970)",
+            identifier: reminder.identifier,
             content: content,
-            trigger: trigger
+            trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         )
 
         do {
