@@ -133,6 +133,11 @@ struct MacMenuBarPopoverView: View {
                         Text(weather.conditionDescription)
                             .font(.caption)
                             .foregroundStyle(Color.secondaryLabel)
+                        // WeatherKit requires the Apple Weather mark wherever its data is shown.
+                        Text(AppLinks.appleWeatherMark)
+                            .font(.caption2)
+                            .foregroundStyle(Color.secondaryLabel)
+                            .accessibilityLabel("Apple Weather")
                     }
                 }
             } else {

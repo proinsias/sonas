@@ -42,6 +42,7 @@ struct SettingsView: View {
                 #if os(macOS)
                     NotificationsSettingsSection()
                 #endif
+                AboutSettingsSection()
             }
             // macOS defaults to the flat "columns" style, which stacks the sections with no grouping.
             .formStyle(.grouped)

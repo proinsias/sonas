@@ -60,6 +60,8 @@ private struct TVWeatherDetailView: View {
                         Divider()
                         forecastStrip(vm.forecast)
                     }
+                    // Required credits for WeatherKit and Open-Meteo.
+                    WeatherAttributionView(showsAirQualityCredit: snapshot.airQualityIndex != nil)
                 } else if vm.isLoading {
                     ProgressView("Loading weather…")
                         .frame(maxWidth: .infinity, minHeight: 200)
