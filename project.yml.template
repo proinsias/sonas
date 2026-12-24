@@ -49,12 +49,14 @@ targets:
         CFBundleDisplayName: Sonas
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
-        # Location permissions
-        NSLocationWhenInUseUsageDescription: 'Sonas shares your location with family members via CloudKit.'
-        NSLocationAlwaysAndWhenInUseUsageDescription:
-          'Sonas updates your location in the background so family members always see where you are.'
+        # Location permissions. iOS asks only for When In Use (LocationService), so there is no
+        # NSLocationAlwaysAndWhenInUseUsageDescription: App Review checks that each key matches what the app asks.
+        NSLocationWhenInUseUsageDescription:
+          'Sonas saves this device''s location to your private iCloud so the Family panel on your other devices can
+          show where it is, for example "At home".'
         # Photo permissions
-        NSPhotoLibraryUsageDescription: 'Sonas reads your iCloud Shared Album to display family photos.'
+        NSPhotoLibraryUsageDescription:
+          'Sonas shows a slideshow of the photo album you choose, such as your family''s iCloud Shared Album.'
         NSCalendarsFullAccessUsageDescription: 'Sonas shows your upcoming events from the calendars on this device.'
         # Shared keychain access group (iOS + tvOS + macOS must use the same value).
         # Lets a Todoist token / Google refresh token saved on the iPhone sync to the Apple TV
@@ -202,6 +204,9 @@ targets:
           - 'Mocks/**'
           - '**/*.md'
       - path: WatchSonas/Assets.xcassets
+      # Privacy manifest (App Store requires one per bundle that uses a required-reason API)
+      - path: WatchSonas/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: WatchSonas/Info.plist
       properties:
@@ -210,6 +215,7 @@ targets:
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.yourteam.sonas
+        ITSAppUsesNonExemptEncryption: NO
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.watch
@@ -232,6 +238,8 @@ targets:
       - path: Sonas/Shared/Models/WatchSnapshotStorage.swift
       - path: Sonas/Shared/Models/ComplicationTimeline.swift
       - path: Sonas/Shared/Extensions/TemperatureFormat.swift
+      - path: WatchSonas/Complications/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: WatchSonas/Complications-Info.plist
       properties:
@@ -302,12 +310,15 @@ targets:
           - '**/*.md'
       - path: TVTopShelfExtension/TVTopShelfSnapshot.swift
       - path: TVSonas/Assets.xcassets
+      - path: TVSonas/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: TVSonas/Info.plist
       properties:
         CFBundleDisplayName: Sonas
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
+        ITSAppUsesNonExemptEncryption: NO
         NSPhotoLibraryUsageDescription: 'Sonas shows photos from the album you choose as a slideshow.'
         # Same OAuth clients as the iOS app: the TV refreshes the Google and Spotify tokens the
         # iPhone published.
@@ -392,14 +403,24 @@ targets:
         excludes:
           - '**/*.md'
       - path: MacSonas/Assets.xcassets
+      - path: MacSonas/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: MacSonas/Info.plist
       properties:
         CFBundleDisplayName: Sonas
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
-        NSLocationWhenInUseUsageDescription: 'Sonas shows your family members on a map.'
-        NSPhotoLibraryUsageDescription: 'Sonas reads your iCloud Shared Album to display family photos.'
+        ITSAppUsesNonExemptEncryption: NO
+        # The Mac asks for location to publish its own position (LocationService), not to show a map.
+        NSLocationUsageDescription:
+          'Sonas saves this Mac''s location to your private iCloud so the Family panel on your other devices can
+          show where it is, for example "At home".'
+        NSLocationWhenInUseUsageDescription:
+          'Sonas saves this Mac''s location to your private iCloud so the Family panel on your other devices can
+          show where it is, for example "At home".'
+        NSPhotoLibraryUsageDescription:
+          'Sonas shows a slideshow of the photo album you choose, such as your family''s iCloud Shared Album.'
         NSCalendarsFullAccessUsageDescription: 'Sonas shows your upcoming events from the calendars on this device.'
         GIDClientID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
         SPTClientID: 'YOUR_SPOTIFY_CLIENT_ID'
@@ -417,6 +438,13 @@ targets:
     entitlements:
       path: MacSonas/MacSonas.entitlements
       properties:
+        # The Mac App Store accepts only sandboxed apps (App Review Guideline 2.4.5(i)). Each entitlement
+        # below opens one thing the sandbox would otherwise block.
+        com.apple.security.app-sandbox: true
+        # Google Calendar, Todoist, Spotify, Open-Meteo and WeatherKit.
+        com.apple.security.network.client: true
+        # LocationService publishes this Mac's position.
+        com.apple.security.personal-information.location: true
         # Hardened runtime blocks PhotoKit without this, so macOS never prompts or lists the app.
         com.apple.security.personal-information.photos-library: true
         com.apple.security.personal-information.calendars: true

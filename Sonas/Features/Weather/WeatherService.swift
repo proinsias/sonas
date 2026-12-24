@@ -61,7 +61,9 @@ final class WeatherService: WeatherServiceProtocol {
         from wk: (current: CurrentWeather, daily: Forecast<DayWeather>),
         aqiValue: Int?
     ) -> WeatherSnapshot {
-        WeatherSnapshot(
+        // `first`, not `[0]`: an empty daily forecast must not crash the app (Guideline 2.1).
+        let today = wk.daily.first
+        return WeatherSnapshot(
             temperature: wk.current.temperature.converted(to: .celsius).value,
             feelsLike: wk.current.apparentTemperature.converted(to: .celsius).value,
             conditionDescription: wk.current.condition.description,
@@ -74,9 +76,9 @@ final class WeatherService: WeatherServiceProtocol {
             pressureTrend: PressureTrend(weatherKitTrend: wk.current.pressureTrend),
             airQualityIndex: aqiValue,
             aiqCategory: aqiValue.map { AQICategory(usAQI: $0) },
-            sunriseTime: wk.daily[0].sun.sunrise ?? .now,
-            sunsetTime: wk.daily[0].sun.sunset ?? .now,
-            moonPhase: MoonPhase(weatherKit: wk.daily[0].moon.phase),
+            sunriseTime: today?.sun.sunrise ?? .now,
+            sunsetTime: today?.sun.sunset ?? .now,
+            moonPhase: today.map { MoonPhase(weatherKit: $0.moon.phase) } ?? .newMoon,
             fetchedAt: .now
         )
     }

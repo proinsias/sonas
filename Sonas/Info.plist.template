@@ -46,12 +46,16 @@
     </array>
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
-    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>Sonas updates your location in the background so family members always see where you are.</string>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Sonas shows your upcoming events from the calendars on this device.</string>
+    <!-- editorconfig-checker-disable -->
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Sonas shares your location with family members via CloudKit.</string>
+    <string>Sonas saves this device's location to your private iCloud so the Family panel on your other devices can show where it is, for example "At home".</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Sonas reads your iCloud Shared Album to display family photos.</string>
+    <string>Sonas shows a slideshow of the photo album you choose, such as your family's iCloud Shared Album.</string>
+    <!-- editorconfig-checker-enable -->
     <!-- Replace YOUR_SPOTIFY_CLIENT_ID with the client ID from developer.spotify.com/dashboard,
         and register the redirect URI sonas-spotify://callback for it. -->
     <key>SPTClientID</key>

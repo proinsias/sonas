@@ -42,6 +42,11 @@ struct WatchDashboardView: View {
                         .font(.footnote)
                         .foregroundStyle(Color.secondaryLabel)
                         .lineLimit(1)
+                    // WeatherKit requires the Apple Weather mark wherever its data is shown.
+                    Text(AppLinks.appleWeatherMark)
+                        .font(.caption2)
+                        .foregroundStyle(Color.secondaryLabel)
+                        .accessibilityLabel("Apple Weather")
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(weather.conditionDescription), \(temperature)")

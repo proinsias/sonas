@@ -66,6 +66,12 @@ struct TVHeroPanel: View {
                             .font(.callout)
                             .foregroundStyle(Color.secondaryLabel)
                     }
+                    // WeatherKit requires the Apple Weather mark wherever its data is shown; the full
+                    // credits are on the weather detail screen this panel opens.
+                    Text(AppLinks.appleWeatherMark)
+                        .font(.caption2)
+                        .foregroundStyle(Color.secondaryLabel)
+                        .accessibilityLabel("Apple Weather")
                 }
             }
         } else if vm.isLoading {

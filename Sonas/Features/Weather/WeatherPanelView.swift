@@ -70,6 +70,12 @@ struct WeatherPanelView: View {
                 Divider().overlay(Color.divider)
                 forecastStrip(forecast)
             }
+            // Required credits for WeatherKit and Open-Meteo. The compact card is one tap target, so its
+            // links live in the expanded view and in Settings > About.
+            WeatherAttributionView(
+                showsAirQualityCredit: snapshot.airQualityIndex != nil,
+                showsLinks: density == .expanded
+            )
         }
     }
 
