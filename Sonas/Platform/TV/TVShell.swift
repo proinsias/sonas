@@ -68,9 +68,12 @@ final class TVShell {
     func loadAll() async {
         // A place chosen on the iPhone arrives through the shared keychain.
         AppConfiguration.shared.adoptSyncedHomePlace()
+        // Locations start on their own: `start()` returns only once CloudKit answers, and a first fetch that
+        // fails (no network at boot) used to hold up the calendar, Now Playing, the Top Shelf and the
+        // refresh loop for good.
+        Task { await self.locationVM.start() }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.weatherVM.start() }
-            group.addTask { await self.locationVM.start() }
             group.addTask { await self.photoVM.load() }
             group.addTask { await self.tasksVM.start() }
         }

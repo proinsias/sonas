@@ -57,22 +57,30 @@ enum SharedKeychain {
     }
 
     /// Services already re-saved this launch (one-time migration of items stored by earlier
-    /// versions without the shared group).
+    /// versions without the shared group). Guarded by `migrationLock`: `load` is called from the
+    /// main actor and from the Google and Spotify token actors at the same time.
     nonisolated(unsafe) private static var migrated: Set<String> = []
+    private static let migrationLock = NSLock()
 
     /// Returns the stored value for `service`, searching the shared group first and then any
     /// copy this app can see.
     static func load(service: String) -> String? {
         var found: String?
+        var foundInSharedGroup = false
         if let group = accessGroup {
             found = read(baseQuery(service: service, group: group, synchronizable: kSecAttrSynchronizableAny))
+            foundInSharedGroup = found != nil
         }
         if found == nil {
             found = read(baseQuery(service: service, group: nil, synchronizable: kSecAttrSynchronizableAny))
         }
         guard let value = found else { return nil }
-        // Re-save once so legacy items move into the shared, synchronizable form.
-        if migrated.insert(service).inserted { save(value, service: service) }
+        // Re-save once so legacy items move into the shared, synchronizable form. An item already in
+        // the shared group (always synchronizable, see `save`) needs no move: re-saving it deleted and
+        // re-added it on every launch, re-syncing it and briefly leaving other readers with nothing.
+        if !foundInSharedGroup, migrationLock.withLock({ migrated.insert(service).inserted }) {
+            save(value, service: service)
+        }
         return value
     }
 

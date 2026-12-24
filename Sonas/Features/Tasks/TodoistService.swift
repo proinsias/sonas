@@ -45,8 +45,10 @@ final class TodoistService: TaskServiceProtocol {
         static let projects = "\(base)/projects"
         static let tasks = "\(base)/tasks"
 
+        /// The id comes from the API, but it is still encoded so it can only ever be one path segment.
         static func closeTask(id: String) -> String {
-            "\(base)/tasks/\(id)/close"
+            let escaped = id.addingPercentEncoding(withAllowedCharacters: OAuthForm.unreserved) ?? id
+            return "\(base)/tasks/\(escaped)/close"
         }
     }
 
@@ -147,6 +149,9 @@ final class TodoistService: TaskServiceProtocol {
                 cursor = decoded.nextCursor
             case 401:
                 throw TaskServiceError.authenticationFailed
+            case 429:
+                let retry = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "60") ?? 60
+                throw TaskServiceError.rateLimitExceeded(retryAfter: retry)
             default:
                 throw TaskServiceError.networkError(NSError(domain: "Todoist", code: http.statusCode))
             }
@@ -200,11 +205,9 @@ final class TodoistService: TaskServiceProtocol {
     /// // https://api.todoist.com/api/v1/tasks?limit=200&cursor=a%2Bb%3D
     /// ```
     static func pageURL(_ base: String, cursor: String?) throws -> URL {
-        var unreserved = CharacterSet.alphanumerics
-        unreserved.insert(charactersIn: "-._~")
         var query = "limit=\(pageSize)"
         if let cursor {
-            query += "&cursor=" + (cursor.addingPercentEncoding(withAllowedCharacters: unreserved) ?? cursor)
+            query += "&cursor=" + (cursor.addingPercentEncoding(withAllowedCharacters: OAuthForm.unreserved) ?? cursor)
         }
         guard var components = URLComponents(string: base) else {
             throw TaskServiceError.networkError(NSError(domain: "Todoist", code: -1))
@@ -226,7 +229,10 @@ final class TodoistService: TaskServiceProtocol {
             request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
             let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { break }
+            // A non-HTTP answer used to end the loop and return a partial list as if it were complete.
+            guard let http = response as? HTTPURLResponse else {
+                throw TaskServiceError.networkError(NSError(domain: "Todoist", code: -1))
+            }
 
             switch http.statusCode {
             case 200: break

@@ -107,10 +107,16 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         request.addValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
 
         let (data, response) = try await session.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode == 401 {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 {
             throw CalendarServiceError.googleAuthFailed(
                 NSError(domain: "GoogleCalendar", code: 401, userInfo: [NSLocalizedDescriptionKey: "Token expired"]),
             )
+        }
+        // A 403, 429 or 5xx carries an error body, not events: say so instead of failing to decode it.
+        // Matches `fetchCalendarList`.
+        guard status == 200 else {
+            throw CalendarServiceError.fetchFailed(NSError(domain: "GoogleCalendar", code: status))
         }
 
         let decoded = try JSONDecoder().decode(GoogleCalendarResponse.self, from: data)
@@ -241,6 +247,20 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         }
 
         func disconnectGoogleAccount() async {
+            // Revoke the grant at Google, not only forget it here: the refresh token was also copied
+            // to every device on this Apple ID (see `GoogleCredentialStore`), and a signed-out token
+            // would otherwise stay valid until the user removes Sonas in their Google account settings.
+            // Offline or already revoked: still clear everything locally.
+            if GIDSignIn.sharedInstance.currentUser == nil {
+                _ = try? await GIDSignIn.sharedInstance.restorePreviousSignIn()
+            }
+            if GIDSignIn.sharedInstance.currentUser != nil {
+                do {
+                    try await GIDSignIn.sharedInstance.disconnect()
+                } catch {
+                    SonasLogger.error(SonasLogger.calendar, "CalendarService: Google revoke failed", error: error)
+                }
+            }
             GIDSignIn.sharedInstance.signOut()
             GoogleCredentialStore.save(refreshToken: nil)
             isGoogleConnected = false

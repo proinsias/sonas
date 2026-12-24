@@ -2,6 +2,11 @@ pull_request_rules:
   - name: auto-merge when CI passes
     conditions:
       - base = main
+      # The repository is public: only the owner's and Dependabot's PRs merge themselves. A PR from
+      # anyone else waits for a human merge even when CI passes (CI runs the PR's own code and tests).
+      - or:
+          - author = proinsias
+          - author = dependabot[bot]
       - -draft
       - -title ~= (?i)\bWIP\b
       - check-success = prek

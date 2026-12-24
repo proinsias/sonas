@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+# Read-only token: no job writes to the repository, so a compromised action or a step run
+# against a PR's code cannot push, tag or edit issues.
+permissions:
+  contents: read
 jobs:
   prek:
     name: prek

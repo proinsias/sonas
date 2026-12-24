@@ -65,6 +65,13 @@ struct TodoistFetchTests {
         #expect(url.absoluteString == "https://api.todoist.com/api/v1/tasks?limit=200&cursor=a%2Bb%2Fc%3D")
     }
 
+    @Test
+    func `given a cursor with non-ASCII letters when the page URL is built then they are percent encoded`() throws {
+        let url = try TodoistService.pageURL("https://api.todoist.com/api/v1/tasks", cursor: "é1")
+
+        #expect(url.absoluteString == "https://api.todoist.com/api/v1/tasks?limit=200&cursor=%C3%A91")
+    }
+
     // MARK: TodoistDueDate
 
     private static let dublin = TimeZone(identifier: "Europe/Dublin") ?? .gmt
