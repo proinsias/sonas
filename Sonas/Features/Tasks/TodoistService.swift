@@ -147,13 +147,8 @@ final class TodoistService: TaskServiceProtocol {
                     TaskProject(id: $0.id, name: $0.name, order: $0.childOrder)
                 })
                 cursor = decoded.nextCursor
-            case 401:
-                throw TaskServiceError.authenticationFailed
-            case 429:
-                let retry = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "60") ?? 60
-                throw TaskServiceError.rateLimitExceeded(retryAfter: retry)
             default:
-                throw TaskServiceError.networkError(NSError(domain: "Todoist", code: http.statusCode))
+                throw Self.failure(for: http)
             }
         } while cursor != nil
 
@@ -180,19 +175,22 @@ final class TodoistService: TaskServiceProtocol {
         switch http.statusCode {
         case 200, 204:
             SonasLogger.tasks.info("TodoistService: task \(id) completed")
-        case 401:
-            throw TaskServiceError.authenticationFailed
-        case 429:
-            let retryAfter = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "60") ?? 60
-            throw TaskServiceError.rateLimitExceeded(retryAfter: retryAfter)
         default:
-            throw TaskServiceError.networkError(
-                NSError(domain: "Todoist", code: http.statusCode)
-            )
+            throw Self.failure(for: http)
         }
     }
 
     // MARK: - Private
+
+    /// The error for a response that isn't a success, shared by every request so they handle 401 and 429 alike
+    /// (listing projects used to have no 429 case).
+    static func failure(for http: HTTPURLResponse) -> TaskServiceError {
+        switch http.statusCode {
+        case 401: .authenticationFailed
+        case 429: .rateLimitExceeded(retryAfter: Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 60)
+        default: .networkError(NSError(domain: "Todoist", code: http.statusCode))
+        }
+    }
 
     /// Most items the API returns in one page (its maximum), so a typical family list arrives in one request.
     static let pageSize = 200
@@ -234,17 +232,7 @@ final class TodoistService: TaskServiceProtocol {
                 throw TaskServiceError.networkError(NSError(domain: "Todoist", code: -1))
             }
 
-            switch http.statusCode {
-            case 200: break
-            case 401: throw TaskServiceError.authenticationFailed
-            case 429:
-                let retry = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "60") ?? 60
-                throw TaskServiceError.rateLimitExceeded(retryAfter: retry)
-            default:
-                throw TaskServiceError.networkError(
-                    NSError(domain: "Todoist", code: http.statusCode)
-                )
-            }
+            guard http.statusCode == 200 else { throw Self.failure(for: http) }
 
             let decoded = try JSONDecoder().decode(TodoistPagedResponse<TodoistTask>.self, from: data)
             tasks.append(contentsOf: decoded.results.map { $0.toTodoTask() })

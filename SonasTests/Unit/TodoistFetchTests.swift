@@ -72,6 +72,35 @@ struct TodoistFetchTests {
         #expect(url.absoluteString == "https://api.todoist.com/api/v1/tasks?limit=200&cursor=%C3%A91")
     }
 
+    // MARK: failure(for:)
+
+    private func response(_ status: Int, headers: [String: String] = [:]) throws -> HTTPURLResponse {
+        try #require(HTTPURLResponse(
+            url: #require(URL(string: "https://api.todoist.com")), statusCode: status, httpVersion: nil,
+            headerFields: headers
+        ))
+    }
+
+    @Test
+    func `given a 429 with Retry-After when the failure is read then it waits that long`() throws {
+        let error = try TodoistService.failure(for: response(429, headers: ["Retry-After": "5"]))
+        guard case let .rateLimitExceeded(retry) = error else { Issue.record("got \(error)"); return }
+        #expect(retry == 5)
+    }
+
+    @Test
+    func `given a 429 without Retry-After when the failure is read then it waits a minute`() throws {
+        let error = try TodoistService.failure(for: response(429))
+        guard case let .rateLimitExceeded(retry) = error else { Issue.record("got \(error)"); return }
+        #expect(retry == 60)
+    }
+
+    @Test
+    func `given a 401 when the failure is read then the token is invalid`() throws {
+        let error = try TodoistService.failure(for: response(401))
+        guard case .authenticationFailed = error else { Issue.record("got \(error)"); return }
+    }
+
     // MARK: TodoistDueDate
 
     private static let dublin = TimeZone(identifier: "Europe/Dublin") ?? .gmt
