@@ -58,6 +58,9 @@ protocol TVCalendarClientProtocol: AnyObject, Sendable {
 }
 
 final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
+    /// Most pages of events read per calendar (250 each), far more than a 48-hour window holds.
+    static let maxEventPages = 10
+
     private enum Endpoint {
         static func events(calendarID: String) -> String {
             // Calendar ids hold characters such as `#` (holiday calendars) that a path cannot carry as they are.
@@ -92,35 +95,31 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         }
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
-        components.queryItems = [
+        let baseItems: [URLQueryItem] = [
             .init(name: "timeMin", value: formatter.string(from: timeMin)),
             .init(name: "timeMax", value: formatter.string(from: timeMax)),
             .init(name: "singleEvents", value: "true"),
             .init(name: "orderBy", value: "startTime"),
-            .init(name: "maxResults", value: "50")
+            .init(name: "maxResults", value: "250")
         ]
 
-        guard let url = components.url else {
-            throw CalendarServiceError.fetchFailed(NSError(domain: "GoogleCalendar", code: -1))
-        }
-        var request = URLRequest(url: url)
-        request.addValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        // A busy shared calendar can have more events in the window than one page holds; the first 50 used to be
+        // all that showed. Pages are capped so a server that keeps sending a token can't loop for ever.
+        var items: [GoogleCalendarItem] = []
+        var pageToken: String?
+        var pages = 0
+        repeat {
+            components.queryItems = baseItems + (pageToken.map { [URLQueryItem(name: "pageToken", value: $0)] } ?? [])
+            guard let url = components.url else {
+                throw CalendarServiceError.fetchFailed(NSError(domain: "GoogleCalendar", code: -1))
+            }
+            let page = try await fetchEventPage(url: url, accessToken: accessToken)
+            items += page.items
+            pageToken = page.nextPageToken
+            pages += 1
+        } while pageToken != nil && pages < Self.maxEventPages
 
-        let (data, response) = try await session.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 {
-            throw CalendarServiceError.googleAuthFailed(
-                NSError(domain: "GoogleCalendar", code: 401, userInfo: [NSLocalizedDescriptionKey: "Token expired"]),
-            )
-        }
-        // A 403, 429 or 5xx carries an error body, not events: say so instead of failing to decode it.
-        // Matches `fetchCalendarList`.
-        guard status == 200 else {
-            throw CalendarServiceError.fetchFailed(NSError(domain: "GoogleCalendar", code: status))
-        }
-
-        let decoded = try JSONDecoder().decode(GoogleCalendarResponse.self, from: data)
-        return decoded.items.map {
+        return items.map {
             $0.toCalendarEvent(
                 calendarName: calendar?.displayName ?? "Google Calendar",
                 colorHex: calendar?.backgroundColor

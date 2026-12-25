@@ -33,14 +33,14 @@ enum SharedKeychain {
     }
 
     /// Saves `value` for `service`; `nil` deletes every copy (local and synchronizable).
+    ///
+    /// An existing item is updated in place. Saving used to delete every copy and then add a new one, so a
+    /// reader in between found nothing, and if every add then failed the secret was gone.
     static func save(_ value: String?, service: String) {
-        // Remove every existing copy first (any group we can see, local or synchronizable).
-        let any = kSecAttrSynchronizableAny
-        SecItemDelete(baseQuery(service: service, group: nil, synchronizable: any) as CFDictionary)
-        if let group = accessGroup {
-            SecItemDelete(baseQuery(service: service, group: group, synchronizable: any) as CFDictionary)
+        guard let value else {
+            deleteAll(service: service)
+            return
         }
-        guard let value else { return }
 
         let data = Data(value.utf8)
         // Preferred: shared group + synchronizable. Then progressively weaker fallbacks.
@@ -50,9 +50,36 @@ enum SharedKeychain {
             (nil, false)
         ]
         for attempt in attempts {
-            var query = baseQuery(service: service, group: attempt.group, synchronizable: attempt.synchronizable)
-            query[kSecValueData as String] = data
-            if SecItemAdd(query as CFDictionary, nil) == errSecSuccess { return }
+            let query = baseQuery(service: service, group: attempt.group, synchronizable: attempt.synchronizable)
+            guard write(data, to: query) else { continue }
+            // A device-local copy from a save made while signed out of iCloud would otherwise shadow the
+            // synchronizable one in `load` (which matches either). Group items are always synchronizable, so
+            // this never touches the copy just written.
+            if attempt.synchronizable {
+                SecItemDelete(baseQuery(service: service, group: nil, synchronizable: false) as CFDictionary)
+            }
+            return
+        }
+    }
+
+    /// Updates the item `query` matches, or adds it when there is none. False when this form is refused here.
+    private static func write(_ data: Data, to query: [String: Any]) -> Bool {
+        let update = [kSecValueData as String: data]
+        let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if status == errSecSuccess { return true }
+        // Anything but "not there" means this form is refused (no group entitlement, signed out of iCloud).
+        guard status == errSecItemNotFound else { return false }
+        var add = query
+        add[kSecValueData as String] = data
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
+
+    /// Removes every copy of `service`: any group this app can see, local or synchronizable.
+    private static func deleteAll(service: String) {
+        let any = kSecAttrSynchronizableAny
+        SecItemDelete(baseQuery(service: service, group: nil, synchronizable: any) as CFDictionary)
+        if let group = accessGroup {
+            SecItemDelete(baseQuery(service: service, group: group, synchronizable: any) as CFDictionary)
         }
     }
 

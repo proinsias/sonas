@@ -167,6 +167,19 @@ struct WatchSnapshotTests {
     }
 
     @Test
+    func `a failed calendar fetch keeps the upcoming events and the old update time`() {
+        let previous = WatchSnapshot.make(
+            members: [], events: [event("Ended", start: -1200, length: 1800), event("Soon", start: 3600)],
+            weather: nil, useFahrenheit: false, now: now
+        )
+        let later = now.addingTimeInterval(1800)
+        let next = previous.refreshed(events: nil, weather: weather(20), useFahrenheit: false, now: later)
+        #expect(next.events.map(\.title) == ["Soon"])
+        #expect(next.weather?.temperatureCelsius == 20)
+        #expect(next.updatedAt == now)
+    }
+
+    @Test
     func `a background refresh replaces the weather when there is a new reading`() {
         let previous = WatchSnapshot.make(
             members: [], events: [], weather: weather(18), useFahrenheit: false, now: now

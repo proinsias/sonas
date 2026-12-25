@@ -118,8 +118,9 @@ struct SonasApp: App {
             }
         }
 
-        // Calendar problems (no permission, offline) must not stop the watch getting weather.
-        let events = await (try? CalendarService().fetchUpcomingEvents(hours: 48)) ?? []
+        // Calendar problems (no permission, offline) must not stop the watch getting weather. A failed fetch is
+        // nil, not [], so the watch keeps its agenda instead of showing an empty one as fresh.
+        let events = try? await CalendarService().fetchUpcomingEvents(hours: 48)
         WatchSync.shared.sendRefresh(events: events, weather: freshWeather)
 
         try await CacheService.shared.evictStaleEntries()

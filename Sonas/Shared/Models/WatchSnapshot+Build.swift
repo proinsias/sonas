@@ -46,15 +46,24 @@ extension WatchSnapshot {
 
     /// Refreshes events and weather but keeps the family list, which only the foreground app can fetch.
     /// Used by the background refresh; `weather` nil keeps the previous reading.
+    ///
+    /// `events` nil means the calendar fetch failed: the previous events that haven't ended are kept, and so is
+    /// `updatedAt`, so the watch shows the agenda as old instead of an empty agenda marked fresh.
     func refreshed(
-        events: [CalendarEvent],
+        events: [CalendarEvent]?,
         weather: WeatherSnapshot?,
         useFahrenheit: Bool,
         now: Date = .now
     ) -> WatchSnapshot {
-        var next = Self.make(members: [], events: events, weather: weather, useFahrenheit: useFahrenheit, now: now)
+        var next = Self.make(
+            members: [], events: events ?? [], weather: weather, useFahrenheit: useFahrenheit, now: now
+        )
         next.members = members
         if weather == nil { next.weather = self.weather }
+        if events == nil {
+            next.events = self.events.filter { $0.end > now }
+            next.updatedAt = updatedAt
+        }
         return next
     }
 }

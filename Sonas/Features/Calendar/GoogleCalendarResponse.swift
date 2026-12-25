@@ -1,9 +1,35 @@
 import Foundation
 
+// MARK: - GoogleCalendarClient + one page of events
+
+extension GoogleCalendarClient {
+    /// One page of `events.list`.
+    /// - Throws `CalendarServiceError.googleAuthFailed` on HTTP 401, `fetchFailed` on any other non-200: a 403,
+    ///   429 or 5xx carries an error body, not events (matches `fetchCalendarList`).
+    func fetchEventPage(url: URL, accessToken: String) async throws -> GoogleCalendarResponse {
+        var request = URLRequest(url: url)
+        request.addValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 {
+            throw CalendarServiceError.googleAuthFailed(
+                NSError(domain: "GoogleCalendar", code: 401, userInfo: [NSLocalizedDescriptionKey: "Token expired"]),
+            )
+        }
+        guard status == 200 else {
+            throw CalendarServiceError.fetchFailed(NSError(domain: "GoogleCalendar", code: status))
+        }
+        return try JSONDecoder().decode(GoogleCalendarResponse.self, from: data)
+    }
+}
+
 // MARK: - Google Calendar REST response types
 
 struct GoogleCalendarResponse: Decodable {
     let items: [GoogleCalendarItem]
+    /// Set when more events are left; absent on the last page.
+    let nextPageToken: String?
 }
 
 struct GoogleCalendarItem: Decodable {
