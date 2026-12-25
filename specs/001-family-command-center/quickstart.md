@@ -195,7 +195,7 @@ Google Calendar OAuth is handled by the GoogleSignIn-iOS SDK at runtime. Users s
 
 1. Go to [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
 2. Create an app → note **Client ID**.
-3. Add redirect URI: `sonas://spotify-callback`.
+3. Add redirect URI: `sonas-spotify://callback`.
 4. In `project.yml`, set `SPTClientID` to your client ID, then re-run `xcodegen generate`.
 
 The Spotify iOS SDK requires the Spotify app to be installed on the device. The Jam panel shows a "Connect Spotify"

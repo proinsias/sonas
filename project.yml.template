@@ -67,10 +67,9 @@ targets:
         # Spotify — replace with your Spotify Client ID from developer.spotify.com/dashboard, and
         # register the redirect URI sonas-spotify://callback for it (see SpotifyConfig).
         SPTClientID: 'YOUR_SPOTIFY_CLIENT_ID'
-        # URL Schemes
+        # URL Schemes: only Google Sign-In's redirect. Nothing handles a sonas:// link, and Spotify's sign-in
+        # returns through ASWebAuthenticationSession (sonas-spotify://), which needs no registered scheme.
         CFBundleURLTypes:
-          - CFBundleURLSchemes:
-              - sonas
           - CFBundleURLSchemes:
               # Replace YOUR_GOOGLE_CLIENT_ID with the client ID from console.cloud.google.com
               - 'com.googleusercontent.apps.YOUR_GOOGLE_CLIENT_ID'

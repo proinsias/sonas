@@ -37,17 +37,25 @@ final class SpotifyNowPlayingService: NowPlayingServiceProtocol {
         auth.isConnected
     }
 
+    /// Seconds to wait after a 429 that names no `Retry-After`.
+    static let defaultRetryAfter: TimeInterval = 60
+
     func fetchCurrentlyPlaying() async throws -> NowPlayingTrack? {
-        var (data, status) = try await get(token: auth.accessToken())
-        if status == 401 {
+        var (data, response) = try await get(token: auth.accessToken())
+        if response?.statusCode == 401 {
             // The cached access token was revoked early: refresh once and retry.
             await auth.invalidate()
-            (data, status) = try await get(token: auth.accessToken())
+            (data, response) = try await get(token: auth.accessToken())
         }
+        let status = response?.statusCode ?? -1
         switch status {
         case 200: return Self.track(from: data, fetchedAt: .now)
         case 204: return nil // Nothing is playing.
         case 401: throw SpotifyError.revoked
+        case 429:
+            // https://developer.spotify.com/documentation/web-api/concepts/rate-limits
+            let retryAfter = response?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+            throw SpotifyError.rateLimited(retryAfter: retryAfter ?? Self.defaultRetryAfter)
         default: throw SpotifyError.requestFailed("HTTP \(status)")
         }
     }
@@ -60,7 +68,7 @@ final class SpotifyNowPlayingService: NowPlayingServiceProtocol {
         await auth.signOut()
     }
 
-    private func get(token: String) async throws -> (Data, Int) {
+    private func get(token: String) async throws -> (Data, HTTPURLResponse?) {
         guard let url = URL(string: "https://api.spotify.com/v1/me/player/currently-playing") else {
             throw SpotifyError.requestFailed("bad URL")
         }
@@ -69,7 +77,7 @@ final class SpotifyNowPlayingService: NowPlayingServiceProtocol {
         request.timeoutInterval = 10
         do {
             let (data, response) = try await session.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? -1)
+            return (data, response as? HTTPURLResponse)
         } catch {
             throw SpotifyError.requestFailed(error.localizedDescription)
         }

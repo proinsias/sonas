@@ -154,6 +154,15 @@ extension SpotifyNetworkTests {
         }
 
         @Test
+        func `status 429 asks to wait, a minute when no Retry-After is given`() async {
+            grantToken("at-1")
+            SpotifyURLProtocolStub.enqueue("api.spotify.com", status: 429)
+            await #expect(throws: SpotifyError.rateLimited(retryAfter: 60)) {
+                try await service.fetchCurrentlyPlaying()
+            }
+        }
+
+        @Test
         func `connected follows the stored refresh token`() {
             #expect(service.isConnected)
             token.value = nil

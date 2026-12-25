@@ -158,6 +158,22 @@ struct MacNotificationServiceTests {
     }
 
     @Test
+    func `given an event that moved but kept its ID when reminders sync then the reminder moves too`() async {
+        let center = FakeNotificationCenter()
+        let service = MacNotificationService(center: center)
+
+        await withSwitches(events: true) {
+            await service.syncCalendarReminders(for: [event("moved", startsInHours: 2)])
+            await service.syncCalendarReminders(for: [event("moved", startsInHours: 5)])
+        }
+
+        let fireDate = (center.pending.first?.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
+        let expected = Date.now.addingTimeInterval(5 * 3600 - EventReminderPlan.leadTime)
+        #expect(center.pending.map(\.identifier) == ["calendar-moved"])
+        #expect(abs((fireDate ?? .distantPast).timeIntervalSince(expected)) < 60)
+    }
+
+    @Test
     func `given event reminders are off when reminders sync then nothing is scheduled`() async {
         let center = FakeNotificationCenter()
 

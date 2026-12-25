@@ -28,6 +28,9 @@ final class NowPlayingViewModel {
     private let jamLinks: any JamLinkStoring
     private let now: () -> Date
     private var hasLoaded = false
+    /// Set after Spotify answers 429: `refresh()` skips the request until then, so the 30-second poll
+    /// (and the Apple TV's minute loop) back off instead of asking again straight away.
+    private var rateLimitedUntil: Date?
 
     init(
         service: any NowPlayingServiceProtocol,
@@ -68,10 +71,15 @@ final class NowPlayingViewModel {
             error = nil
             return
         }
+        if let rateLimitedUntil, now() < rateLimitedUntil { return }
+        rateLimitedUntil = nil
         if !hasLoaded { isLoading = true }
         do {
             track = try await service.fetchCurrentlyPlaying()
             error = nil
+        } catch let SpotifyError.rateLimited(retryAfter) {
+            // Keep the last track and say nothing: the panel catches up once the wait is over.
+            rateLimitedUntil = now().addingTimeInterval(retryAfter)
         } catch SpotifyError.revoked {
             track = nil
             error = PanelError(

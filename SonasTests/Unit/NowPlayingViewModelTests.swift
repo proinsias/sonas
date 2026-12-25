@@ -54,6 +54,30 @@ struct NowPlayingViewModelTests {
     }
 
     @Test
+    func `a rate limit keeps the track and skips refreshes until the wait is over`() async {
+        let service = ScriptedNowPlayingService(
+            connected: true,
+            results: [.success(song), .failure(SpotifyError.rateLimited(retryAfter: 60)), .success(nil)]
+        )
+        let clock = ClockBox(Date(timeIntervalSince1970: 1_800_000_000))
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore(), now: { clock.value })
+
+        await vm.refresh()
+        await vm.refresh()
+        #expect(vm.track == song)
+        #expect(vm.error == nil)
+
+        clock.value = clock.value.addingTimeInterval(30)
+        await vm.refresh()
+        #expect(service.fetchCount == 2)
+
+        clock.value = clock.value.addingTimeInterval(31)
+        await vm.refresh()
+        #expect(service.fetchCount == 3)
+        #expect(vm.track == nil)
+    }
+
+    @Test
     func `refresh picks up a client ID saved after launch`() async {
         let service = ScriptedNowPlayingService(connected: false)
         service.isConfigured = false

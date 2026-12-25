@@ -33,7 +33,8 @@ import SwiftUI
 
         /// Sends new events and weather on top of the last snapshot sent, keeping its family list.
         /// For the background refresh, where only events and weather can be fetched.
-        func sendRefresh(events: [CalendarEvent], weather: WeatherSnapshot?) {
+        /// `events` nil (the calendar fetch failed) keeps the agenda the watch already has.
+        func sendRefresh(events: [CalendarEvent]?, weather: WeatherSnapshot?) {
             let base = lastSent
                 ?? WatchSnapshot(members: [], events: [], weather: nil, useFahrenheit: false, updatedAt: .now)
             let next = base.refreshed(
