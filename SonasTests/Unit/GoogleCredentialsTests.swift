@@ -155,6 +155,12 @@ struct GoogleAccessTokenProviderTests {
         let body = OAuthForm.body(["b": "x y&z", "a": "1/2"])
         #expect(String(data: body, encoding: .utf8) == "a=1%2F2&b=x%20y%26z")
     }
+
+    @Test
+    func `form body percent-encodes non-ASCII letters and digits`() {
+        let body = OAuthForm.body(["a": "café٣"])
+        #expect(String(data: body, encoding: .utf8) == "a=caf%C3%A9%D9%A3")
+    }
 }
 
 /// Mutable clock shared with the `@Sendable` closure handed to the provider.

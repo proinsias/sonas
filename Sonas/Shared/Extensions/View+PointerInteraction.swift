@@ -36,7 +36,7 @@ extension View {
         private func locationMenuItems(coordinate: CLLocationCoordinate2D?) -> some View {
             if let coordinate {
                 Button {
-                    let urlString = "http://maps.apple.com/?daddr=\(coordinate.latitude),\(coordinate.longitude)"
+                    let urlString = "https://maps.apple.com/?daddr=\(coordinate.latitude),\(coordinate.longitude)"
                     if let url = URL(string: urlString) {
                         #if os(macOS)
                             NSWorkspace.shared.open(url)
@@ -49,7 +49,7 @@ extension View {
                 }
 
                 Button {
-                    let urlString = "http://maps.apple.com/?q=\(coordinate.latitude),\(coordinate.longitude)"
+                    let urlString = "https://maps.apple.com/?q=\(coordinate.latitude),\(coordinate.longitude)"
                     if let url = URL(string: urlString) {
                         #if os(macOS)
                             NSWorkspace.shared.open(url)

@@ -71,6 +71,10 @@ final class EventsViewModel {
             error = .permissionDenied
             liveDataFailed = false
         } catch {
+            // The service marks Google as needing a reconnect when it answers 401; without copying the
+            // flags here the panel never offered the reconnect button after a failed load.
+            isGoogleConnected = service.isGoogleConnected
+            needsGoogleReconnect = service.needsGoogleReconnect
             if events.isEmpty {
                 self.error = PanelError(
                     title: "Calendar Unavailable",
