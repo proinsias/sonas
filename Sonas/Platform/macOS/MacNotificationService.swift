@@ -146,10 +146,36 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
         if !stale.isEmpty {
             center.removePendingNotificationRequests(withIdentifiers: stale)
         }
-        let pendingTitles = Dictionary(pending.map { ($0.identifier, $0.content.title) }) { first, _ in first }
-        for reminder in wanted where pendingTitles[reminder.identifier] != reminder.title {
+        // A Google event keeps its ID when it moves, so a reminder with the same ID and title can still be at
+        // the old time: compare the body (which names the start time) and the trigger date too.
+        let pendingByID = Dictionary(pending.map { ($0.identifier, ReminderKey($0)) }) { first, _ in first }
+        for reminder in wanted where pendingByID[reminder.identifier] != ReminderKey(reminder) {
             await add(reminder)
         }
+    }
+
+    /// What decides whether a waiting reminder still matches the plan.
+    private struct ReminderKey: Equatable {
+        let title: String
+        let body: String
+        let fireComponents: DateComponents?
+
+        init(_ request: UNNotificationRequest) {
+            title = request.content.title
+            body = request.content.body
+            fireComponents = (request.trigger as? UNCalendarNotificationTrigger)?.dateComponents
+        }
+
+        init(_ reminder: EventReminderPlan.Reminder) {
+            title = reminder.title
+            body = reminder.body
+            fireComponents = MacNotificationService.triggerComponents(for: reminder.fireDate)
+        }
+    }
+
+    /// The trigger components a reminder is scheduled with (local time, to the second).
+    private static func triggerComponents(for date: Date) -> DateComponents {
+        Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
     }
 
     /// Schedules one reminder; one with the same identifier is replaced.
@@ -161,14 +187,12 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
         content.userInfo = ["section": AppSection.calendar.rawValue]
         content.sound = .default
 
-        let components = Calendar.current.dateComponents(
-            [.year, .month, .day, .hour, .minute, .second],
-            from: reminder.fireDate
-        )
         let request = UNNotificationRequest(
             identifier: reminder.identifier,
             content: content,
-            trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            trigger: UNCalendarNotificationTrigger(
+                dateMatching: Self.triggerComponents(for: reminder.fireDate), repeats: false
+            )
         )
 
         do {

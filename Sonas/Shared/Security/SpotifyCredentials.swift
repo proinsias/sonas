@@ -57,6 +57,8 @@ enum SpotifyError: LocalizedError, Equatable {
     case denied
     /// The sign-in callback did not carry the `state` Sonas sent (a stale or forged redirect).
     case stateMismatch
+    /// Spotify answered 429: wait `retryAfter` seconds before asking again.
+    case rateLimited(retryAfter: TimeInterval)
     case requestFailed(String)
 
     var errorDescription: String? {
@@ -66,6 +68,7 @@ enum SpotifyError: LocalizedError, Equatable {
         case .revoked: "Spotify access has expired. Connect Spotify again in Settings."
         case .denied: "Spotify access was declined."
         case .stateMismatch: "The Spotify sign-in didn't match this request. Try again."
+        case let .rateLimited(retryAfter): "Spotify asked Sonas to wait \(Int(retryAfter)) seconds."
         case let .requestFailed(reason): "Spotify request failed: \(reason)"
         }
     }
