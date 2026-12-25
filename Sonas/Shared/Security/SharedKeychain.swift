@@ -23,6 +23,12 @@ import Security
 enum SharedKeychain {
     private static let account = "sonas"
 
+    /// Readable once the device has been unlocked after a restart, so the background refresh can use the
+    /// Todoist and Google tokens while the phone is locked. The default (`WhenUnlocked`) made those reads
+    /// fail in the background. A synchronizable item can't be `ThisDeviceOnly`, so this is the strictest
+    /// level that allows both iCloud sync and background use.
+    private static let accessibility = kSecAttrAccessibleAfterFirstUnlock as String
+
     /// Resolved access group, or nil when the build has no group configured (tests, unsigned builds).
     static var accessGroup: String? {
         guard let value = Bundle.main.object(forInfoDictionaryKey: "SonasKeychainGroup") as? String,
@@ -64,13 +70,14 @@ enum SharedKeychain {
 
     /// Updates the item `query` matches, or adds it when there is none. False when this form is refused here.
     private static func write(_ data: Data, to query: [String: Any]) -> Bool {
-        let update = [kSecValueData as String: data]
+        let update: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: accessibility]
         let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
         if status == errSecSuccess { return true }
         // Anything but "not there" means this form is refused (no group entitlement, signed out of iCloud).
         guard status == errSecItemNotFound else { return false }
         var add = query
         add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = accessibility
         return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 
@@ -92,7 +99,7 @@ enum SharedKeychain {
     /// Returns the stored value for `service`, searching the shared group first and then any
     /// copy this app can see.
     static func load(service: String) -> String? {
-        var found: String?
+        var found: StoredItem?
         var foundInSharedGroup = false
         if let group = accessGroup {
             found = read(baseQuery(service: service, group: group, synchronizable: kSecAttrSynchronizableAny))
@@ -101,14 +108,14 @@ enum SharedKeychain {
         if found == nil {
             found = read(baseQuery(service: service, group: nil, synchronizable: kSecAttrSynchronizableAny))
         }
-        guard let value = found else { return nil }
-        // Re-save once so legacy items move into the shared, synchronizable form. An item already in
-        // the shared group (always synchronizable, see `save`) needs no move: re-saving it deleted and
-        // re-added it on every launch, re-syncing it and briefly leaving other readers with nothing.
-        if !foundInSharedGroup, migrationLock.withLock({ migrated.insert(service).inserted }) {
-            save(value, service: service)
+        guard let found else { return nil }
+        // Re-save once so legacy items move into the shared, synchronizable form with today's accessibility.
+        // An item already in that form needs no move: re-saving it on every launch re-synced it each time.
+        let needsMove = !foundInSharedGroup || found.accessibility != accessibility
+        if needsMove, migrationLock.withLock({ migrated.insert(service).inserted }) {
+            save(found.value, service: service)
         }
-        return value
+        return found.value
     }
 
     // MARK: Private
@@ -130,14 +137,23 @@ enum SharedKeychain {
         return query
     }
 
-    private static func read(_ base: [String: Any]) -> String? {
+    /// A stored secret and the accessibility it was saved with.
+    private struct StoredItem {
+        let value: String
+        let accessibility: String?
+    }
+
+    private static func read(_ base: [String: Any]) -> StoredItem? {
         var query = base
         query[kSecReturnData as String] = true
+        query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data
+              let attributes = result as? [String: Any],
+              let data = attributes[kSecValueData as String] as? Data,
+              let value = String(data: data, encoding: .utf8)
         else { return nil }
-        return String(data: data, encoding: .utf8)
+        return StoredItem(value: value, accessibility: attributes[kSecAttrAccessible as String] as? String)
     }
 }
