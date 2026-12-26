@@ -128,17 +128,34 @@ final class TodoistService: TaskServiceProtocol {
         // disconnected) must not hide everything: Settings then shows nothing ticked, which it says means "all".
         let chosen = projects.filter { selected.contains($0.id) }
         let shown = chosen.isEmpty ? projects : chosen
+        // Numbered over every project, not just the chosen ones, so a name matches the one Settings shows.
+        let names = sectionNames(for: projects)
         return shown.flatMap { project in
             (byProject[project.id] ?? []).enumerated().map { index, task in
                 TodoTask(
                     id: task.id, content: task.content, description: task.description,
-                    projectID: task.projectID, projectName: project.name,
+                    projectID: task.projectID, projectName: names[project.id] ?? project.name,
                     due: task.due, priority: task.priority,
                     isCompleted: task.isCompleted, isCompleting: task.isCompleting,
                     createdAt: task.createdAt, orderIndex: index
                 )
             }
         }
+    }
+
+    /// The name each project's tasks are shown under. The panel groups tasks by this name, and
+    /// Todoist allows two projects with the same one (a "Groceries" under both "Home" and "Cottage"), whose tasks
+    /// then merged into one section with their positions interleaved. A repeated name gets a number: the second
+    /// "Groceries" is "Groceries (2)". Keyed by project ID.
+    static func sectionNames(for projects: [TaskProject]) -> [String: String] {
+        var seen: [String: Int] = [:]
+        var names: [String: String] = [:]
+        for project in projects where names[project.id] == nil {
+            let count = seen[project.name, default: 0] + 1
+            seen[project.name] = count
+            names[project.id] = count == 1 ? project.name : "\(project.name) (\(count))"
+        }
+        return names
     }
 
     func fetchProjects() async throws -> [TaskProject] {

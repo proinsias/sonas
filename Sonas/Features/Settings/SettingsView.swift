@@ -257,8 +257,10 @@ private extension SettingsView {
                         .accessibilityInfo("Retry loading projects", hint: "Fetch your Todoist project list again")
                     }
                 } else {
+                    // The names the Tasks panel uses, so two projects with one name can be told apart.
+                    let names = TodoistService.sectionNames(for: tasksVM.availableProjects)
                     ForEach(tasksVM.availableProjects) { project in
-                        projectToggleRow(project)
+                        projectToggleRow(project, name: names[project.id] ?? project.name)
                     }
                 }
             } header: {
@@ -271,7 +273,7 @@ private extension SettingsView {
 
     /// Reads and writes the saved choice itself, not a copy: on the Mac the Settings window and the sidebar's
     /// Settings can be open together, and a copy in one overwrote ticks made in the other.
-    private func projectToggleRow(_ project: TaskProject) -> some View {
+    private func projectToggleRow(_ project: TaskProject, name: String) -> some View {
         let isSelected = config.selectedTodoistProjectIDs.contains(project.id)
         return Button {
             var chosen = config.selectedTodoistProjectIDs
@@ -286,7 +288,7 @@ private extension SettingsView {
             Task { await tasksVM.refresh() }
         } label: {
             HStack {
-                Text(project.name)
+                Text(name)
                     .foregroundStyle(.primary)
                 Spacer()
                 if isSelected {
@@ -297,7 +299,7 @@ private extension SettingsView {
             }
         }
         .accessibilityIdentifier("todoistProject_\(project.id)")
-        .accessibilityLabel(project.name)
+        .accessibilityLabel(name)
         .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityHint("Double tap to toggle project selection")
     }
