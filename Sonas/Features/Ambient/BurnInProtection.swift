@@ -13,8 +13,9 @@ import SwiftUI
 /// 3. After `schedule.idleInterval` without input, covers the screen with `AmbientView` for
 ///    `schedule.duration`. Any tap / remote press dismisses it and restarts the idle clock.
 ///
-/// "Input" is touch (a zero-distance simultaneous drag), tvOS move commands, and any change to the
-/// `activity` token the caller supplies (e.g. the focused tile on tvOS).
+/// "Input" is touch (a zero-distance simultaneous drag), tvOS move commands, any change to the
+/// `activity` token the caller supplies (e.g. the focused tile on tvOS), and any call of the
+/// `noteBurnInActivity` environment action by a screen that handles the remote itself.
 private struct BurnInProtection: ViewModifier {
     let photoVM: PhotoViewModel
     let enabled: Bool
@@ -58,6 +59,7 @@ private struct BurnInProtection: ViewModifier {
                 including: enabled ? .all : .subviews
             )
         #endif
+            .environment(\.noteBurnInActivity, BurnInActivityAction { noteActivity() })
             .task(id: enabled) { await runLoop() }
             .onAppear { setScreensaverDisabled(enabled) }
             .onChange(of: enabled) { _, newValue in setScreensaverDisabled(newValue) }
@@ -100,6 +102,35 @@ private struct BurnInProtection: ViewModifier {
             UIApplication.shared.isIdleTimerDisabled = disabled
         #endif
     }
+}
+
+// MARK: - BurnInActivityAction
+
+/// Resets the burn-in idle clock. A screen that takes the remote's presses itself, such as the Apple TV photo
+/// slideshow with its own move and play/pause handlers, calls this on each press: those presses never reach
+/// `BurnInProtection`'s own handler, so ten minutes of browsing would otherwise count as idle.
+struct BurnInActivityAction: Equatable {
+    private let perform: @MainActor () -> Void
+
+    init(perform: @escaping @MainActor () -> Void) {
+        self.perform = perform
+    }
+
+    @MainActor
+    func callAsFunction() {
+        perform()
+    }
+
+    /// Always equal: the action does the same for as long as the protected view lives, and a closure that compared
+    /// unequal would make SwiftUI re-evaluate every view that reads it on each update.
+    static func == (_: Self, _: Self) -> Bool {
+        true
+    }
+}
+
+extension EnvironmentValues {
+    /// Resets the burn-in idle clock (see `BurnInActivityAction`). Nil outside `burnInProtected`.
+    @Entry var noteBurnInActivity: BurnInActivityAction?
 }
 
 extension View {

@@ -53,6 +53,13 @@ enum AmbientMotion {
         let py = 0.5 + 0.5 * sin(2 * .pi * time / 31 + 1.3)
         return CGPoint(x: freeX * px, y: freeY * py)
     }
+
+    /// How far the slow zoom of the photo on screen has gone: 0 when it appeared, 1 from `interval` on. It is held
+    /// at 1 while the next photo loads, so the photo never jumps back to its unzoomed framing before the swap.
+    static func zoomProgress(shownAt: Date, now: Date, interval: TimeInterval) -> Double {
+        guard interval > 0 else { return 1 }
+        return min(1, max(0, now.timeIntervalSince(shownAt) / interval))
+    }
 }
 
 // MARK: - AmbientView
@@ -68,6 +75,9 @@ struct AmbientView: View {
     /// Decoded once per photo. Decoding the 4K data inside `body` redid it on every redraw.
     @State private var photo: PlatformImage?
     @State private var photoIndex = 0
+    /// When the photo on screen appeared; its zoom runs from here. `startedAt` also drives the clock's drift, so
+    /// it cannot restart with each photo.
+    @State private var photoShownAt = Date()
     @State private var startedAt = Date()
     @FocusState private var isFocused: Bool
 
@@ -107,8 +117,9 @@ struct AmbientView: View {
         if let image = photo {
             TimelineView(.animation) { context in
                 // Slow zoom that restarts with each photo (Ken Burns), kept dim.
-                let progress = context.date.timeIntervalSince(startedAt)
-                    .truncatingRemainder(dividingBy: Self.photoInterval) / Self.photoInterval
+                let progress = AmbientMotion.zoomProgress(
+                    shownAt: photoShownAt, now: context.date, interval: Self.photoInterval
+                )
                 platformImage(image)
                     .resizable()
                     .scaledToFill()
@@ -117,6 +128,9 @@ struct AmbientView: View {
                     .clipped()
                     .opacity(0.45)
             }
+            // A new identity per photo, so the swap cross-fades instead of cutting.
+            .id(photoShownAt)
+            .transition(.opacity)
         }
     }
 
@@ -158,7 +172,10 @@ struct AmbientView: View {
         let index = min(photoIndex, photoVM.photos.count - 1)
         // A failed load keeps the photo already on screen.
         if let image = try? await photoVM.fullImage(for: photoVM.photos[index]) {
-            photo = image
+            withAnimation(.easeInOut(duration: 1)) {
+                photo = image
+                photoShownAt = .now
+            }
         }
     }
 

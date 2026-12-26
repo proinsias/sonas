@@ -31,6 +31,14 @@ struct BurnInTests {
         #expect(seen.count == 8)
     }
 
+    @Test(arguments: [(-1.0, 0.0), (0.0, 0.0), (7.5, 0.5), (15.0, 1.0), (21.0, 1.0)])
+    func `given a photo shown for a while then its zoom grows and holds at the end`(
+        secondsShown: Double, expected: Double
+    ) {
+        let progress = AmbientMotion.zoomProgress(shownAt: t0, now: t0 + secondsShown, interval: 15)
+        #expect(progress == expected)
+    }
+
     @Test(arguments: [0.0, 1.0, 12.5, 47.0, 300.0, 86400.0])
     func `ambient clock always stays fully on screen`(time: Double) {
         let container = CGSize(width: 1920, height: 1080)
