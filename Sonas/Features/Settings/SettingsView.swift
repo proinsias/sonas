@@ -201,7 +201,7 @@ private extension SettingsView {
                         .foregroundStyle(Color.errorRed)
                 }
                 Button {
-                    guard !todoistInput.isEmpty else {
+                    guard !todoistInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                         todoistConnectError = "Enter your Todoist API token."
                         return
                     }
@@ -211,6 +211,9 @@ private extension SettingsView {
                         do {
                             try await tasksVM.connectTodoist(apiToken: todoistInput)
                             todoistInput = ""
+                        } catch TaskServiceError.authenticationFailed {
+                            // The general message says to re-connect in Settings, which is where the user is.
+                            todoistConnectError = "Todoist didn't accept that token. Check it and try again."
                         } catch {
                             todoistConnectError = error.localizedDescription
                         }

@@ -42,6 +42,26 @@ struct TodoistFetchTests {
         #expect(arranged.map(\.id) == ["s1"])
     }
 
+    /// The chosen project was deleted or archived in Todoist, or belongs to an account since disconnected.
+    /// Settings then shows nothing ticked, which it says means "all".
+    @Test
+    func `given only chosen projects that no longer exist when arranged then every project is shown`() {
+        let tasks = [task("s1", project: "school"), task("h1", project: "home")]
+
+        let arranged = TodoistService.arrange(tasks, in: projects, selected: ["gone"])
+
+        #expect(arranged.map(\.id) == ["h1", "s1"])
+    }
+
+    @Test
+    func `given a chosen project and one that no longer exists when arranged then only the chosen one is kept`() {
+        let tasks = [task("s1", project: "school"), task("h1", project: "home")]
+
+        let arranged = TodoistService.arrange(tasks, in: projects, selected: ["gone", "school"])
+
+        #expect(arranged.map(\.id) == ["s1"])
+    }
+
     @Test
     func `given a task whose project is not listed when arranged then it is left out`() {
         let arranged = TodoistService.arrange([task("x", project: "archived")], in: projects, selected: [])

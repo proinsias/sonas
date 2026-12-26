@@ -54,29 +54,43 @@ final class TodoistService: TaskServiceProtocol {
 
     private let session: URLSession
     private let tokenOverride: String?
-    private(set) var isConnected: Bool
+    private let config: AppConfiguration
 
-    init(session: URLSession = .shared, token: String? = nil) {
+    /// - Parameters:
+    ///   - token: Used in place of the stored token (tests).
+    ///   - config: Where the chosen projects are read from; tests pass their own so they leave the app's alone.
+    init(session: URLSession = .shared, token: String? = nil, config: AppConfiguration = .shared) {
         self.session = session
         tokenOverride = token
-        isConnected = token != nil || AppConfiguration.shared.todoistAPIToken != nil
+        self.config = config
     }
 
     private var resolvedToken: String? {
-        tokenOverride ?? AppConfiguration.shared.todoistAPIToken
+        tokenOverride ?? config.todoistAPIToken
+    }
+
+    /// Read from the keychain each time, not kept from launch: the token syncs through iCloud Keychain, so
+    /// another device can connect or disconnect Todoist while this app runs (the Apple TV is rarely relaunched).
+    var isConnected: Bool {
+        resolvedToken != nil
     }
 
     // MARK: - TaskServiceProtocol
 
+    /// Checks the token with Todoist, then stores it. A mistyped or revoked token used to be stored, and synced
+    /// to every device, as if it worked: Settings said "Connected" while the Tasks panel said "Disconnected".
+    /// Throws `.authenticationFailed` when Todoist refuses the token; nothing is stored then.
     func connectTodoist(apiToken: String) async throws {
-        AppConfiguration.shared.todoistAPIToken = apiToken
-        isConnected = true
+        // Pasted tokens often carry a trailing space or newline, which Todoist refuses.
+        let token = apiToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty else { throw TaskServiceError.authenticationFailed }
+        _ = try await fetchProjects(token: token)
+        config.todoistAPIToken = token
         SonasLogger.tasks.info("TodoistService: connected")
     }
 
     func disconnectTodoist() async {
-        AppConfiguration.shared.todoistAPIToken = nil
-        isConnected = false
+        config.todoistAPIToken = nil
         SonasLogger.tasks.info("TodoistService: disconnected")
     }
 
@@ -95,12 +109,13 @@ final class TodoistService: TaskServiceProtocol {
         async let projectList = fetchProjects()
         async let taskList = fetchAllTasks(token: token)
         let (projects, tasks) = try await (projectList, taskList)
-        return Self.arrange(tasks, in: projects, selected: AppConfiguration.shared.selectedTodoistProjectIDs)
+        return Self.arrange(tasks, in: projects, selected: config.selectedTodoistProjectIDs)
     }
 
     /// Orders `tasks` for the panel: grouped by project in `projects` order, keeping the API's order inside each
     /// project (renumbered from 0 per project), with each task's project name filled in. Tasks of a project that is
-    /// not in `projects`, or not in `selected` when `selected` is not empty, are left out.
+    /// not in `projects` are left out, and so are those of a project not in `selected` when `selected` names at
+    /// least one project in `projects`. Saved IDs that match no project are ignored.
     ///
     /// ```swift
     /// let projects = [TaskProject(id: "p2", name: "Home"), TaskProject(id: "p1", name: "School")]
@@ -109,7 +124,10 @@ final class TodoistService: TaskServiceProtocol {
     /// ```
     static func arrange(_ tasks: [TodoTask], in projects: [TaskProject], selected: [String]) -> [TodoTask] {
         let byProject = Dictionary(grouping: tasks, by: \.projectID)
-        let shown = selected.isEmpty ? projects : projects.filter { selected.contains($0.id) }
+        // A saved ID that matches no project (deleted or archived in Todoist, or from an account that was
+        // disconnected) must not hide everything: Settings then shows nothing ticked, which it says means "all".
+        let chosen = projects.filter { selected.contains($0.id) }
+        let shown = chosen.isEmpty ? projects : chosen
         return shown.flatMap { project in
             (byProject[project.id] ?? []).enumerated().map { index, task in
                 TodoTask(
@@ -127,8 +145,13 @@ final class TodoistService: TaskServiceProtocol {
         guard let token = resolvedToken else {
             throw TaskServiceError.notConnected
         }
+        return try await fetchProjects(token: token)
+    }
+
+    private func fetchProjects(token: String) async throws -> [TaskProject] {
         var allProjects: [TaskProject] = []
         var cursor: String?
+        var pages = 0
 
         repeat {
             let url = try Self.pageURL(Endpoint.projects, cursor: cursor)
@@ -150,7 +173,8 @@ final class TodoistService: TaskServiceProtocol {
             default:
                 throw Self.failure(for: http)
             }
-        } while cursor != nil
+            pages += 1
+        } while Self.hasNextPage(cursor: cursor, pagesRead: pages, of: "projects")
 
         // Todoist's own order, not alphabetical. A stable sort keeps the API order where it gives none.
         return allProjects.enumerated()
@@ -195,6 +219,21 @@ final class TodoistService: TaskServiceProtocol {
     /// Most items the API returns in one page (its maximum), so a typical family list arrives in one request.
     static let pageSize = 200
 
+    /// Most pages read for one list (10,000 items), so a server that kept sending a cursor can't keep the panel
+    /// loading for ever.
+    static let maxPages = 50
+
+    /// True when there is a next page to read: `cursor` is set and fewer than `maxPages` pages were read. At the
+    /// cap, the pages read so far are kept and the rest is skipped, with a log entry.
+    static func hasNextPage(cursor: String?, pagesRead: Int, of list: String) -> Bool {
+        guard cursor != nil else { return false }
+        guard pagesRead < maxPages else {
+            SonasLogger.tasks.warning("TodoistService: stopped reading \(list) after \(pagesRead) pages")
+            return false
+        }
+        return true
+    }
+
     /// `base` with the page size and, after the first page, the cursor. The cursor is opaque, so it is
     /// percent-encoded in full: a `+` or `=` left as it is would reach the server changed.
     ///
@@ -221,6 +260,7 @@ final class TodoistService: TaskServiceProtocol {
     private func fetchAllTasks(token: String) async throws -> [TodoTask] {
         var tasks: [TodoTask] = []
         var cursor: String?
+        var pages = 0
 
         repeat {
             var request = try URLRequest(url: Self.pageURL(Endpoint.tasks, cursor: cursor))
@@ -237,7 +277,8 @@ final class TodoistService: TaskServiceProtocol {
             let decoded = try JSONDecoder().decode(TodoistPagedResponse<TodoistTask>.self, from: data)
             tasks.append(contentsOf: decoded.results.map { $0.toTodoTask() })
             cursor = decoded.nextCursor
-        } while cursor != nil
+            pages += 1
+        } while Self.hasNextPage(cursor: cursor, pagesRead: pages, of: "tasks")
 
         return tasks
     }

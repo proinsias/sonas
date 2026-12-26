@@ -299,6 +299,14 @@ actor SpotifyAccessTokenProvider {
 
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         if let token = json?["access_token"] as? String {
+            // The actor was free while the request was in flight. A sign-out, or a sign-in to another account,
+            // that happened meanwhile wins: storing this answer's tokens would undo it on every device.
+            if let used = fields["refresh_token"] {
+                guard let stored = loadRefreshToken(), !stored.isEmpty else { throw SpotifyError.notConnected }
+                guard stored == used else {
+                    throw SpotifyError.requestFailed("the Spotify account changed during a refresh")
+                }
+            }
             if let rotated = json?["refresh_token"] as? String, !rotated.isEmpty {
                 saveRefreshToken(rotated)
             }

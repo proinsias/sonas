@@ -80,6 +80,7 @@ final class TasksViewModel {
 
     // MARK: - Todoist connection (called from SettingsView)
 
+    /// Connects with `apiToken`. Throws, leaving Todoist disconnected, when the service refuses the token.
     func connectTodoist(apiToken: String) async throws {
         try await service.connectTodoist(apiToken: apiToken)
         isConnected = true
@@ -92,15 +93,9 @@ final class TasksViewModel {
 
     func disconnectTodoist() async {
         await service.disconnectTodoist()
-        isConnected = false
-        availableProjects = []
-        isLoadingProjects = false
-        projectsLoadFailed = false
-        setTasks([])
-        pendingUndo = nil
-        error = nil
-        liveDataFailed = false
-        isLoading = false
+        clearAfterDisconnect()
+        // Otherwise the next account connected here shows this one's tasks until its first fetch lands.
+        try? await cache.saveTasks([])
     }
 
     func reloadProjects() async {
@@ -221,7 +216,8 @@ final class TasksViewModel {
 
     private func fetchLive() async {
         lastFetchAttempt = .now
-        guard service.isConnected else {
+        followSyncedConnection()
+        guard isConnected else {
             isLoading = false
             return
         }
@@ -289,6 +285,7 @@ extension TasksViewModel {
 
     /// The project list, if not loaded yet, and the cached tasks while nothing newer is on screen.
     private func prepare() async {
+        followSyncedConnection()
         if isConnected, availableProjects.isEmpty, !projectsLoadFailed {
             await loadProjects()
         }
@@ -300,6 +297,41 @@ extension TasksViewModel {
             setTasks(cached)
             lastUpdated = await cache.loadTasksSavedAt()
             isLoading = false
+        }
+    }
+}
+
+// MARK: - Connection state
+
+extension TasksViewModel {
+    /// Forgets the account's tasks and projects, after a disconnect here or on another device.
+    private func clearAfterDisconnect() {
+        isConnected = false
+        availableProjects = []
+        isLoadingProjects = false
+        projectsLoadFailed = false
+        setTasks([])
+        pendingUndo = nil
+        error = nil
+        liveDataFailed = false
+        lastUpdated = nil
+        isLoading = false
+    }
+
+    /// Takes up a connect or disconnect made on another device: the token lives in the iCloud-synced keychain,
+    /// and the Apple TV in particular runs for days. Called before each fetch, so the panels and the TV tile
+    /// follow within one refresh interval. The disk cache is kept, so a keychain read that fails once only
+    /// hides the tasks until the next pass.
+    private func followSyncedConnection() {
+        let connected = service.isConnected
+        guard connected != isConnected else { return }
+        if connected {
+            SonasLogger.tasks.info("TasksViewModel: Todoist connected on another device")
+            isConnected = true
+            isLoading = true
+        } else {
+            SonasLogger.tasks.info("TasksViewModel: Todoist disconnected on another device")
+            clearAfterDisconnect()
         }
     }
 }
