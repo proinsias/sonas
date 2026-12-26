@@ -126,6 +126,18 @@ struct ArrivalDetectorTests {
         #expect(detector.arrivals(in: [member("a", "Alice", place: nil)]).isEmpty)
         #expect(detector.arrivals(in: [member("a", "Alice", place: "")]).isEmpty)
     }
+
+    @Test
+    func `given a failed place lookup then nobody has arrived, and nobody when the place comes back`() {
+        var detector = ArrivalDetector()
+        _ = detector.arrivals(in: [member("a", "Alice", place: "Dublin Airport")])
+
+        let duringFailure = detector.arrivals(in: [member("a", "Alice", place: PlaceNamer.unknown)])
+        let afterRecovery = detector.arrivals(in: [member("a", "Alice", place: "Dublin Airport")])
+
+        #expect(duringFailure.isEmpty)
+        #expect(afterRecovery.isEmpty)
+    }
 }
 
 // MARK: - Your name
