@@ -192,7 +192,7 @@ private struct TVTaskRow: View {
 
     var body: some View {
         HStack(spacing: Layout.spacingM) {
-            Image(systemName: task.isCompleting ? "circle.dashed" : Icon.incomplete)
+            Image(systemName: Icon.incomplete)
                 .font(.title3)
                 .foregroundStyle(task.priority >= .high ? Color.errorRed : Color.accent)
                 .accessibilityHidden(true)

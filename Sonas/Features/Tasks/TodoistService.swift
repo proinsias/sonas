@@ -136,7 +136,7 @@ final class TodoistService: TaskServiceProtocol {
                     id: task.id, content: task.content, description: task.description,
                     projectID: task.projectID, projectName: names[project.id] ?? project.name,
                     due: task.due, priority: task.priority,
-                    isCompleted: task.isCompleted, isCompleting: task.isCompleting,
+                    isCompleted: task.isCompleted,
                     createdAt: task.createdAt, orderIndex: index
                 )
             }
@@ -348,7 +348,7 @@ private struct TodoistTask: Decodable {
             projectID: projectID, projectName: "",
             due: taskDue,
             priority: TaskPriority(todoistPriority: priority),
-            isCompleted: false, isCompleting: false,
+            isCompleted: false,
             createdAt: nil, orderIndex: 0
         )
     }

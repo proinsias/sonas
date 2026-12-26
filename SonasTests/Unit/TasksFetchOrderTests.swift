@@ -34,7 +34,7 @@ struct TasksFetchOrderTests {
         static func task(_ id: String) -> TodoTask {
             TodoTask(
                 id: id, content: id, description: "", projectID: "home", projectName: "Home",
-                due: nil, priority: .normal, isCompleted: false, isCompleting: false, createdAt: nil,
+                due: nil, priority: .normal, isCompleted: false, createdAt: nil,
                 orderIndex: 0
             )
         }

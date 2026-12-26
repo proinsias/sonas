@@ -12,7 +12,7 @@ struct SkeletonPlaceholderTests {
         #expect(tasks.map(\.id) == ["placeholder-0", "placeholder-1", "placeholder-2"])
         #expect(Set(tasks.map(\.projectID)).count == 1)
         #expect(tasks.map { $0.due?.string } == ["Today", nil, nil])
-        #expect(tasks.allSatisfy { !$0.isCompleting && !$0.isCompleted })
+        #expect(tasks.allSatisfy { !$0.isCompleted })
     }
 
     @Test

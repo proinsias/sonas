@@ -33,7 +33,7 @@ struct TasksProjectTabsTests {
     private static func task(_ id: String, project: String) -> TodoTask {
         TodoTask(
             id: id, content: "Task \(id)", description: "", projectID: project, projectName: project,
-            due: nil, priority: .normal, isCompleted: false, isCompleting: false,
+            due: nil, priority: .normal, isCompleted: false,
             createdAt: nil, orderIndex: 0
         )
     }

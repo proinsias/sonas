@@ -322,7 +322,7 @@ extension CacheService {
                 id: task.id, content: task.content, description: task.description,
                 projectID: task.projectID, projectName: task.projectName,
                 due: task.due, priority: task.priority,
-                isCompleted: task.isCompleted, isCompleting: task.isCompleting,
+                isCompleted: task.isCompleted,
                 createdAt: task.createdAt, orderIndex: index
             )
         }

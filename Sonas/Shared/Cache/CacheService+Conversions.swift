@@ -101,7 +101,6 @@ extension CachedTask {
             due: due,
             priority: TaskPriority(rawValue: priorityRaw) ?? .normal,
             isCompleted: isCompleted,
-            isCompleting: false,
             createdAt: nil,
             orderIndex: orderIndex
         )

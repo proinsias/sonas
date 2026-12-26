@@ -30,7 +30,7 @@ struct TasksCacheOrderTests {
     private func task(_ id: String, project: String, position: Int) -> TodoTask {
         TodoTask(
             id: id, content: id, description: "", projectID: project.lowercased(), projectName: project,
-            due: nil, priority: .normal, isCompleted: false, isCompleting: false, createdAt: nil,
+            due: nil, priority: .normal, isCompleted: false, createdAt: nil,
             orderIndex: position
         )
     }

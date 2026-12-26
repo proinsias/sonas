@@ -14,7 +14,7 @@ struct TodoistFetchTests {
     private func task(_ id: String, project: String) -> TodoTask {
         TodoTask(
             id: id, content: id, description: "", projectID: project, projectName: "",
-            due: nil, priority: .normal, isCompleted: false, isCompleting: false, createdAt: nil, orderIndex: 0
+            due: nil, priority: .normal, isCompleted: false, createdAt: nil, orderIndex: 0
         )
     }
 
