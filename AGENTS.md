@@ -50,8 +50,8 @@ Run `mise install` once. Building and testing need Xcode on a Mac; `project.yml`
 | `mise run tests`            | Everything                                                        |
 | `mise run lint`             | All pre-commit hooks (`prek run --all-files`)                     |
 
-Linting works without Xcode, including on Linux, with the release binaries of the pinned versions (`swiftformat` in
-`.mise.toml`, SwiftLint in `.pre-commit-config.yaml`):
+Linting works without Xcode, including on Linux, with the release binaries of the pinned versions (`swiftformat` and
+`swiftlint` in `.mise.toml`; keep SwiftLint's version there in step with its `rev` in `.pre-commit-config.yaml`):
 
 ```sh
 swiftformat --lint .                 # formatting, as the swiftformat hook checks it

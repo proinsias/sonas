@@ -294,6 +294,6 @@ ripsecrets = "latest"
 shellcheck = "latest"
 shfmt = "latest"
 swiftformat = { version = "0.61.1", no_app = "true", rename_exe = "swiftformat" }
-swiftlint = "latest"
-xcodegen = "latest"
+swiftlint = "0.65.1" # keep in step with the SwiftLint rev in .pre-commit-config.yaml
+xcodegen = "2.49.1" # generates the project in every CI job; bump on purpose, not by surprise
 yamllint = "latest"
