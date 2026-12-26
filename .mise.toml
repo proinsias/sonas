@@ -149,10 +149,14 @@ run = '''
     set -euo pipefail
     SIM=$(.ci/boot-simulator.sh 'iPhone [0-9]')
     mkdir -p .build/DerivedData/unit-ios
+    # coverage-ios reads this bundle; xcodebuild refuses to overwrite an existing one.
+    RESULT="$(pwd)/.build/unit-ios.xcresult"
+    rm -rf "$RESULT"
     xcodebuild test \
         -scheme SonasTests \
         -destination "platform=iOS Simulator,id=$SIM" \
         -derivedDataPath "$(pwd)/.build/DerivedData/unit-ios" \
+        -resultBundlePath "$RESULT" \
         -parallel-testing-enabled NO \
         -configuration Debug \
         -enableCodeCoverage YES \
@@ -160,6 +164,14 @@ run = '''
         CODE_SIGNING_REQUIRED=NO \
         CODE_SIGNING_ALLOWED=NO \
         SWIFT_TESTING_ENABLED=YES
+'''
+
+[tasks.coverage-ios]
+description = 'Check Sonas/ line coverage from the last tests-unit-ios run against .ci/check-coverage.sh'
+run = '''
+    set -euo pipefail
+    xcrun xccov view --report --json .build/unit-ios.xcresult >.build/coverage-ios.json
+    .ci/check-coverage.sh .build/coverage-ios.json
 '''
 
 [tasks.tests-unit-mac]

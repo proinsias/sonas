@@ -165,6 +165,12 @@ jobs:
         run: xcodegen generate
       - name: Run unit and contract tests on iOS Simulator
         run: mise run tests-unit-ios
+      # Report-only for now: today's coverage is unknown, so the 80% gate in .ci/check-coverage.sh could
+      # fail on day one. Once the figure in this step's log is known, drop continue-on-error (or change
+      # THRESHOLD in the script) to make the gate block merges.
+      - name: Coverage gate (report only)
+        continue-on-error: true
+        run: mise run coverage-ios
 
   unit-contract-mac:
     name: Unit & Contract Tests (Mac)
