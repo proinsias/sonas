@@ -20,7 +20,7 @@ protocol CalendarServiceProtocol: AnyObject, Sendable {
     func disconnectGoogleAccount() async
     /// True when a valid Google OAuth token is stored in Keychain.
     var isGoogleConnected: Bool { get }
-    /// True when the last Google token refresh returned 401.
+    /// True when Google's grant is gone (refused token, revoked or expired), so only signing in again helps.
     var needsGoogleReconnect: Bool { get }
     /// True when the last fetch returned the device's own events without Google's, because Google's request
     /// failed. The events panel then keeps the Google events it already had and marks them as not up to date.
@@ -226,18 +226,38 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
                 }
             #endif
 
+            let result: GIDSignInResult
             do {
-                _ = try await GIDSignIn.sharedInstance.signIn(
-                    withPresenting: presenting,
-                    hint: nil,
-                    additionalScopes: ["https://www.googleapis.com/auth/calendar.readonly"]
+                result = try await GIDSignIn.sharedInstance.signIn(
+                    withPresenting: presenting, hint: nil, additionalScopes: [GoogleGrant.calendarScope]
                 )
-                isGoogleConnected = true
-                needsGoogleReconnect = false
-                SonasLogger.calendar.info("CalendarService: Google account connected")
             } catch {
                 throw CalendarServiceError.googleAuthFailed(error)
             }
+            try requireCalendarAccess(in: result)
+            isGoogleConnected = true
+            needsGoogleReconnect = false
+            SonasLogger.calendar.info("CalendarService: Google account connected")
+        }
+
+        /// Google's consent screen lets the user untick calendar access. Connected without it, every fetch is
+        /// refused (403) with no reconnect offered, and the saved sign-in brought that back at each launch
+        /// (`hasPreviousSignIn()`), so this signs out again. Signing out only forgets the grant on this device:
+        /// revoking it could cut off another device's working one.
+        private func requireCalendarAccess(in result: GIDSignInResult) throws {
+            guard !GoogleGrant.allowsCalendar(grantedScopes: result.user.grantedScopes) else { return }
+            GIDSignIn.sharedInstance.signOut()
+            isGoogleConnected = false
+            throw CalendarServiceError.googleAuthFailed(
+                NSError(
+                    domain: "GoogleSignIn",
+                    code: -2,
+                    userInfo: [
+                        NSLocalizedDescriptionKey: "Calendar access wasn't allowed. "
+                            + "Connect again and allow Sonas to see your calendars."
+                    ]
+                )
+            )
         }
 
         func disconnectGoogleAccount() async {
@@ -315,18 +335,17 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
                 let token = refreshedUser.accessToken.tokenString
                 return try await googleClient.fetchShownCalendarEvents(accessToken: token, timeMin: start, timeMax: end)
             } catch let calendarError as CalendarServiceError {
-                // HTTP 401 from the REST client — token is invalid despite successful refresh
-                if case .googleAuthFailed = calendarError {
-                    needsGoogleReconnect = true
-                    isGoogleConnected = false
-                }
-                throw calendarError
+                // HTTP 401 from the REST client: the token is refused despite a successful refresh. Like the other
+                // reconnect cases this returns no Google events rather than failing, so the panel shows the
+                // reconnect prompt (and the device's own events) instead of "Calendar Unavailable".
+                guard case .googleAuthFailed = calendarError else { throw calendarError }
+                needsGoogleReconnect = true
+                isGoogleConnected = false
+                return []
             } catch {
-                // GIDSignIn token-refresh errors
-                let nsError = error as NSError
-                let isAuthError = nsError.domain == "com.google.GIDSignIn" &&
-                    (nsError.code == -4 || nsError.code == -7) // hasNoAuthInKeychain, noCurrentUser
-                if isAuthError {
+                // GoogleSignIn's token refresh. A grant revoked or expired while the app runs used to fall through
+                // to fetchFailed, so the reconnect prompt only came after a relaunch.
+                if GoogleGrant.needsReconnect(after: error) {
                     needsGoogleReconnect = true
                     isGoogleConnected = false
                     SonasLogger.calendar.info("CalendarService: token refresh auth failure — reconnect needed")
