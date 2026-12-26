@@ -91,6 +91,8 @@ struct TVPhotoDetailView: View {
     @State private var isChoosingAlbum = false
     @State private var isPlaying = false
     @FocusState private var isFocused: Bool
+    /// This screen takes the remote's presses itself, so they never reach `BurnInProtection`'s own handler.
+    @Environment(\.noteBurnInActivity) private var noteBurnInActivity
 
     private static let slideshowInterval: Duration = .seconds(10)
 
@@ -174,13 +176,17 @@ struct TVPhotoDetailView: View {
         .focused($isFocused)
         #if os(tvOS)
             .onMoveCommand { direction in
+                noteBurnInActivity?()
                 switch direction {
                 case .left: moveToPrevious()
                 case .right: moveToNext()
                 default: break
                 }
             }
-            .onPlayPauseCommand { isPlaying.toggle() }
+            .onPlayPauseCommand {
+                noteBurnInActivity?()
+                isPlaying.toggle()
+            }
         #endif
             .task(id: TVSlideshow.photoID(at: selectedIndex, in: vm.photos)) { await loadCurrentPhoto() }
             .task(id: isPlaying) { await advanceWhilePlaying() }
