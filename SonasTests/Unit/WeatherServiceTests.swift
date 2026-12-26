@@ -47,8 +47,14 @@ struct WeatherServiceTests {
     func `given invalid coordinate when fetchWeather_called_then_throws_locationNotConfigured`() async throws {
         let service = WeatherService()
         let invalidCoord = CLLocationCoordinate2D(latitude: 999, longitude: 999)
-        await #expect(throws: WeatherServiceError.self) {
+        let error = await #expect(throws: WeatherServiceError.self) {
             _ = try await service.fetchWeather(for: invalidCoord)
+        }
+
+        // Any WeatherServiceError used to pass, `.weatherKitUnavailable` included.
+        guard case .locationNotConfigured? = error else {
+            Issue.record("Expected locationNotConfigured, got \(String(describing: error))")
+            return
         }
     }
 
