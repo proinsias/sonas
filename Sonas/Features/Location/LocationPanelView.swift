@@ -91,22 +91,25 @@ private struct MemberRow: View {
     let member: FamilyMember
 
     var body: some View {
-        HStack(spacing: 12) {
-            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale)
+        // Staleness comes from the clock, so redraw each minute even when no new location arrives.
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            HStack(spacing: 12) {
+                MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(member.displayName)
-                    .font(.body)
-                    .foregroundStyle(Color.panelForeground)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(member.displayName)
+                        .font(.body)
+                        .foregroundStyle(Color.panelForeground)
 
-                Text(member.location?.ageLabel ?? "Location unavailable")
-                    .font(.caption)
-                    .foregroundStyle(member.isStale ? Color.secondaryLabel : Color.panelForeground)
+                    Text(member.location?.ageLabel ?? "Location unavailable")
+                        .font(.caption)
+                        .foregroundStyle(member.isStale ? Color.secondaryLabel : Color.panelForeground)
+                }
+
+                Spacer()
             }
-
-            Spacer()
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "Location unavailable")")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "Location unavailable")")
     }
 }
