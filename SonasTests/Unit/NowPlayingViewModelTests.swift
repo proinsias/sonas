@@ -60,7 +60,7 @@ struct NowPlayingViewModelTests {
             results: [.success(song), .failure(SpotifyError.rateLimited(retryAfter: 60)), .success(nil)]
         )
         let clock = ClockBox(Date(timeIntervalSince1970: 1_800_000_000))
-        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore(), now: { clock.value })
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore()) { clock.value }
 
         await vm.refresh()
         await vm.refresh()
@@ -218,7 +218,8 @@ struct NowPlayingViewModelTests {
         #expect(accepted)
         #expect(vm.jamLink?.absoluteString == Self.jamURL)
         #expect(vm.jamLinkMessage == nil)
-        #expect(try store.load() == SharedJamLink(url: #require(URL(string: Self.jamURL)), sharedAt: Self.start))
+        let url = try #require(URL(string: Self.jamURL))
+        #expect(store.load() == SharedJamLink(url: url, sharedAt: Self.start))
     }
 
     @Test

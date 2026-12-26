@@ -75,10 +75,9 @@ struct TodoistFetchTests {
     // MARK: failure(for:)
 
     private func response(_ status: Int, headers: [String: String] = [:]) throws -> HTTPURLResponse {
-        try #require(HTTPURLResponse(
-            url: #require(URL(string: "https://api.todoist.com")), statusCode: status, httpVersion: nil,
-            headerFields: headers
-        ))
+        // Two `#require`s: one nested inside another fails to compile ("recursive expansion of macro").
+        let url = try #require(URL(string: "https://api.todoist.com"))
+        return try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers))
     }
 
     @Test
