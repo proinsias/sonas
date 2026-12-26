@@ -108,6 +108,8 @@ struct SonasApp: App {
             events = try? await CalendarService().fetchUpcomingEvents(hours: 48)
         }
         WatchSync.shared.sendRefresh(events: events, weather: freshWeather)
+        // Don't let the task end (and iOS suspend the app) before the snapshot has reached WatchConnectivity.
+        await WatchSync.shared.deliverPending()
 
         try await CacheService.shared.evictStaleEntries()
         if let firstFailure { throw firstFailure }
