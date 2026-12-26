@@ -15,7 +15,22 @@ import Foundation
 final class AppViewModels {
     private(set) lazy var dashboard = DashboardViewModel.makeDefault()
     private(set) lazy var weather = WeatherViewModel.makeDefault()
-    private(set) lazy var tasks = TasksViewModel.makeDefault()
     private(set) lazy var photo = PhotoViewModel.makeDefault()
     private(set) lazy var nowPlaying = NowPlayingViewModel.makeDefault()
+
+    /// Made on first use, like the others; kept by hand so `existingTasks` can tell whether it has been.
+    private var madeTasks: TasksViewModel?
+
+    var tasks: TasksViewModel {
+        if let madeTasks { return madeTasks }
+        let tasks = TasksViewModel.makeDefault()
+        madeTasks = tasks
+        return tasks
+    }
+
+    /// The tasks view model if something has used it already, else nil. Quitting the Mac app reads this to
+    /// send a completion still in its undo window, without building a view model just to find none.
+    var existingTasks: TasksViewModel? {
+        madeTasks
+    }
 }

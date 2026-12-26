@@ -6,8 +6,12 @@ import UserNotifications
 struct MacSonasApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
     @State private var menuBarState = MenuBarState()
-    /// One set of view models for the dashboard window and the Settings window.
-    @State private var models = AppViewModels()
+
+    /// One set of view models for the dashboard window and the Settings window. The delegate owns them so
+    /// that quitting can reach the tasks view model.
+    private var models: AppViewModels {
+        appDelegate.models
+    }
 
     init() {
         // Makes the service the notification center's delegate now, before launch finishes, as Apple asks: a
