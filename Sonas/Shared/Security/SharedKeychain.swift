@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import Security
 
 // MARK: - SharedKeychain
@@ -29,6 +30,14 @@ enum SharedKeychain {
     /// level that allows both iCloud sync and background use.
     private static let accessibility = kSecAttrAccessibleAfterFirstUnlock as String
 
+    /// Callers read nil as "nothing stored", so a refused read or a lost write would otherwise leave no trace.
+    /// `os.Logger` rather than `SonasLogger`: the share extension compiles this file without the logging module.
+    /// Only the service name and the status are logged, never the value.
+    private static let log = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "com.example.sonas",
+        category: "keychain"
+    )
+
     /// Resolved access group, or nil when the build has no group configured (tests, unsigned builds).
     static var accessGroup: String? {
         guard let value = Bundle.main.object(forInfoDictionaryKey: "SonasKeychainGroup") as? String,
@@ -43,50 +52,108 @@ enum SharedKeychain {
     /// An existing item is updated in place. Saving used to delete every copy and then add a new one, so a
     /// reader in between found nothing, and if every add then failed the secret was gone.
     static func save(_ value: String?, service: String) {
+        save(value, service: service, in: SystemKeychain(), group: accessGroup)
+    }
+
+    /// Returns the stored value for `service`, searching the shared group first and then any
+    /// copy this app can see.
+    static func load(service: String) -> String? {
+        load(service: service, in: SystemKeychain(), group: accessGroup)
+    }
+
+    /// `save(_:service:)` against `keychain`, with `group` as the shared access group.
+    static func save(_ value: String?, service: String, in keychain: some KeychainCalls, group: String?) {
         guard let value else {
-            deleteAll(service: service)
+            deleteAll(service: service, in: keychain, group: group)
             return
         }
 
         let data = Data(value.utf8)
         // Preferred: shared group + synchronizable. Then progressively weaker fallbacks.
         let attempts: [(group: String?, synchronizable: Bool)] = [
-            (accessGroup, true),
+            (group, true),
             (nil, true),
             (nil, false)
         ]
+        var statuses: [OSStatus] = []
         for attempt in attempts {
             let query = baseQuery(service: service, group: attempt.group, synchronizable: attempt.synchronizable)
-            guard write(data, to: query) else { continue }
+            let status = write(data, to: query, in: keychain)
+            guard status == errSecSuccess else {
+                statuses.append(status)
+                continue
+            }
             // A device-local copy from a save made while signed out of iCloud would otherwise shadow the
             // synchronizable one in `load` (which matches either). Group items are always synchronizable, so
             // this never touches the copy just written.
             if attempt.synchronizable {
-                SecItemDelete(baseQuery(service: service, group: nil, synchronizable: false) as CFDictionary)
+                let local = baseQuery(service: service, group: nil, synchronizable: false)
+                logIfUnexpected(keychain.delete(local), "removing the device-local copy", service: service)
             }
             return
         }
+        // Every form was refused: the caller still sees the old value (or none) with no other sign of it.
+        let codes = statuses.map { String($0) }.joined(separator: ", ")
+        log.error(
+            "Keychain save for \(service, privacy: .public) failed in every form (OSStatus \(codes, privacy: .public))"
+        )
     }
 
-    /// Updates the item `query` matches, or adds it when there is none. False when this form is refused here.
-    private static func write(_ data: Data, to query: [String: Any]) -> Bool {
+    /// `load(service:)` against `keychain`, with `group` as the shared access group.
+    static func load(service: String, in keychain: some KeychainCalls, group: String?) -> String? {
+        var found: StoredItem?
+        var foundInSharedGroup = false
+        let any = kSecAttrSynchronizableAny
+        if let group {
+            found = read(baseQuery(service: service, group: group, synchronizable: any), in: keychain)
+            foundInSharedGroup = found != nil
+        }
+        if found == nil {
+            found = read(baseQuery(service: service, group: nil, synchronizable: any), in: keychain)
+        }
+        guard let found else { return nil }
+        // Re-save once so legacy items move into the shared, synchronizable form with today's accessibility.
+        // An item already in that form needs no move: re-saving it on every launch re-synced it each time.
+        let needsMove = !foundInSharedGroup || found.accessibility != accessibility
+        if needsMove, migrationLock.withLock({ migrated.insert(service).inserted }) {
+            save(found.value, service: service, in: keychain, group: group)
+        }
+        return found.value
+    }
+
+    /// True for a status that is neither success nor "no such item": the keychain refused the call (locked before
+    /// first unlock, missing entitlement, damaged item). Callers can't tell that apart from "nothing stored", so
+    /// these are the statuses worth a log line.
+    static func isUnexpected(_ status: OSStatus) -> Bool {
+        status != errSecSuccess && status != errSecItemNotFound
+    }
+
+    /// Updates the item `query` matches, or adds it when there is none. Any status other than `errSecSuccess`
+    /// means this form is refused here (no group entitlement, signed out of iCloud).
+    private static func write(_ data: Data, to query: [String: Any], in keychain: some KeychainCalls) -> OSStatus {
         let update: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: accessibility]
-        let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
-        if status == errSecSuccess { return true }
-        // Anything but "not there" means this form is refused (no group entitlement, signed out of iCloud).
-        guard status == errSecItemNotFound else { return false }
+        let status = keychain.update(query, with: update)
+        guard status == errSecItemNotFound else { return status }
         var add = query
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = accessibility
-        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        return keychain.add(add)
     }
 
     /// Removes every copy of `service`: any group this app can see, local or synchronizable.
-    private static func deleteAll(service: String) {
+    private static func deleteAll(service: String, in keychain: some KeychainCalls, group: String?) {
         let any = kSecAttrSynchronizableAny
-        SecItemDelete(baseQuery(service: service, group: nil, synchronizable: any) as CFDictionary)
-        if let group = accessGroup {
-            SecItemDelete(baseQuery(service: service, group: group, synchronizable: any) as CFDictionary)
+        logIfUnexpected(
+            keychain.delete(baseQuery(service: service, group: nil, synchronizable: any)),
+            "deleting",
+            service: service
+        )
+        if let group {
+            logIfUnexpected(
+                keychain.delete(baseQuery(service: service, group: group, synchronizable: any)),
+                "deleting the shared-group copy",
+                service: service
+            )
         }
     }
 
@@ -96,29 +163,12 @@ enum SharedKeychain {
     nonisolated(unsafe) private static var migrated: Set<String> = []
     private static let migrationLock = NSLock()
 
-    /// Returns the stored value for `service`, searching the shared group first and then any
-    /// copy this app can see.
-    static func load(service: String) -> String? {
-        var found: StoredItem?
-        var foundInSharedGroup = false
-        if let group = accessGroup {
-            found = read(baseQuery(service: service, group: group, synchronizable: kSecAttrSynchronizableAny))
-            foundInSharedGroup = found != nil
-        }
-        if found == nil {
-            found = read(baseQuery(service: service, group: nil, synchronizable: kSecAttrSynchronizableAny))
-        }
-        guard let found else { return nil }
-        // Re-save once so legacy items move into the shared, synchronizable form with today's accessibility.
-        // An item already in that form needs no move: re-saving it on every launch re-synced it each time.
-        let needsMove = !foundInSharedGroup || found.accessibility != accessibility
-        if needsMove, migrationLock.withLock({ migrated.insert(service).inserted }) {
-            save(found.value, service: service)
-        }
-        return found.value
-    }
-
     // MARK: Private
+
+    private static func logIfUnexpected(_ status: OSStatus, _ action: String, service: String) {
+        guard isUnexpected(status) else { return }
+        log.error("Keychain \(action, privacy: .public) for \(service, privacy: .public) failed (OSStatus \(status))")
+    }
 
     private static func baseQuery(service: String, group: String?, synchronizable: Any) -> [String: Any] {
         var query: [String: Any] = [
@@ -143,17 +193,61 @@ enum SharedKeychain {
         let accessibility: String?
     }
 
-    private static func read(_ base: [String: Any]) -> StoredItem? {
+    private static func read(_ base: [String: Any], in keychain: some KeychainCalls) -> StoredItem? {
         var query = base
         query[kSecReturnData as String] = true
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let attributes = result as? [String: Any],
+        let status = keychain.copyMatching(query, result: &result)
+        guard status == errSecSuccess else {
+            // Still nil to the caller, as before; the log is what tells a refused read from an empty one.
+            let service = base[kSecAttrService as String] as? String ?? "?"
+            logIfUnexpected(status, "read", service: service)
+            return nil
+        }
+        guard let attributes = result as? [String: Any],
               let data = attributes[kSecValueData as String] as? Data,
               let value = String(data: data, encoding: .utf8)
-        else { return nil }
+        else {
+            let service = base[kSecAttrService as String] as? String ?? "?"
+            log.error("Keychain item for \(service, privacy: .public) is not UTF-8 text; treating it as absent")
+            return nil
+        }
         return StoredItem(value: value, accessibility: attributes[kSecAttrAccessible as String] as? String)
+    }
+}
+
+// MARK: - KeychainCalls
+
+/// The four Security calls `SharedKeychain` makes. Production uses `SystemKeychain`; tests pass an in-memory
+/// keychain, so the fallback chain, the local-copy cleanup and the migration run without a real keychain.
+protocol KeychainCalls {
+    /// `SecItemCopyMatching`.
+    func copyMatching(_ query: [String: Any], result: inout AnyObject?) -> OSStatus
+    /// `SecItemAdd`, without returning the new item.
+    func add(_ attributes: [String: Any]) -> OSStatus
+    /// `SecItemUpdate`.
+    func update(_ query: [String: Any], with attributes: [String: Any]) -> OSStatus
+    /// `SecItemDelete`.
+    func delete(_ query: [String: Any]) -> OSStatus
+}
+
+/// The device's keychain.
+struct SystemKeychain: KeychainCalls {
+    func copyMatching(_ query: [String: Any], result: inout AnyObject?) -> OSStatus {
+        SecItemCopyMatching(query as CFDictionary, &result)
+    }
+
+    func add(_ attributes: [String: Any]) -> OSStatus {
+        SecItemAdd(attributes as CFDictionary, nil)
+    }
+
+    func update(_ query: [String: Any], with attributes: [String: Any]) -> OSStatus {
+        SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+    }
+
+    func delete(_ query: [String: Any]) -> OSStatus {
+        SecItemDelete(query as CFDictionary)
     }
 }
