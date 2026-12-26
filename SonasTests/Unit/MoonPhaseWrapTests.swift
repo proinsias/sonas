@@ -1,12 +1,12 @@
 @testable import Sonas
 import Testing
 
-// MARK: - MoonPhaseTests
+// MARK: - MoonPhaseWrapTests
 
 /// The new moon spans the end and the start of the cycle. The old bucketing sent everything from 0.8125 to 1 to
 /// the waning crescent, so the last sixteenth of the cycle, which is the new moon, was named wrongly.
 @Suite("MoonPhase from a fraction of the cycle")
-struct MoonPhaseTests {
+struct MoonPhaseWrapTests {
     @Test(arguments: [
         (0.9375, MoonPhase.newMoon),
         (0.95, MoonPhase.newMoon),
