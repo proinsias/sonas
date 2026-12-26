@@ -46,14 +46,7 @@ run = 'prek run --all-files'
 description = 'Run UI tests on iOS Simulator'
 run = '''
     set -euo pipefail
-    SIM=$(xcrun simctl list devices available | grep -m1 'iPhone [0-9]' | sed 's/.*(\([A-Z0-9-]*\)).*/\1/')
-    if [ -z "$SIM" ]; then
-        echo "No iOS Simulator runtime found. Install one via Xcode > Settings > Components." >&2
-        exit 1
-    fi
-    xcrun simctl shutdown "$SIM" 2>/dev/null || true
-    xcrun simctl boot "$SIM"
-    xcrun simctl bootstatus "$SIM" -b
+    SIM=$(.ci/boot-simulator.sh 'iPhone [0-9]')
     mkdir -p .build/DerivedData/ui-ios
     xcodebuild test \
         -scheme SonasUITests \
@@ -128,18 +121,7 @@ run = '''
     rm -rf .build/DerivedData/ui-tv
     mkdir -p .build/DerivedData/ui-tv
 
-    SIM=$(xcrun simctl list devices available \
-        | grep 'Apple TV 4K (3rd generation)' \
-        | grep -v '1080p' \
-        | sed 's/.*(\([A-Z0-9-]*\)).*/\1/' \
-        | head -1)
-    if [ -z "$SIM" ]; then
-        echo "No Apple TV 4K (3rd generation) Simulator found. Install one via Xcode > Settings > Components." >&2
-        exit 1
-    fi
-    xcrun simctl shutdown "$SIM" 2>/dev/null || true
-    xcrun simctl boot "$SIM"
-    xcrun simctl bootstatus "$SIM" -b
+    SIM=$(.ci/boot-simulator.sh 'Apple TV 4K \(3rd generation\)' '1080p')
 
     xcodebuild test \
         -scheme TVSonasUITests \
@@ -165,14 +147,7 @@ depends = ["tests-ui-ios", "tests-ui-mac", "tests-ui-tv"]
 description = 'Run unit tests on iOS Simulator'
 run = '''
     set -euo pipefail
-    SIM=$(xcrun simctl list devices available | grep -m1 'iPhone [0-9]' | sed 's/.*(\([A-Z0-9-]*\)).*/\1/')
-    if [ -z "$SIM" ]; then
-        echo "No iOS Simulator runtime found. Install one via Xcode > Settings > Components." >&2
-        exit 1
-    fi
-    xcrun simctl shutdown "$SIM" 2>/dev/null || true
-    xcrun simctl boot "$SIM"
-    xcrun simctl bootstatus "$SIM" -b
+    SIM=$(.ci/boot-simulator.sh 'iPhone [0-9]')
     mkdir -p .build/DerivedData/unit-ios
     xcodebuild test \
         -scheme SonasTests \
