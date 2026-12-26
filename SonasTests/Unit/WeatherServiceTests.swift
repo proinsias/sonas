@@ -27,7 +27,7 @@ struct WeatherServiceTests {
         #expect(phase == .waningCrescent)
     }
 
-    // MARK: - T051.2: airQualityIndex is nil when AQI fetch fails (non-fatal)
+    // MARK: - T051.2: the mock carries an AQI (the real AQI call is tested in AQIContractTests)
 
     @Test
     func `given WeatherServiceMock when fetchWeather_called_then_airQualityIndex_is_non_nil_from_fixture`(
@@ -61,5 +61,39 @@ struct WeatherServiceTests {
     @Test
     func `given us aqi 160 when AQI category initialised then returns unhealthy`() {
         #expect(AQICategory(usAQI: 160) == .unhealthy)
+    }
+}
+
+// MARK: - Forecast day ids
+
+@Suite("Weather forecast day ids")
+struct WeatherForecastDayIDTests {
+    private func calendar(_ identifier: String) throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: identifier))
+        return calendar
+    }
+
+    /// Ireland in summer is UTC+1: the day starts at 23:00 UTC the evening before, which GMT formatting
+    /// wrote as the previous date.
+    @Test
+    func `given Dublin in July when a forecast day id is made then it is the local date`() throws {
+        let noonUTC = try #require(ISO8601DateFormatter().date(from: "2027-07-10T12:00:00Z"))
+
+        #expect(WeatherService.dayID(for: noonUTC, calendar: calendar("Europe/Dublin")) == "2027-07-10")
+    }
+
+    @Test
+    func `given Auckland when a forecast day id is made late in the UTC day then it is the local date`() throws {
+        let eveningUTC = try #require(ISO8601DateFormatter().date(from: "2027-07-10T20:00:00Z"))
+
+        #expect(WeatherService.dayID(for: eveningUTC, calendar: calendar("Pacific/Auckland")) == "2027-07-11")
+    }
+
+    @Test
+    func `given New York when a forecast day id is made then it is the local date`() throws {
+        let morningUTC = try #require(ISO8601DateFormatter().date(from: "2027-01-10T03:00:00Z"))
+
+        #expect(WeatherService.dayID(for: morningUTC, calendar: calendar("America/New_York")) == "2027-01-09")
     }
 }

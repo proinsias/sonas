@@ -18,7 +18,6 @@ struct SettingsView: View {
     @State private var todoistInput: String = ""
     @State private var isConnectingTodoist: Bool = false
     @State private var todoistConnectError: String?
-    @State private var selectedProjectIDs: Set<String> = []
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -61,14 +60,10 @@ struct SettingsView: View {
                     #endif
                 }
                 .task {
-                    selectedProjectIDs = Set(config.selectedTodoistProjectIDs)
                     if tasksVM.isConnected, tasksVM.availableProjects.isEmpty,
                        !tasksVM.isLoadingProjects, !tasksVM.projectsLoadFailed {
                         await tasksVM.reloadProjects()
                     }
-                }
-                .onChange(of: tasksVM.availableProjects) { _, _ in
-                    selectedProjectIDs = Set(config.selectedTodoistProjectIDs)
                 }
                 // Sheets hang off the Form inside the NavigationStack. Attached outside the stack they
                 // never presented from the inline Settings on Mac.
@@ -147,6 +142,7 @@ struct SettingsView: View {
                     Button("Disconnect") {
                         Task { await eventsVM.disconnectGoogle() }
                     }
+                    .rowButtonStyle()
                     .foregroundStyle(Color.errorRed)
                     .accessibilityInfo("Disconnect Google Calendar", hint: "Remove your Google account")
                 }
@@ -188,6 +184,7 @@ private extension SettingsView {
                     Button("Disconnect") {
                         Task { await tasksVM.disconnectTodoist() }
                     }
+                    .rowButtonStyle()
                     .foregroundStyle(Color.errorRed)
                     .accessibilityInfo("Disconnect Todoist", hint: "Remove your Todoist API token")
                 }
@@ -201,7 +198,7 @@ private extension SettingsView {
                         .foregroundStyle(Color.errorRed)
                 }
                 Button {
-                    guard !todoistInput.isEmpty else {
+                    guard !todoistInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                         todoistConnectError = "Enter your Todoist API token."
                         return
                     }
@@ -211,6 +208,9 @@ private extension SettingsView {
                         do {
                             try await tasksVM.connectTodoist(apiToken: todoistInput)
                             todoistInput = ""
+                        } catch TaskServiceError.authenticationFailed {
+                            // The general message says to re-connect in Settings, which is where the user is.
+                            todoistConnectError = "Todoist didn't accept that token. Check it and try again."
                         } catch {
                             todoistConnectError = error.localizedDescription
                         }
@@ -257,8 +257,10 @@ private extension SettingsView {
                         .accessibilityInfo("Retry loading projects", hint: "Fetch your Todoist project list again")
                     }
                 } else {
+                    // The names the Tasks panel uses, so two projects with one name can be told apart.
+                    let names = TodoistService.sectionNames(for: tasksVM.availableProjects)
                     ForEach(tasksVM.availableProjects) { project in
-                        projectToggleRow(project)
+                        projectToggleRow(project, name: names[project.id] ?? project.name)
                     }
                 }
             } header: {
@@ -269,20 +271,27 @@ private extension SettingsView {
         }
     }
 
-    private func projectToggleRow(_ project: TaskProject) -> some View {
-        Button {
-            if selectedProjectIDs.contains(project.id) {
-                selectedProjectIDs.remove(project.id)
+    /// Reads and writes the saved choice itself, not a copy: on the Mac the Settings window and the sidebar's
+    /// Settings can be open together, and a copy in one overwrote ticks made in the other.
+    private func projectToggleRow(_ project: TaskProject, name: String) -> some View {
+        let isSelected = config.selectedTodoistProjectIDs.contains(project.id)
+        return Button {
+            var chosen = config.selectedTodoistProjectIDs
+            if let index = chosen.firstIndex(of: project.id) {
+                chosen.remove(at: index)
             } else {
-                selectedProjectIDs.insert(project.id)
+                chosen.append(project.id)
             }
-            config.selectedTodoistProjectIDs = Array(selectedProjectIDs)
+            config.selectedTodoistProjectIDs = chosen
+            // The choice is applied when tasks are fetched, so fetch now; otherwise the Tasks panel kept the old
+            // list until its next five-minute refresh. A newer fetch supersedes an older one still in flight.
+            Task { await tasksVM.refresh() }
         } label: {
             HStack {
-                Text(project.name)
+                Text(name)
                     .foregroundStyle(.primary)
                 Spacer()
-                if selectedProjectIDs.contains(project.id) {
+                if isSelected {
                     Image(systemName: "checkmark")
                         .foregroundStyle(Color.accent)
                         .accessibilityHidden(true)
@@ -290,8 +299,8 @@ private extension SettingsView {
             }
         }
         .accessibilityIdentifier("todoistProject_\(project.id)")
-        .accessibilityLabel(project.name)
-        .accessibilityValue(selectedProjectIDs.contains(project.id) ? "Selected" : "Not selected")
+        .accessibilityLabel(name)
+        .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityHint("Double tap to toggle project selection")
     }
 
@@ -364,5 +373,19 @@ private extension SettingsView {
             Toggle("Use Fahrenheit", isOn: $config.useFahrenheit)
                 .accessibilityInfo("Use Fahrenheit", hint: "Display temperatures in Fahrenheit instead of Celsius")
         }
+    }
+}
+
+// MARK: - Row buttons
+
+extension View {
+    /// For a button that shares a Form row with a label. With the automatic style an iOS Form makes the whole
+    /// row the button's hit target, so a tap on "Connected" ran Disconnect. The Mac keeps its push button.
+    func rowButtonStyle() -> some View {
+        #if os(iOS)
+            buttonStyle(.borderless)
+        #else
+            self
+        #endif
     }
 }

@@ -40,7 +40,12 @@ struct NowPlayingPanelView: View {
         } else if viewModel.isLoading {
             skeleton
         } else if let track = viewModel.track {
+            // The track is kept through a failed refresh so a wall display doesn't flicker; after repeated
+            // failures it would otherwise keep saying "Now playing" with no sign it is out of date.
             trackRow(track)
+                .staleDataBadge(isStale: viewModel.error != nil, lastUpdated: viewModel.lastUpdated) {
+                    Task { await viewModel.refresh() }
+                }
         } else if let error = viewModel.error {
             EmptyStateView(error.title, systemImage: Icon.error, message: error.message, symbolTint: .errorRed) {
                 // Not retryable means Spotify revoked access: the fix is to connect again.

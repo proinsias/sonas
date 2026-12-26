@@ -42,6 +42,41 @@ struct TodoistFetchTests {
         #expect(arranged.map(\.id) == ["s1"])
     }
 
+    /// The chosen project was deleted or archived in Todoist, or belongs to an account since disconnected.
+    /// Settings then shows nothing ticked, which it says means "all".
+    @Test
+    func `given only chosen projects that no longer exist when arranged then every project is shown`() {
+        let tasks = [task("s1", project: "school"), task("h1", project: "home")]
+
+        let arranged = TodoistService.arrange(tasks, in: projects, selected: ["gone"])
+
+        #expect(arranged.map(\.id) == ["h1", "s1"])
+    }
+
+    @Test
+    func `given a chosen project and one that no longer exists when arranged then only the chosen one is kept`() {
+        let tasks = [task("s1", project: "school"), task("h1", project: "home")]
+
+        let arranged = TodoistService.arrange(tasks, in: projects, selected: ["gone", "school"])
+
+        #expect(arranged.map(\.id) == ["s1"])
+    }
+
+    /// Todoist allows two projects with one name; the panel groups by name, so they must not merge.
+    @Test
+    func `given two projects with the same name when arranged then their tasks stay in separate sections`() {
+        let groceries = [TaskProject(id: "g1", name: "Groceries"), TaskProject(id: "g2", name: "Groceries")]
+        let tasks = [task("b", project: "g2"), task("a", project: "g1"), task("c", project: "g2")]
+
+        let arranged = TodoistService.arrange(tasks, in: groceries, selected: [])
+
+        #expect(arranged.map(\.id) == ["a", "b", "c"])
+        #expect(arranged.map(\.projectName) == ["Groceries", "Groceries (2)", "Groceries (2)"])
+        #expect(arranged.map(\.orderIndex) == [0, 0, 1])
+        // Settings lists them under the same names.
+        #expect(TodoistService.sectionNames(for: groceries) == ["g1": "Groceries", "g2": "Groceries (2)"])
+    }
+
     @Test
     func `given a task whose project is not listed when arranged then it is left out`() {
         let arranged = TodoistService.arrange([task("x", project: "archived")], in: projects, selected: [])
@@ -75,10 +110,9 @@ struct TodoistFetchTests {
     // MARK: failure(for:)
 
     private func response(_ status: Int, headers: [String: String] = [:]) throws -> HTTPURLResponse {
-        try #require(HTTPURLResponse(
-            url: #require(URL(string: "https://api.todoist.com")), statusCode: status, httpVersion: nil,
-            headerFields: headers
-        ))
+        // Two `#require`s: one nested inside another fails to compile ("recursive expansion of macro").
+        let url = try #require(URL(string: "https://api.todoist.com"))
+        return try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers))
     }
 
     @Test

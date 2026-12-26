@@ -32,7 +32,8 @@ struct TodoistServiceTests {
         }
 
         let service = FailingTaskService()
-        let vm = TasksViewModel(service: service, cache: CacheService.shared, undoWindow: .zero)
+        // A no-op cache: `CacheService.shared` is the app's real on-disk store.
+        let vm = TasksViewModel(service: service, cache: CacheService(container: nil), undoWindow: .zero)
         await vm.start()
 
         let task = TaskServiceMock.fixtures[0]
@@ -70,7 +71,7 @@ struct TodoistServiceTests {
             }
         }
 
-        let vm = TasksViewModel(service: ProjectService())
+        let vm = TasksViewModel(service: ProjectService(), cache: CacheService(container: nil))
         try await vm.connectTodoist(apiToken: "test-token")
 
         #expect(vm.availableProjects.count == 2, "availableProjects must be populated after connect")
@@ -99,7 +100,7 @@ struct TodoistServiceTests {
             }
         }
 
-        let vm = TasksViewModel(service: AlwaysConnectedService())
+        let vm = TasksViewModel(service: AlwaysConnectedService(), cache: CacheService(container: nil))
         await vm.start()
         #expect(!vm.availableProjects.isEmpty, "precondition: projects must load on start")
 
@@ -114,13 +115,19 @@ struct TodoistServiceTests {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FourOhOneProtocol.self]
         let session = URLSession(configuration: config)
-        let service = TodoistService(session: session)
-        AppConfiguration.shared.todoistAPIToken = "expired-token"
+        // The token is passed in, not written to `AppConfiguration.shared`: that is the app's real shared
+        // keychain item, which setting it to nil afterwards deleted on every device.
+        let service = TodoistService(session: session, token: "expired-token")
 
-        await #expect(throws: TaskServiceError.self) {
+        let error = await #expect(throws: TaskServiceError.self) {
             try await service.completeTask(id: "any-id")
         }
-        AppConfiguration.shared.todoistAPIToken = nil
+
+        // Any TaskServiceError used to pass, `.notConnected` included.
+        guard case .authenticationFailed? = error else {
+            Issue.record("expected authenticationFailed, got \(String(describing: error))")
+            return
+        }
     }
 }
 

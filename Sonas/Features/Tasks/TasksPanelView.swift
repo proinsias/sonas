@@ -194,21 +194,19 @@ private struct TaskRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Button(action: onComplete) {
-                Image(systemName: task.isCompleting ? "circle.dashed" : Icon.incomplete)
+                Image(systemName: Icon.incomplete)
                     .font(.title3)
                     .foregroundStyle(Color.accent)
                     .frame(minWidth: Self.completeButtonSize, minHeight: Self.completeButtonSize)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(task.isCompleting)
             .accessibilityInfo("Mark '\(task.content)' complete", hint: "Removes task from the list")
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.content)
                     .font(.body)
                     .foregroundStyle(Color.panelForeground)
-                    .strikethrough(task.isCompleting)
 
                 if let due = task.due {
                     let overdue = due.isOverdue()

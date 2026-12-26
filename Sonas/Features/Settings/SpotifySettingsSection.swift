@@ -5,10 +5,15 @@ import SwiftUI
 /// Settings rows for Spotify: the client ID, then connect or disconnect.
 struct SpotifySettingsSection: View {
     var nowPlayingVM: NowPlayingViewModel
-    @State private var savedClientID = SpotifyClientIDStore.clientID
+    /// Loaded when the section appears, not as the state's initial value: that expression runs (a keychain
+    /// query on the main thread) every time Settings rebuilds this view, such as on each keystroke in another
+    /// field, and all but the first result are thrown away.
+    @State private var savedClientID: String?
 
     var body: some View {
         section
+            // Again on each appearance, so an ID saved on another device shows up.
+            .task { savedClientID = SpotifyClientIDStore.clientID }
     }
 
     private var section: some View {
@@ -26,6 +31,7 @@ struct SpotifySettingsSection: View {
                     Button("Disconnect") {
                         Task { await nowPlayingVM.disconnect() }
                     }
+                    .rowButtonStyle()
                     .foregroundStyle(Color.errorRed)
                     .accessibilityInfo("Disconnect Spotify", hint: "Sign out of Spotify on every device")
                 }

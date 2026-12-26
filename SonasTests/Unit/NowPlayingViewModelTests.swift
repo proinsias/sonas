@@ -60,7 +60,7 @@ struct NowPlayingViewModelTests {
             results: [.success(song), .failure(SpotifyError.rateLimited(retryAfter: 60)), .success(nil)]
         )
         let clock = ClockBox(Date(timeIntervalSince1970: 1_800_000_000))
-        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore(), now: { clock.value })
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore()) { clock.value }
 
         await vm.refresh()
         await vm.refresh()
@@ -155,6 +155,24 @@ struct NowPlayingViewModelTests {
         #expect(vm.error?.isRetryable == true)
     }
 
+    /// The panel shows a kept track's age once refreshes fail, so it is not mistaken for what plays now.
+    @Test
+    func `a failed refresh keeps the time of the last answer for the stale badge`() async {
+        let failure = SpotifyError.requestFailed("HTTP 503")
+        let service = ScriptedNowPlayingService(connected: true, results: [.success(song), .failure(failure)])
+        let clock = ClockBox(Date(timeIntervalSince1970: 1_800_000_000))
+        let vm = NowPlayingViewModel(service: service, jamLinks: InMemoryJamLinkStore()) { clock.value }
+
+        await vm.refresh()
+        let answeredAt = clock.value
+        clock.value = clock.value.addingTimeInterval(30)
+        await vm.refresh()
+
+        #expect(vm.track == song)
+        #expect(vm.error != nil)
+        #expect(vm.lastUpdated == answeredAt)
+    }
+
     /// Another device connected Spotify; the token synced here through iCloud Keychain.
     @Test
     func `refresh picks up a connection made on another device`() async {
@@ -218,7 +236,8 @@ struct NowPlayingViewModelTests {
         #expect(accepted)
         #expect(vm.jamLink?.absoluteString == Self.jamURL)
         #expect(vm.jamLinkMessage == nil)
-        #expect(try store.load() == SharedJamLink(url: #require(URL(string: Self.jamURL)), sharedAt: Self.start))
+        let url = try #require(URL(string: Self.jamURL))
+        #expect(store.load() == SharedJamLink(url: url, sharedAt: Self.start))
     }
 
     @Test
