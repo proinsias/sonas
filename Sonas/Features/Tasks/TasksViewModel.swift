@@ -35,6 +35,8 @@ final class TasksViewModel {
     private var projectsLoad: Task<Void, Never>?
     /// When the last live fetch began, whether or not it worked.
     private var lastFetchAttempt: Date?
+    /// Counts live fetches, so one that answers after a newer one began is dropped.
+    private var fetchGeneration = 0
 
     private(set) var isConnected: Bool
     private(set) var availableProjects: [TaskProject] = []
@@ -221,34 +223,25 @@ final class TasksViewModel {
             isLoading = false
             return
         }
+        fetchGeneration += 1
+        let generation = fetchGeneration
+        let tasks: [TodoTask]
         do {
-            let tasks = try await service.fetchTasks()
-            setTasks(tasks.filter { $0.id != pendingUndo?.id })
-            lastUpdated = Date()
-            error = nil
-            liveDataFailed = false
-            isLoading = false
-            try? await cache.saveTasks(tasks)
-        } catch TaskServiceError.authenticationFailed {
-            error = PanelError(
-                title: "Todoist Disconnected",
-                message: "Re-connect in Settings.",
-                isRetryable: false,
-                offersSettings: true,
-            )
-            liveDataFailed = false
-            isLoading = false
+            tasks = try await service.fetchTasks()
         } catch {
-            if tasksByProject.isEmpty {
-                self.error = PanelError(
-                    title: "Tasks Unavailable",
-                    message: error.localizedDescription,
-                    isRetryable: true,
-                )
-            }
-            liveDataFailed = !tasksByProject.isEmpty
-            isLoading = false
+            // Fetches overlap when Settings changes the chosen projects, or after a disconnect: only the
+            // newest one may change what is shown.
+            guard generation == fetchGeneration else { return }
+            showFetchFailure(error)
+            return
         }
+        guard generation == fetchGeneration else { return }
+        setTasks(tasks.filter { $0.id != pendingUndo?.id })
+        lastUpdated = Date()
+        error = nil
+        liveDataFailed = false
+        isLoading = false
+        try? await cache.saveTasks(tasks)
     }
 
     private func startRefreshTimer() {
@@ -301,11 +294,41 @@ extension TasksViewModel {
     }
 }
 
+// MARK: - Fetch failures
+
+extension TasksViewModel {
+    /// Shows why a live fetch failed: a refused token as a disconnect, anything else as an error when nothing
+    /// is on screen, or as the offline badge over the tasks already shown.
+    private func showFetchFailure(_ failure: Error) {
+        if let serviceError = failure as? TaskServiceError, case .authenticationFailed = serviceError {
+            error = PanelError(
+                title: "Todoist Disconnected",
+                message: "Re-connect in Settings.",
+                isRetryable: false,
+                offersSettings: true,
+            )
+            liveDataFailed = false
+        } else {
+            if tasksByProject.isEmpty {
+                error = PanelError(
+                    title: "Tasks Unavailable",
+                    message: failure.localizedDescription,
+                    isRetryable: true,
+                )
+            }
+            liveDataFailed = !tasksByProject.isEmpty
+        }
+        isLoading = false
+    }
+}
+
 // MARK: - Connection state
 
 extension TasksViewModel {
     /// Forgets the account's tasks and projects, after a disconnect here or on another device.
     private func clearAfterDisconnect() {
+        // A fetch still in flight belongs to the old connection: its answer is dropped.
+        fetchGeneration += 1
         isConnected = false
         availableProjects = []
         isLoadingProjects = false

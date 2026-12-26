@@ -270,3 +270,24 @@ extension SpotifyNetworkTests {
 final class URLBox: @unchecked Sendable {
     var value: String?
 }
+
+// MARK: - Client ID field
+
+@Suite("Spotify client ID field")
+@MainActor
+struct SpotifyClientIDFieldTests {
+    @Test
+    func `a 32 character hexadecimal client ID can be saved`() {
+        #expect(SpotifyClientIDField.isWellFormed("0123456789abcdef0123456789ABCDEF"))
+    }
+
+    @Test(arguments: [
+        "0123456789abcdef", // part of an ID
+        "Client ID 0123456789abcdef0123456789abcdef", // copied with its label
+        "0123456789abcdef0123456789abcdeg", // not hexadecimal
+        ""
+    ])
+    func `anything else cannot be saved`(clientID: String) {
+        #expect(!SpotifyClientIDField.isWellFormed(clientID))
+    }
+}
