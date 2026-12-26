@@ -8,12 +8,18 @@ on:
 # against a PR's code cannot push, tag or edit issues.
 permissions:
   contents: read
+# A new push to a PR cancels that PR's older runs; pushes to main keep every run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   XCODE_VERSION: '26.4.1'
 jobs:
   ui-ios:
     name: UI Tests (iOS Simulator)
     runs-on: macos-26
+    # GitHub's default is 6 hours; a hung simulator boot should fail well before that.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
@@ -33,6 +39,7 @@ jobs:
   ui-ipad:
     name: UI Tests (iPad Simulator)
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
@@ -48,6 +55,7 @@ jobs:
   ui-mac:
     name: UI Tests (Mac)
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
@@ -87,6 +95,7 @@ jobs:
   ui-tv:
     name: UI Tests (tvOS Simulator)
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
@@ -104,6 +113,7 @@ jobs:
   unit-contract-ios:
     name: Unit & Contract Tests (iOS Simulator)
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
@@ -125,6 +135,7 @@ jobs:
   unit-contract-mac:
     name: Unit & Contract Tests (Mac)
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
@@ -140,6 +151,7 @@ jobs:
   unit-watch:
     name: Unit Tests (watchOS build check)
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
