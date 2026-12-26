@@ -37,8 +37,8 @@ struct TVPanelDetailView: View {
                     error: shell.nowPlayingVM.error,
                     jamLink: shell.nowPlayingVM.jamLink
                 )
-                    .navigationTitle("Now Playing")
-                    .accessibilityIdentifier("NowPlayingDetailView")
+                .navigationTitle("Now Playing")
+                .accessibilityIdentifier("NowPlayingDetailView")
             case .tasks:
                 TVTasksDetailView(vm: shell.tasksVM)
                     .navigationTitle("Tasks")

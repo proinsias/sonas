@@ -125,8 +125,9 @@ final class TVShell {
     }
 
     func refreshCalendar() async {
-        // Only show the spinner on the very first load; later refreshes keep the current list visible.
-        if calendarEvents.isEmpty { isCalendarLoading = true }
+        // Only the very first load shows the spinner (isCalendarLoading starts true). A failing calendar is now
+        // retried every minute, so a retry that brought the spinner back would hide "Calendar unavailable" or
+        // "Connect Google Calendar" for as long as each request takes.
         do {
             calendarEvents = try await calendarService.fetchUpcomingEvents(hours: 48)
             calendarLastUpdated = .now
