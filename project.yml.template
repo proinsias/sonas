@@ -39,6 +39,8 @@ targets:
       - path: Sonas
         excludes:
           - '**/*.md'
+          # Reference copy only; without this it would be copied into the app bundle as a resource.
+          - 'Info.plist.template'
           - 'Platform/TV/TVSonasApp.swift'
           - 'Platform/Watch/**'
           - 'Platform/WatchComplications/**'
