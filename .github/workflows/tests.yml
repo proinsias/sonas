@@ -65,7 +65,10 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
       - uses: ./.github/actions/generate-project
+      # Skipped under act (`mise run ci-ui-mac`), which runs this job on a developer's own Mac: the step
+      # writes to the system TCC database with sudo.
       - name: Pre-authorize accessibility for UI tests
+        if: ${{ !env.ACT }}
         run: |
           TCC_DB="/Library/Application Support/com.apple.TCC/TCC.db"
           TS=$(date +%s)
