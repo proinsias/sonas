@@ -387,7 +387,7 @@ targets:
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
         NSExtension:
-          NSExtensionPointIdentifier: com.apple.tvos.topshelf
+          NSExtensionPointIdentifier: com.apple.tv-top-shelf
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TopShelfContentProvider
     settings:
       base:
@@ -460,13 +460,13 @@ targets:
         # Hardened runtime blocks PhotoKit without this, so macOS never prompts or lists the app.
         com.apple.security.personal-information.photos-library: true
         com.apple.security.personal-information.calendars: true
-        keychain-access-groups:
-          - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
         # WeatherKit and CloudKit require a paid Apple Developer account. Re-enable once one is available, as on
         # the iOS target: com.apple.developer.weatherkit: true, com.apple.developer.icloud-services: [CloudKit],
         # com.apple.developer.icloud-container-identifiers: [iCloud.com.yourteam.sonas] (the iOS app's container)
         # and com.apple.developer.aps-environment: development (the macOS name of the push key), plus
         # `info.properties` SonasCloudKitEnabled: true.
+        keychain-access-groups:
+          - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
       - package: SonasDependencies
   # ─── macOS Unit Tests ─────────────────────────────────────────────────────────
