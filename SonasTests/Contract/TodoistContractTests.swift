@@ -119,7 +119,8 @@ struct TodoistContractTests {
         let service = makeService()
 
         let tasks = try await service.fetchTasks()
-        #expect(!tasks.isEmpty, "Tasks must be returned from stub")
+        #expect(tasks.map(\.id) == ["t1"], "Tasks must be returned from stub")
+        #expect(tasks.map(\.projectName) == ["Home"], "Each task carries its project's name")
     }
 
     // MARK: - T056.2: completeTask succeeds on 200 (API v1 returns 200, not 204)
