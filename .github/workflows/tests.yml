@@ -28,6 +28,23 @@ jobs:
       - name: Run UI tests on iOS Simulator
         run: mise run tests-ui-ios
 
+  # The iPad layout tests skip on the iPhone simulator ui-ios uses, so they get their own run (about one
+  # more macOS job's worth of CI minutes per push).
+  ui-ipad:
+    name: UI Tests (iPad Simulator)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
+      - uses: jdx/mise-action@v5
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ./.github/actions/generate-project
+      - name: Run iPad UI tests on iPad Simulator
+        run: mise run tests-ui-ipad
+
   ui-mac:
     name: UI Tests (Mac)
     runs-on: macos-26

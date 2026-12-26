@@ -59,6 +59,26 @@ run = '''
         CODE_SIGNING_ALLOWED=NO
 '''
 
+[tasks.tests-ui-ipad]
+description = 'Run the iPad layout UI tests on an iPad Simulator (they skip on the iPhone that tests-ui-ios uses)'
+run = '''
+    set -euo pipefail
+    # Only the classes with iPad tests; the rest of SonasUITests already runs on the iPhone.
+    SIM=$(.ci/boot-simulator.sh 'iPad Pro')
+    mkdir -p .build/DerivedData/ui-ipad
+    xcodebuild test \
+        -scheme SonasUITests \
+        -destination "platform=iOS Simulator,id=$SIM" \
+        -derivedDataPath "$(pwd)/.build/DerivedData/ui-ipad" \
+        -only-testing:SonasUITests/IPadLayoutUITests \
+        -only-testing:SonasUITests/DashboardUITests \
+        -enableCodeCoverage YES \
+        -configuration Debug \
+        CODE_SIGN_IDENTITY="" \
+        CODE_SIGNING_REQUIRED=NO \
+        CODE_SIGNING_ALLOWED=NO
+'''
+
 [tasks.tests-ui-mac]
 description = 'Run UI tests on Mac (Native)'
 run = '''
@@ -141,7 +161,7 @@ run = '''
 
 [tasks.tests-ui]
 description = 'Run all UI tests'
-depends = ["tests-ui-ios", "tests-ui-mac", "tests-ui-tv"]
+depends = ["tests-ui-ios", "tests-ui-ipad", "tests-ui-mac", "tests-ui-tv"]
 
 [tasks.tests-unit-ios]
 description = 'Run unit tests on iOS Simulator'
