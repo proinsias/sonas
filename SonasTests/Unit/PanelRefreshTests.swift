@@ -79,10 +79,6 @@ struct PanelRefreshTests {
         func loadFullImage(for photo: Photo) async throws -> Data {
             try await inner.loadFullImage(for: photo)
         }
-
-        func selectSharedAlbum() async throws -> String {
-            try await inner.selectSharedAlbum()
-        }
     }
 
     /// Opens a new stream on every `startPublishing()`. The first one delivers a member at once;
