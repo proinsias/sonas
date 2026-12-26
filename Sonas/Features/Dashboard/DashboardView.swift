@@ -278,7 +278,11 @@ private extension DashboardView {
         switch panel {
         case .events: EventsPanelView(viewModel: viewModel.eventsVM).accessibilityIdentifier("EventsPanel")
         case .family: LocationPanelView(viewModel: viewModel.locationVM).accessibilityIdentifier("LocationPanel")
-        case .weather: WeatherPanelView(viewModel: weatherVM).accessibilityIdentifier("WeatherPanel")
+        case .weather:
+            // The hero above the grid already shows the current temperature and condition, as on the phone.
+            WeatherPanelView(viewModel: weatherVM)
+                .environment(\.heroShowsCurrentConditions, true)
+                .accessibilityIdentifier("WeatherPanel")
         case .photos: PhotoGalleryView(viewModel: photoVM).accessibilityIdentifier("PhotosPanel")
         case .tasks: TasksPanelView(viewModel: tasksVM).accessibilityIdentifier("TasksPanel")
         case .nowPlaying: NowPlayingPanelView(viewModel: nowPlayingVM).accessibilityIdentifier("NowPlayingPanel")
