@@ -333,7 +333,9 @@ targets:
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
-      []
+      # Embeds the Top Shelf extension, so the Apple TV Home screen can show the photo and next event. It is
+      # also the only thing that builds the extension (no scheme or CI job names it).
+      - target: TVTopShelfExtension
     # WeatherKit capability requires a paid Apple Developer account.
     # Re-enable once a paid account is available:
     #   capabilities: WeatherKit
@@ -366,8 +368,8 @@ targets:
     platform: tvOS
     deploymentTarget: '18.0'
     sources:
+      # The folder includes TVTopShelfSnapshot.swift, which TVSonas also compiles.
       - path: TVTopShelfExtension
-      - path: TVTopShelfExtension/TVTopShelfSnapshot.swift # Shared source file
     info:
       path: TVTopShelfExtension/Info.plist
       properties:
