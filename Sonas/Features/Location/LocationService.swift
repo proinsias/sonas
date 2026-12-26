@@ -54,7 +54,6 @@ final class LocationService: NSObject, LocationServiceProtocol {
     // MARK: Constants
 
     private enum Constants {
-        static let containerID = "iCloud.\(Bundle.main.bundleIdentifier ?? "com.example.sonas")"
         static let minDistance: CLLocationDistance = 50 // metres
         static let maxInterval: TimeInterval = 60 // seconds
     }
@@ -100,7 +99,7 @@ final class LocationService: NSObject, LocationServiceProtocol {
     ///   - store: Where locations are kept. Defaults to the private CloudKit database.
     ///   - geocode: Names a coordinate. Defaults to `CLGeocoder`.
     init(
-        containerIdentifier: String = Constants.containerID,
+        containerIdentifier: String = CloudKitAvailability.containerIdentifier,
         cloudKitEnabled: Bool = CloudKitAvailability.isEnabled(),
         reportsOwnLocation: Bool = LocationService.deviceReportsLocation,
         store: (any FamilyRecordStoring)? = nil,
