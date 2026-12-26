@@ -10,6 +10,9 @@ struct MacSonasApp: App {
     @State private var models = AppViewModels()
 
     init() {
+        // Makes the service the notification center's delegate now, before launch finishes, as Apple asks: a
+        // click on a notification that launched the app is delivered then, before the Task below has run.
+        _ = MacNotificationService.shared
         Task {
             await MacNotificationService.shared.register()
             // Notifications that were on before the switches existed stay on, without a new prompt.

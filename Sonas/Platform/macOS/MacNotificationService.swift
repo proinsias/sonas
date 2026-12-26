@@ -210,6 +210,16 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
 // MARK: - UNUserNotificationCenterDelegate
 
 extension MacNotificationService: UNUserNotificationCenterDelegate {
+    /// Shows the banner while Sonas is the active app. Without this macOS drops notifications for the frontmost
+    /// app, and the dashboard opens full screen, so reminders and arrivals went unseen while it was on show.
+    func userNotificationCenter(
+        _: UNUserNotificationCenter,
+        willPresent _: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
+    }
+
     func userNotificationCenter(
         _: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
