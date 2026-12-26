@@ -20,6 +20,8 @@ final class CalendarServiceMock: CalendarServiceProtocol, @unchecked Sendable {
 
     func disconnectGoogleAccount() async {
         isGoogleConnected = false
+        // As the real service: once signed out there is nothing to reconnect.
+        needsGoogleReconnect = false
     }
 
     // MARK: Fixtures
