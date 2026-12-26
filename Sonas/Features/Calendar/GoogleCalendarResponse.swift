@@ -38,6 +38,9 @@ struct GoogleCalendarItem: Decodable {
     let start: GoogleCalendarDateTime?
     let end: GoogleCalendarDateTime?
     let attendees: [GoogleCalendarAttendee]?
+    /// "default" for an ordinary event; also "workingLocation", "outOfOffice", "focusTime", "birthday" and
+    /// "fromGmail". `events.list` returns every type unless asked otherwise.
+    let eventType: String?
 
     struct GoogleCalendarDateTime: Decodable {
         let dateTime: String?

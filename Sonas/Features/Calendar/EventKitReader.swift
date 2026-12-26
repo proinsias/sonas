@@ -18,7 +18,10 @@ import Foundation
 
         func occurrences(from start: Date, to end: Date) -> [CalendarEvent] {
             let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-            return store.events(matching: predicate).map { event in
+            // An invitation the organiser cancelled stays in the calendar (struck through) until it is deleted;
+            // it is not something to attend or be reminded of.
+            let current = store.events(matching: predicate).filter { $0.status != .canceled }
+            return current.map { event in
                 CalendarEvent(
                     id: CalendarEvent.occurrenceID(
                         eventIdentifier: event.eventIdentifier,

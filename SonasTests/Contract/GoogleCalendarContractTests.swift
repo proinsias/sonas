@@ -158,12 +158,55 @@ struct GoogleCalendarContractTests {
         GoogleCalendarURLProtocolStub.responseData = Data()
 
         let client = GoogleCalendarClient(session: makeStubSession())
-        await #expect(throws: CalendarServiceError.self) {
+        let error = await #expect(throws: CalendarServiceError.self) {
             _ = try await client.fetchEvents(
                 accessToken: "expired-token",
                 timeMin: Date.now,
                 timeMax: Date.now.addingTimeInterval(172_800),
             )
         }
+        // fetchFailed is a CalendarServiceError too, but only googleAuthFailed makes the panel offer Reconnect and
+        // the Apple TV drop its cached token.
+        guard case .googleAuthFailed? = error else {
+            Issue.record("Expected googleAuthFailed, got \(String(describing: error))")
+            return
+        }
+    }
+
+    // MARK: - Working location is not an event
+
+    @Test
+    func `given a working location entry when events are fetched then only the real events are returned`(
+    ) async throws {
+        GoogleCalendarURLProtocolStub.statusCode = 200
+        GoogleCalendarURLProtocolStub.responseData = Data("""
+        {
+          "items": [
+            {
+              "id": "home", "summary": "Home", "eventType": "workingLocation",
+              "start": { "date": "2026-04-08" }, "end": { "date": "2026-04-09" }
+            },
+            {
+              "id": "standup", "summary": "Team Standup", "eventType": "default",
+              "start": { "dateTime": "2026-04-08T09:00:00+01:00" },
+              "end":   { "dateTime": "2026-04-08T09:30:00+01:00" }
+            },
+            {
+              "id": "untyped", "summary": "Dentist",
+              "start": { "dateTime": "2026-04-08T11:00:00+01:00" },
+              "end":   { "dateTime": "2026-04-08T12:00:00+01:00" }
+            }
+          ]
+        }
+        """.utf8)
+
+        let client = GoogleCalendarClient(session: makeStubSession())
+        let events = try await client.fetchEvents(
+            accessToken: "stub-token",
+            timeMin: Date.now,
+            timeMax: Date.now.addingTimeInterval(172_800),
+        )
+
+        #expect(events.map(\.id) == ["standup", "untyped"])
     }
 }

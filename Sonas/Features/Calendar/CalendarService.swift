@@ -128,7 +128,10 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             pages += 1
         } while pageToken != nil && pages < Self.maxEventPages
 
-        return items.map {
+        // A working location ("Home", "Office") is a status Google Calendar shows beside the day, not an event;
+        // listed as one, it opened the agenda as an all-day entry every weekday.
+        let shown = items.filter { $0.eventType != "workingLocation" }
+        return shown.map {
             $0.toCalendarEvent(
                 calendarName: calendar?.displayName ?? "Google Calendar",
                 colorHex: calendar?.backgroundColor
