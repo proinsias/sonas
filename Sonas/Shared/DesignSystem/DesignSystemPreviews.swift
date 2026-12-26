@@ -47,8 +47,13 @@ import SwiftUI
         PanelView(title: "Loaded", icon: Icon.calendar, tint: .tintCalendar, lastUpdated: .now) {
             Text("Soccer practice").font(.rowTitle).foregroundStyle(Color.panelForeground)
         }
-        PanelView(title: "Loading", icon: Icon.weather) {
-            LoadingStateView(rows: 3)
+        PanelView(title: "Loading", icon: Icon.weather, tint: .tintWeather) {
+            VStack(alignment: .leading, spacing: Layout.spacingS) {
+                Text("Partly cloudy").font(.dataMedium)
+                Text("Feels like 19°").font(.dataSmall)
+            }
+            .foregroundStyle(Color.panelForeground)
+            .skeleton(panelName: "Weather")
         }
         PanelView(title: "Error", icon: Icon.tasks, tint: .tintTasks) {
             ErrorStateView(error: .networkUnavailable) {}

@@ -1,14 +1,6 @@
 import SwiftUI
 
-// MARK: - Panel state
-
-/// The loading/data/error lifecycle state for a single dashboard panel.
-enum PanelState<T> {
-    case loading
-    case loaded(T)
-    case error(PanelError)
-    case stale(T, lastUpdated: Date) // Cached data shown offline with timestamp badge
-}
+// MARK: - Panel environment
 
 extension EnvironmentValues {
     /// Optional trailing control shown in every `PanelView` header below this point in the tree
