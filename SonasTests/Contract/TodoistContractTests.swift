@@ -144,13 +144,21 @@ struct TodoistContractTests {
     ) async throws {
         let taskID = "task-xyz"
         TodoistURLProtocolStub.responses["/api/v1/tasks/\(taskID)/close"] = .init(
-            data: Data(), statusCode: 429, headers: ["Retry-After": "60"],
+            // Not 60, the default, so the header is shown to be read.
+            data: Data(), statusCode: 429, headers: ["Retry-After": "17"],
         )
 
         let service = makeService()
-        await #expect(throws: TaskServiceError.self) {
+        let error = await #expect(throws: TaskServiceError.self) {
             try await service.completeTask(id: taskID)
         }
+
+        // Any TaskServiceError used to pass.
+        guard case let .rateLimitExceeded(retryAfter)? = error else {
+            Issue.record("expected rateLimitExceeded, got \(String(describing: error))")
+            return
+        }
+        #expect(retryAfter == 17)
     }
 
     // MARK: - T095.1: fetchProjects returns TaskProject array
