@@ -77,8 +77,8 @@ final class TVShell {
         writeTopShelfSnapshot()
     }
 
-    /// Keeps a wall-mounted display fresh: Now Playing and family locations every minute, calendar every 5 minutes.
-    /// (Weather refreshes itself via its view model.)
+    /// Keeps a wall-mounted display fresh: Now Playing and family locations every minute, the calendar once it is
+    /// `calendarRefreshInterval` old. (Weather refreshes itself via its view model.)
     func runRefreshLoop() async {
         var tick = 0
         while !Task.isCancelled {
@@ -90,11 +90,30 @@ final class TVShell {
             await refreshNowPlaying()
             // The Apple TV gets no CloudKit push, so it asks for the family's locations.
             await locationVM.refresh()
-            if tick.isMultiple(of: 5) {
+            var calendarLoaded = false
+            if Self.isCalendarDue(lastUpdated: calendarLastUpdated, now: .now) {
                 await refreshCalendar()
+                calendarLoaded = !calendarFetchFailed && !calendarNeedsAuth
+            }
+            // A failing calendar is retried every tick; the Top Shelf needn't be rewritten that often.
+            if calendarLoaded || tick.isMultiple(of: 5) {
                 writeTopShelfSnapshot()
             }
         }
+    }
+
+    /// How old a loaded calendar may get before the refresh loop fetches it again.
+    static let calendarRefreshInterval: TimeInterval = 5 * 60
+
+    /// True when the refresh loop should fetch the calendar now: it has never loaded, or it last loaded at least
+    /// `calendarRefreshInterval` before `now`.
+    ///
+    /// Goes by age rather than by counting ticks, so the first tick after the Apple TV wakes from sleep replaces
+    /// a list that went stale while it slept, and a failed load (the first one included, while `lastUpdated` is
+    /// still nil) is retried on the next tick rather than five minutes later.
+    static func isCalendarDue(lastUpdated: Date?, now: Date) -> Bool {
+        guard let lastUpdated else { return true }
+        return now.timeIntervalSince(lastUpdated) >= calendarRefreshInterval
     }
 
     func refreshCalendar() async {
