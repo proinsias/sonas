@@ -30,7 +30,7 @@ extension View {
     // MARK: - PanelResize
 
     /// Lets the user drag a card's bottom edge to set its height. The height is saved per `key`, a double-tap on
-    /// the handle goes back to automatic, and VoiceOver can adjust it up and down.
+    /// the handle goes back to automatic, and VoiceOver can adjust it up and down or reset it with an action.
     private struct PanelResize: ViewModifier {
         static let minHeight: CGFloat = 160
         static let maxHeight: CGFloat = 1200
@@ -73,13 +73,19 @@ extension View {
                 .onTapGesture(count: 2) { storedHeight = 0 }
                 .onHover { hovering in
                     isHovering = hovering
-                    #if os(macOS)
-                        if hovering { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
-                    #endif
                 }
+            #if os(macOS)
+                // The system restores the cursor when the pointer leaves or the view goes away. A manual
+                // push/pop left the resize cursor stuck when the card was removed mid-hover (a section switch).
+                .pointerStyle(.rowResize)
+            #endif
                 .accessibilityElement()
                 .accessibilityLabel("Panel height")
-                .accessibilityHint("Adjust to make this panel taller or shorter. Double tap to reset.")
+                // VoiceOver's double tap is one activation, which the two-tap reset gesture never receives,
+                // so the reset is a named action instead, and each adjustment announces the new height.
+                .accessibilityValue(customHeight.map { "\(Int($0)) points" } ?? "Automatic")
+                .accessibilityHint("Swipe up or down to make this panel taller or shorter.")
+                .accessibilityAction(named: "Reset to automatic height") { storedHeight = 0 }
                 .accessibilityAdjustableAction { direction in
                     switch direction {
                     case .increment: adjust(by: Self.adjustStep)
