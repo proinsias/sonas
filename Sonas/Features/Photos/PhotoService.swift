@@ -130,28 +130,43 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
     }
 
     /// The final (not degraded) image Photos renders for `asset`.
+    ///
+    /// Cancelling the calling task cancels the Photos request and throws `CancellationError`, so a photo the
+    /// user has moved past (a 4K image that may be downloading from iCloud) stops loading instead of finishing
+    /// and pushing the photos still on screen out of the cache.
     private func render(
         _ asset: PHAsset, size: CGSize, contentMode: PHImageContentMode
     ) async throws -> UncheckedImage {
-        try await withCheckedThrowingContinuation { continuation in
-            let options = PHImageRequestOptions()
-            options.deliveryMode = .opportunistic
-            options.isNetworkAccessAllowed = true
-            options.isSynchronous = false
+        let request = PhotoImageRequest()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                guard request.begin(continuation) else { return }
+                let options = PHImageRequestOptions()
+                options.deliveryMode = .opportunistic
+                options.isNetworkAccessAllowed = true
+                options.isSynchronous = false
 
-            PHImageManager.default().requestImage(
-                for: asset,
-                targetSize: size,
-                contentMode: contentMode,
-                options: options,
-            ) { image, info in
-                if let degraded = info?[PHImageResultIsDegradedKey] as? Bool, degraded { return }
-                if let image {
-                    continuation.resume(returning: UncheckedImage(image: image))
-                } else {
-                    continuation.resume(throwing: PhotoServiceError.imageLoadFailed)
+                let requestID = PHImageManager.default().requestImage(
+                    for: asset,
+                    targetSize: size,
+                    contentMode: contentMode,
+                    options: options,
+                ) { image, info in
+                    if let cancelled = info?[PHImageCancelledKey] as? Bool, cancelled {
+                        request.finish(.failure(CancellationError()))
+                        return
+                    }
+                    if let degraded = info?[PHImageResultIsDegradedKey] as? Bool, degraded { return }
+                    if let image {
+                        request.finish(.success(UncheckedImage(image: image)))
+                    } else {
+                        request.finish(.failure(PhotoServiceError.imageLoadFailed))
+                    }
                 }
+                request.started { PHImageManager.default().cancelImageRequest(requestID) }
             }
+        } onCancel: {
+            request.cancel()
         }
     }
 
@@ -172,6 +187,60 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
 
     func onAlbumChanged(_ handler: @escaping () -> Void) {
         onAlbumChanged = handler
+    }
+}
+
+// MARK: - PhotoImageRequest
+
+/// One Photos image request bridged to async/await. It resumes the caller exactly once, whether the image
+/// arrives, fails or the task is cancelled, and stops the Photos request when the task is cancelled.
+///
+/// Cancellation can come before the request starts, or while Photos calls back, so the state sits behind a lock.
+final class PhotoImageRequest: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<UncheckedImage, Error>?
+    private var stopRequest: (@Sendable () -> Void)?
+    private var isCancelled = false
+
+    /// Holds the caller until `finish` or `cancel`.
+    /// - Returns: False when the task was already cancelled: the caller has then been resumed with
+    ///   `CancellationError` and no request should start.
+    func begin(_ continuation: CheckedContinuation<UncheckedImage, Error>) -> Bool {
+        let cancelled = lock.withLock {
+            if !isCancelled { self.continuation = continuation }
+            return isCancelled
+        }
+        if cancelled { continuation.resume(throwing: CancellationError()) }
+        return !cancelled
+    }
+
+    /// Keeps the way to stop the started request, or stops it at once when the task was cancelled meanwhile.
+    func started(stop: @escaping @Sendable () -> Void) {
+        let stopNow = lock.withLock {
+            stopRequest = stop
+            return isCancelled
+        }
+        if stopNow { stop() }
+    }
+
+    /// Resumes the caller with `result`. Only the first call does anything.
+    func finish(_ result: Result<UncheckedImage, Error>) {
+        let waiting = lock.withLock {
+            defer { continuation = nil }
+            return continuation
+        }
+        waiting?.resume(with: result)
+    }
+
+    /// Resumes the caller with `CancellationError` and stops the request.
+    func cancel() {
+        let (waiting, stop) = lock.withLock {
+            isCancelled = true
+            defer { continuation = nil }
+            return (continuation, stopRequest)
+        }
+        waiting?.resume(throwing: CancellationError())
+        stop?()
     }
 }
 
