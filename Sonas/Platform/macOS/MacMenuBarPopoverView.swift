@@ -43,7 +43,8 @@ struct MacMenuBarPopoverView: View {
     /// shows those too.
     private func refreshOnOpen() async {
         await state.refresh()
-        guard MenuBarSummary.needsRefresh(lastUpdated: state.lastUpdated, now: .now) else { return }
+        // Judged by the weather and events it fetches, not the newest save: family locations save all the time.
+        guard MenuBarSummary.needsRefresh(lastUpdated: state.fetchedDataSavedAt, now: .now) else { return }
         async let weather: () = models.weather.refresh()
         async let events: () = models.dashboard.eventsVM.refresh()
         _ = await (weather, events)

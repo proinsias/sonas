@@ -12,10 +12,10 @@ import Testing
 struct MenuBarSummaryTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private static func event(_ id: String, startsIn seconds: TimeInterval) -> CalendarEvent {
+    private static func event(_ id: String, startsIn seconds: TimeInterval, allDay: Bool = false) -> CalendarEvent {
         CalendarEvent(
             id: id, title: id, startDate: now.addingTimeInterval(seconds),
-            endDate: now.addingTimeInterval(seconds + 3600), isAllDay: false, calendarName: "Home",
+            endDate: now.addingTimeInterval(seconds + 3600), isAllDay: allDay, calendarName: "Home",
             source: .iCloud, attendees: [], calendarColorHex: nil
         )
     }
@@ -58,6 +58,20 @@ struct MenuBarSummaryTests {
     }
 
     @Test
+    func `given an all-day event and a later timed one when the next event is picked then it is the timed one`() {
+        let events = [Self.event("birthday", startsIn: 3600, allDay: true), Self.event("meeting", startsIn: 7200)]
+
+        #expect(MenuBarSummary.nextEvent(in: events, now: Self.now)?.id == "meeting")
+    }
+
+    @Test
+    func `given only an all-day event is coming when the next event is picked then it is shown`() {
+        let events = [Self.event("birthday", startsIn: 3600, allDay: true)]
+
+        #expect(MenuBarSummary.nextEvent(in: events, now: Self.now)?.id == "birthday")
+    }
+
+    @Test
     func `an event more than a day away is not next`() {
         #expect(MenuBarSummary.nextEvent(in: [Self.event("far", startsIn: 25 * 3600)], now: Self.now) == nil)
     }
@@ -75,6 +89,28 @@ struct MenuBarSummaryTests {
     @Test
     func `last updated is nil when nothing has been saved`() {
         #expect(MenuBarSummary.lastUpdated([nil, nil, nil]) == nil)
+    }
+
+    @Test
+    func `given a fresh family save when deciding to fetch then the older weather and events decide`() {
+        let familySaved = Self.now.addingTimeInterval(-10)
+        let eventsSaved = Self.now.addingTimeInterval(-3600)
+        let weatherFetched = Self.now.addingTimeInterval(-1800)
+
+        let lastUpdated = MenuBarSummary.lastUpdated([familySaved, eventsSaved, weatherFetched])
+        let fetched = MenuBarSummary.oldestFetchedData(eventsSavedAt: eventsSaved, weatherFetchedAt: weatherFetched)
+
+        #expect(lastUpdated == familySaved)
+        #expect(fetched == eventsSaved)
+        #expect(MenuBarSummary.needsRefresh(lastUpdated: fetched, now: Self.now))
+    }
+
+    @Test
+    func `given weather was never saved when deciding to fetch then the events time decides`() {
+        let eventsSaved = Self.now.addingTimeInterval(-30)
+
+        #expect(MenuBarSummary.oldestFetchedData(eventsSavedAt: eventsSaved, weatherFetchedAt: nil) == eventsSaved)
+        #expect(MenuBarSummary.oldestFetchedData(eventsSavedAt: nil, weatherFetchedAt: nil) == nil)
     }
 
     @Test(arguments: [

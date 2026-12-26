@@ -30,8 +30,12 @@ struct ComplicationEntry: TimelineEntry {
         !isStale && event == nil
     }
 
+    /// The weather reading while it is under `weatherStaleAfter` old, judged by its own fetch time: the
+    /// calendar and the weather refresh separately, so the snapshot's `updatedAt` can be newer or older.
     var weather: WatchSnapshot.Weather? {
-        guard let snapshot, age(snapshot) <= ComplicationTimeline.weatherStaleAfter else { return nil }
+        guard let snapshot, let fetchedAt = snapshot.weatherUpdatedAt,
+              date.timeIntervalSince(fetchedAt) <= ComplicationTimeline.weatherStaleAfter
+        else { return nil }
         return snapshot.weather
     }
 
@@ -275,7 +279,8 @@ private struct FamilyView: View {
         }
     }
 
-    /// Place name, or "Last seen" wording once the location is stale.
+    /// Place name while the location is fresh, else "Unknown". Kept to one word, where the watch app says
+    /// "Last seen".
     private func place(_ member: WatchSnapshot.Member) -> String {
         member.isStale(now: entry.date) ? "Unknown" : (member.placeName ?? "Unknown")
     }

@@ -28,6 +28,8 @@ import SwiftUI
             lock.lock()
             pending = data
             lock.unlock()
+            // Kept on this device too: a background launch builds on it before WatchConnectivity has activated.
+            UserDefaults.standard.set(data, forKey: Self.lastSentKey)
             flush()
         }
 
@@ -44,10 +46,32 @@ import SwiftUI
             send(next)
         }
 
-        /// The snapshot most recently handed to WatchConnectivity, if any.
-        private var lastSent: WatchSnapshot? {
+        /// Waits until the session has activated and anything queued has been handed to WatchConnectivity, or
+        /// until `timeout` passes or the calling task is cancelled.
+        ///
+        /// For the background refresh: in a cold background launch the session is still activating when the
+        /// snapshot is queued, and completing the task straight away let iOS suspend the app before the
+        /// snapshot ever left it. Once `updateApplicationContext` has it, the system delivers it on its own.
+        func deliverPending(timeout: Duration = .seconds(5)) async {
+            guard WCSession.isSupported() else { return }
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: timeout)
+            while WCSession.default.activationState != .activated, clock.now < deadline, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            // The delegate's own flush may not have run yet; flushing twice sends nothing twice.
+            flush()
+        }
+
+        private static let lastSentKey = "sonas.watch.lastSentSnapshot"
+
+        /// The snapshot most recently handed to WatchConnectivity, if any. This device's own copy comes first:
+        /// in a background launch `applicationContext` is read straight after `activate()`, before the session
+        /// is active, and an empty read sent the watch a snapshot with no family.
+        var lastSent: WatchSnapshot? {
             guard WCSession.isSupported(),
-                  let data = WCSession.default.applicationContext[WatchSnapshot.contextKey] as? Data
+                  let data = UserDefaults.standard.data(forKey: Self.lastSentKey)
+                  ?? (WCSession.default.applicationContext[WatchSnapshot.contextKey] as? Data)
             else { return nil }
             return try? WatchSnapshot.decode(data)
         }
@@ -97,19 +121,36 @@ import SwiftUI
                 .onChange(of: locationVM.members) { _, _ in push() }
                 .onChange(of: eventsVM.events) { _, _ in push() }
                 .onChange(of: weatherVM.snapshot) { _, _ in push() }
+                // A load that ends with the same (empty) list as before changes no list, but does make it known.
+                .onChange(of: locationVM.isLoading) { _, _ in push() }
+                .onChange(of: eventsVM.lastUpdated) { _, _ in push() }
                 .onChange(of: AppConfiguration.shared.useFahrenheit) { _, _ in push() }
                 .task { push() }
         }
 
+        /// True once the family list on screen is a real answer: some members, or a load that finished
+        /// without an error. Before that (still loading, CloudKit unreachable) an empty list means "unknown".
+        private var membersKnown: Bool {
+            !locationVM.members.isEmpty || (!locationVM.isLoading && locationVM.error == nil)
+        }
+
         private func push() {
+            // At launch cached weather arrives at once, while the family and the events still need the network.
+            // Sending their empty lists replaced the watch's family and agenda with nothing, marked fresh, and a
+            // load that then failed left it so. What isn't known yet is carried over from the last snapshot sent.
             let snapshot = WatchSnapshot.make(
                 members: locationVM.members,
                 events: eventsVM.events,
                 weather: weatherVM.snapshot,
                 useFahrenheit: AppConfiguration.shared.useFahrenheit
             )
-            // At launch the view models are still empty; sending that would replace the watch's last
-            // good snapshot with nothing. Any one of members, events or weather is enough.
+            .carryingOver(
+                from: WatchSync.shared.lastSent,
+                membersKnown: membersKnown,
+                // Set only by a successful fetch, so an empty agenda after one is a real "nothing scheduled".
+                eventsKnown: eventsVM.lastUpdated != nil
+            )
+            // Sending an empty snapshot would replace the watch's last good one with nothing.
             guard snapshot.hasContent else { return }
             WatchSync.shared.send(snapshot)
         }

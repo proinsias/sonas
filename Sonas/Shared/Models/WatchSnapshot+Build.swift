@@ -36,7 +36,9 @@ extension WatchSnapshot {
                 Weather(
                     temperatureCelsius: $0.temperature,
                     symbolName: $0.conditionSymbolName,
-                    conditionDescription: $0.conditionDescription
+                    conditionDescription: $0.conditionDescription,
+                    // A cached reading can be hours old; `updatedAt` below is only when this snapshot was built.
+                    fetchedAt: $0.fetchedAt
                 )
             },
             useFahrenheit: useFahrenheit,
@@ -45,7 +47,8 @@ extension WatchSnapshot {
     }
 
     /// Refreshes events and weather but keeps the family list, which only the foreground app can fetch.
-    /// Used by the background refresh; `weather` nil keeps the previous reading.
+    /// Used by the background refresh; `weather` nil keeps the previous reading, with its own fetch time, so the
+    /// watch still ages it correctly.
     ///
     /// `events` nil means the calendar fetch failed: the previous events that haven't ended are kept, and so is
     /// `updatedAt`, so the watch shows the agenda as old instead of an empty agenda marked fresh.
@@ -55,14 +58,34 @@ extension WatchSnapshot {
         useFahrenheit: Bool,
         now: Date = .now
     ) -> WatchSnapshot {
-        var next = Self.make(
-            members: [], events: events ?? [], weather: weather, useFahrenheit: useFahrenheit, now: now
-        )
-        next.members = members
-        if weather == nil { next.weather = self.weather }
-        if events == nil {
-            next.events = self.events.filter { $0.end > now }
-            next.updatedAt = updatedAt
+        Self.make(members: [], events: events ?? [], weather: weather, useFahrenheit: useFahrenheit, now: now)
+            .carryingOver(from: self, membersKnown: false, eventsKnown: events != nil, now: now)
+    }
+
+    /// Fills in, from `previous` (the last snapshot sent), what this one doesn't know yet, instead of sending
+    /// the watch an empty list marked fresh.
+    ///
+    /// - `membersKnown` false keeps the previous family list.
+    /// - `eventsKnown` false keeps the previous events that haven't ended, and the previous `updatedAt`, so the
+    ///   watch shows that agenda as old.
+    /// - No weather keeps the previous reading, which carries its own fetch time.
+    func carryingOver(
+        from previous: WatchSnapshot?,
+        membersKnown: Bool,
+        eventsKnown: Bool,
+        now: Date = .now
+    ) -> WatchSnapshot {
+        guard let previous else { return self }
+        var next = self
+        if !membersKnown { next.members = previous.members }
+        if weather == nil, var kept = previous.weather {
+            // A reading from an older version has no time of its own; it is as old as the snapshot it came in.
+            kept.fetchedAt = previous.weatherUpdatedAt
+            next.weather = kept
+        }
+        if !eventsKnown {
+            next.events = previous.events.filter { $0.end > now }
+            next.updatedAt = previous.updatedAt
         }
         return next
     }

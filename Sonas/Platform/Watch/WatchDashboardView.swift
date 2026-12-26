@@ -160,7 +160,8 @@ struct WatchDashboardView: View {
     @ViewBuilder
     private var freshnessFooter: some View {
         if let snapshot {
-            let since = snapshot.updatedAt.formatted(.relative(presentation: .named))
+            // The older of the calendar and weather times, as `freshness()` judges it.
+            let since = snapshot.oldestUpdate.formatted(.relative(presentation: .named))
             switch snapshot.freshness() {
             case .current:
                 EmptyView()
