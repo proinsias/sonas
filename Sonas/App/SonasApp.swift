@@ -113,10 +113,9 @@ struct SonasApp: App {
 
         // Calendar problems (no permission, offline) must not stop the watch getting weather. A failed fetch is
         // nil, not [], so the watch keeps its agenda instead of showing an empty one as fresh.
-        let events: [CalendarEvent]?
-        if environment["USE_MOCK_CALENDAR"] == "1" {
-            events = nil
-        } else {
+        // With mock calendar data there is nothing real to send, so the watch keeps what it has.
+        var events: [CalendarEvent]?
+        if environment["USE_MOCK_CALENDAR"] != "1" {
             events = try? await CalendarService().fetchUpcomingEvents(hours: 48)
         }
         WatchSync.shared.sendRefresh(events: events, weather: freshWeather)
