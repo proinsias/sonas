@@ -88,9 +88,9 @@ final class IPadLayoutUITests: XCTestCase {
             "Should navigate back to the dashboard via ⌘+1"
         )
 
-        // Test Command+R (Refresh All)
+        // Test Command+R (Refresh All). The refresh leaves nothing on screen to wait for, so this only checks the
+        // app stays on the dashboard; AppSectionTests pins that the item is plain ⌘R, not Shift-⌘R.
         app.typeKey("r", modifierFlags: .command)
-        // Refresh is fire-and-forget; verify the app remains stable and the current view is still shown
         XCTAssertTrue(app.otherElements["LocationPanel"].waitForExistence(timeout: 3))
     }
 

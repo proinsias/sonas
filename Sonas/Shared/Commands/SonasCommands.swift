@@ -33,6 +33,9 @@ import SwiftUI
     /// Registers all Sonas keyboard shortcuts with the SwiftUI command system.
     /// This provides the Command-key overlay on iPadOS (FR-004). Each command acts on the focused window only.
     struct SonasCommands: Commands {
+        /// Command-R for Refresh All. Lowercase: a capital letter brings in Shift, which made it Shift-Command-R.
+        @MainActor static let refreshAllShortcut = KeyboardShortcut("r", modifiers: .command)
+
         @FocusedValue(\.sonasSceneCommands) private var scene
 
         var body: some Commands {
@@ -58,8 +61,7 @@ import SwiftUI
                 Button("Refresh All") {
                     scene?.refreshAll()
                 }
-                // Lowercase: a capital letter brings in Shift, which made this Shift-Command-R.
-                .keyboardShortcut("r", modifiers: .command)
+                .keyboardShortcut(Self.refreshAllShortcut)
                 .disabled(scene == nil)
             }
         }

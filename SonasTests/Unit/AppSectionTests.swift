@@ -15,6 +15,13 @@ struct AppSectionTests {
         }
     }
 
+    /// The UI test can only press the keys; this pins what the menu item is bound to.
+    @Test
+    func `refresh all is bound to plain command r without shift`() {
+        #expect(SonasCommands.refreshAllShortcut.key == "r")
+        #expect(SonasCommands.refreshAllShortcut.modifiers == .command)
+    }
+
     @Test
     func `app section default is dashboard`() {
         #expect(AppSection.dashboard.id == "dashboard")

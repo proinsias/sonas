@@ -19,7 +19,7 @@ struct MacSonasCommands: Commands {
             Button("Refresh All") {
                 NotificationCenter.default.post(name: .sonasRefreshRequested, object: nil)
             }
-            .keyboardShortcut("r", modifiers: .command)
+            .keyboardShortcut(SonasCommands.refreshAllShortcut)
 
             Divider()
         }
