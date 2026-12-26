@@ -110,6 +110,9 @@ struct TVEventsPanel: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if needsAuth {
                 TVPlaceholder(icon: Icon.connect, message: "Connect Google Calendar on your iPhone")
+            } else if isFetchFailed, events.isEmpty {
+                // Nothing loaded yet and the fetch failed: "Nothing scheduled" would read as a free day.
+                TVPlaceholder(icon: Icon.offline, message: "Calendar unavailable")
             } else if events.isEmpty {
                 TVPlaceholder(icon: "calendar.badge.checkmark", message: "Nothing scheduled")
             } else {

@@ -132,6 +132,18 @@ struct TVShellCalendarTests {
     }
 
     @Test
+    func `given no network at boot when the first fetch fails then the calendar is marked failed`() async {
+        let shell = Self.shell([.offline])
+        await shell.refreshCalendar()
+
+        // The tile shows "Calendar unavailable" for this state, not "Nothing scheduled".
+        #expect(shell.calendarEvents.isEmpty)
+        #expect(shell.calendarFetchFailed)
+        #expect(!shell.isCalendarLoading)
+        #expect(shell.calendarLastUpdated == nil)
+    }
+
+    @Test
     func `given a revoked grant when a later fetch fails offline then reconnecting is no longer asked for`() async {
         let client = FailingCalendarClient([
             CalendarServiceError.googleAuthFailed(URLError(.userAuthenticationRequired)),
