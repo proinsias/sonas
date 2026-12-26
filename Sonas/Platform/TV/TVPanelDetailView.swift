@@ -16,7 +16,9 @@ struct TVPanelDetailView: View {
                 TVCalendarDetailView(
                     events: shell.calendarEvents,
                     isLoading: shell.isCalendarLoading,
-                    needsAuth: shell.calendarNeedsAuth
+                    needsAuth: shell.calendarNeedsAuth,
+                    isFetchFailed: shell.calendarFetchFailed,
+                    lastUpdated: shell.calendarLastUpdated
                 )
                 .navigationTitle("Calendar")
                 .accessibilityIdentifier("CalendarDetailView")
@@ -29,9 +31,14 @@ struct TVPanelDetailView: View {
                     .navigationTitle("Photos")
                     .accessibilityIdentifier("PhotoDetailView")
             case .nowPlaying:
-                TVNowPlayingDetailView(track: shell.nowPlayingVM.track, jamLink: shell.nowPlayingVM.jamLink)
-                    .navigationTitle("Now Playing")
-                    .accessibilityIdentifier("NowPlayingDetailView")
+                TVNowPlayingDetailView(
+                    track: shell.nowPlayingVM.track,
+                    isConnected: shell.nowPlayingVM.isConnected,
+                    error: shell.nowPlayingVM.error,
+                    jamLink: shell.nowPlayingVM.jamLink
+                )
+                .navigationTitle("Now Playing")
+                .accessibilityIdentifier("NowPlayingDetailView")
             case .tasks:
                 TVTasksDetailView(vm: shell.tasksVM)
                     .navigationTitle("Tasks")
@@ -253,6 +260,9 @@ private struct TVCalendarDetailView: View {
     let events: [CalendarEvent]
     let isLoading: Bool
     let needsAuth: Bool
+    /// The last fetch failed: with no events that's "unavailable", not a free day; with events they're stale.
+    let isFetchFailed: Bool
+    let lastUpdated: Date?
 
     var body: some View {
         Group {
@@ -261,11 +271,20 @@ private struct TVCalendarDetailView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if needsAuth {
                 connectInstructions
+            } else if isFetchFailed, events.isEmpty {
+                ContentUnavailableView(
+                    "Calendar Unavailable",
+                    systemImage: Icon.offline,
+                    description: Text("Sonas couldn't load your events and will keep trying.")
+                )
             } else if events.isEmpty {
                 ContentUnavailableView("Nothing Coming Up", systemImage: "calendar.badge.checkmark")
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
+                        if isFetchFailed, let lastUpdated {
+                            staleNotice(since: lastUpdated)
+                        }
                         ForEach(events) { event in
                             TVCalendarEventRow(event: event)
                                 .tvFocusableRow()
@@ -279,6 +298,18 @@ private struct TVCalendarDetailView: View {
 }
 
 private extension TVCalendarDetailView {
+    /// Says the list is from an earlier fetch, as the home tile's offline badge does.
+    func staleNotice(since lastUpdated: Date) -> some View {
+        Label {
+            Text("Offline, last updated \(lastUpdated.formatted(.relative(presentation: .named)))")
+        } icon: {
+            Image(systemName: Icon.offline)
+        }
+        .font(.callout)
+        .foregroundStyle(Color.errorRed)
+        .padding(.bottom, 8)
+    }
+
     /// Apple TV can't sign in to Google (Google's TV sign-in flow doesn't offer the Calendar
     /// scope), so the phone does it and the TV picks the credential up from iCloud Keychain.
     var connectInstructions: some View {

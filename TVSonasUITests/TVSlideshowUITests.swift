@@ -36,47 +36,43 @@ final class TVSlideshowUITests: XCTestCase {
         )
     }
 
-    // MARK: - Scenario 2: Slideshow auto-advances after 25 seconds
+    // MARK: - Scenario 2: Slideshow auto-advances
 
+    /// The tile's value reads "Photo <n> of <count>"; the slideshow advances every 10 seconds.
     func testSlideshowAutoAdvances() {
         app.launch()
 
-        // Wait for dashboard to settle
         XCTAssertTrue(
             app.buttons["WeatherPanel"].waitForExistence(timeout: 30),
             "WeatherPanel should be visible"
         )
+        let panel = app.buttons["PhotosPanel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "PhotosPanel should be visible on the dashboard")
 
-        // Wait for initial photo to load
-        XCTAssertTrue(
-            app.buttons["PhotosPanel"].waitForExistence(timeout: 10),
-            "PhotosPanel should be visible on the dashboard"
+        // Wait for the album to load (a count above 0): before that the value goes from "of 0" to "of 5" without
+        // the slideshow moving, which would pass the check below for the wrong reason.
+        let showingPhoto = "Photo [0-9]+ of [1-9][0-9]*"
+        let loaded = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value MATCHES %@", showingPhoto),
+            object: panel
         )
-
-        // Get the initial accessibility value at ~0 seconds (should be "Photo 1 of 5")
-        guard let initialValue = app.buttons["PhotosPanel"].value as? String else {
-            // Fallback: wait another 25s and verify the panel is still responsive
-            sleep(25)
-            XCTAssertTrue(
-                app.buttons["PhotosPanel"].exists,
-                "PhotosPanel should still be visible after 25 seconds"
-            )
+        guard XCTWaiter().wait(for: [loaded], timeout: 30) == .completed,
+              let initialValue = panel.value as? String
+        else {
+            // A missing value used to count as a pass, which hid a slideshow that never moved.
+            XCTFail("PhotosPanel should report which photo it shows, e.g. \"Photo 1 of 5\"")
             return
         }
 
-        // Wait 25 seconds for the slideshow to advance to the next photo
-        sleep(25)
-
-        // The accessibility value should have changed (e.g., "Photo 2 of 5")
-        guard let updatedValue = app.buttons["PhotosPanel"].value as? String else {
-            XCTFail("PhotosPanel should still have an accessibility value after 25 seconds")
-            return
-        }
-
-        XCTAssertNotEqual(
-            initialValue,
-            updatedValue,
-            "Slideshow should have advanced to a different photo after 25 seconds"
+        // Polls instead of sleeping: done as soon as the photo changes, and two intervals at most.
+        let advanced = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value MATCHES %@ AND value != %@", showingPhoto, initialValue),
+            object: panel
+        )
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [advanced], timeout: 25),
+            .completed,
+            "Slideshow should have moved on from \"\(initialValue)\" within 25 seconds"
         )
     }
 }

@@ -48,13 +48,16 @@ private extension TopShelfContentProvider {
 
     private func createEventContentItem(from snapshot: TVTopShelfSnapshot) -> TVTopShelfSectionedItem {
         let item = TVTopShelfSectionedItem(identifier: "event")
-        if let title = snapshot.nextEventTitle, let start = snapshot.nextEventStart {
+        // The snapshot can be hours old, so an event that has started since is no longer "next". Events come from
+        // a 48-hour window, so the label gives the day ("Today", "Tomorrow") as well as the time.
+        if let title = snapshot.nextEventTitle, let start = snapshot.nextEventStart, start > Date() {
             let formatter = DateFormatter()
-            formatter.dateStyle = .none
+            formatter.dateStyle = .short
             formatter.timeStyle = .short
+            formatter.doesRelativeDateFormatting = true
             item.title = "\(title) (\(formatter.string(from: start)))"
         } else {
-            item.title = snapshot.nextEventTitle ?? "No upcoming events"
+            item.title = "No upcoming events"
         }
         item.imageShape = .square
         return item
