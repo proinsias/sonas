@@ -22,9 +22,10 @@ struct WeatherServiceTests {
     }
 
     @Test
-    func `given fraction 0 95 when moon phase initialised then returns waning crescent`() {
+    func `given fraction 0 95 when moon phase initialised then returns new moon`() {
+        // 0.95 is inside the new moon's eighth, which runs from 0.9375 round to 0.0625.
         let phase = MoonPhase(fraction: 0.95)
-        #expect(phase == .waningCrescent)
+        #expect(phase == .newMoon)
     }
 
     // MARK: - T051.2: the mock carries an AQI (the real AQI call is tested in AQIContractTests)
