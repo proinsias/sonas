@@ -92,7 +92,9 @@ struct TVPhotoDetailView: View {
         .fullScreenCover(isPresented: $isChoosingAlbum) {
             TVAlbumPickerView(photoVM: vm, isPresented: $isChoosingAlbum)
         }
-        .onChange(of: vm.photos.count) { selectedIndex = 0 }
+        // The whole list, not its count: albums are fetched 20 photos at a time, so a newly chosen album is
+        // usually the same length as the old one.
+        .onChange(of: vm.photos) { selectedIndex = 0 }
     }
 
     /// No album chosen yet (or it's empty): the first thing to do is pick one.
@@ -166,7 +168,7 @@ struct TVPhotoDetailView: View {
             }
             .onPlayPauseCommand { isPlaying.toggle() }
         #endif
-            .task(id: selectedIndex) { await loadCurrentPhoto() }
+            .task(id: TVSlideshow.photoID(at: selectedIndex, in: vm.photos)) { await loadCurrentPhoto() }
             .task(id: isPlaying) { await advanceWhilePlaying() }
             .onAppear { isFocused = true }
     }
@@ -193,8 +195,9 @@ struct TVPhotoDetailView: View {
 
     private func loadCurrentPhoto() async {
         guard !vm.photos.isEmpty else { return }
+        let index = TVSlideshow.clampedIndex(selectedIndex, in: vm.photos)
         // Keep the previous photo on screen until the next one arrives.
-        if let loaded = try? await vm.fullImage(for: vm.photos[selectedIndex]) {
+        if let loaded = try? await vm.fullImage(for: vm.photos[index]) {
             image = loaded
         }
     }

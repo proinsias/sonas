@@ -22,11 +22,13 @@ struct TVSlideshowPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // A timer publisher made in `body` was remade, and so restarted, each time the photo changed.
         .task { await advance() }
-        .task(id: selectedIndex) {
+        .task(id: TVSlideshow.photoID(at: selectedIndex, in: vm.photos)) {
             await loadCurrentPhoto()
         }
         .accessibilityLabel("Family Photos")
-        .accessibilityValue("Photo \(selectedIndex + 1) of \(vm.photos.count)")
+        .accessibilityValue(
+            "Photo \(TVSlideshow.clampedIndex(selectedIndex, in: vm.photos) + 1) of \(vm.photos.count)"
+        )
     }
 
     @ViewBuilder
@@ -71,7 +73,7 @@ struct TVSlideshowPanelView: View {
             image = nil
             return
         }
-        let index = min(selectedIndex, vm.photos.count - 1)
+        let index = TVSlideshow.clampedIndex(selectedIndex, in: vm.photos)
         // A failed load keeps the photo already on screen.
         guard let loaded = try? await vm.fullImage(for: vm.photos[index]) else { return }
         withAnimation(.easeInOut(duration: 0.6)) {
@@ -86,5 +88,24 @@ struct TVSlideshowPanelView: View {
             guard !Task.isCancelled, !vm.photos.isEmpty else { continue }
             selectedIndex = (selectedIndex + 1) % vm.photos.count
         }
+    }
+}
+
+// MARK: - TVSlideshow
+
+/// Which photo the Apple TV's slideshow tile and photo viewer show.
+enum TVSlideshow {
+    /// `index` kept within `photos`; 0 while the list is empty.
+    static func clampedIndex(_ index: Int, in photos: [Photo]) -> Int {
+        min(max(index, 0), max(photos.count - 1, 0))
+    }
+
+    /// The id of the photo at `index` (clamped to the list), or nil while the list is empty.
+    ///
+    /// The views load their photo when this changes, not only when the index does: the photos arrive after the
+    /// tile first appears, a one-photo album never changes the index, and a newly chosen album can start at the
+    /// index the old one was on.
+    static func photoID(at index: Int, in photos: [Photo]) -> String? {
+        photos.isEmpty ? nil : photos[clampedIndex(index, in: photos)].id
     }
 }
