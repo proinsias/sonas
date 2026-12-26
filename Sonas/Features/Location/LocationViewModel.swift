@@ -62,6 +62,12 @@ final class LocationViewModel {
         if !hasReceivedMembers { isLoading = true }
         error = nil
         await service.startPublishing()
+        // run() cancels this start when the last panel leaves. A start still waiting on CloudKit then must not
+        // take over, and so cancel, the stream that a newer start has opened.
+        guard !Task.isCancelled else { return }
+        // startPublishing() keeps a failed first fetch to itself, and the skeleton would cover it for good.
+        // Fetching here once more shows that failure as an error with Retry.
+        if !hasReceivedMembers { await refresh() }
         let stream = service.familyLocations
         // withCheckedContinuation suspends start() entirely, releasing the
         // @MainActor so streamTask can run and deliver its first value.
@@ -83,6 +89,8 @@ final class LocationViewModel {
                     }
 
                     self?.members = sorted
+                    // A list that arrives (a push, a refresh) means CloudKit answers again.
+                    self?.error = nil
                     await self?.saveForMenuBar(sorted)
                     self?.hasReceivedMembers = true
                     self?.isLoading = false
@@ -151,12 +159,16 @@ final class LocationViewModel {
         guard service.unavailableReason == nil else { return }
         do {
             _ = try await service.refresh()
+            // A fetch that works again (Retry, pull to refresh) replaces the error with the members.
+            error = nil
         } catch {
             self.error = PanelError(
                 title: "Location Unavailable",
                 message: error.localizedDescription,
                 isRetryable: true,
             )
+            // The panel shows the skeleton before the error, so leave the loading state or the error never shows.
+            isLoading = false
         }
     }
 
