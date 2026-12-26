@@ -13,6 +13,9 @@ final class EventsViewModel {
     private(set) var error: PanelError?
     private(set) var isGoogleConnected: Bool
     private(set) var needsGoogleReconnect: Bool = false
+    /// Why the last Connect Google Calendar failed, for Settings, which doesn't show `error` (only the
+    /// dashboard card does). Nil after a success or a closed sign-in page.
+    private(set) var googleConnectError: String?
     /// When the events on screen were last fetched successfully.
     private(set) var lastUpdated: Date?
     /// True while the events shown are from an earlier fetch because the latest one failed
@@ -157,6 +160,7 @@ final class EventsViewModel {
     }
 
     func reconnectGoogle() async {
+        googleConnectError = nil
         do {
             try await service.connectGoogleAccount()
             isGoogleConnected = true
@@ -165,6 +169,7 @@ final class EventsViewModel {
         } catch let error where GoogleGrant.isCancellation(error) {
             // The user closed Google's sign-in page. Nothing failed, so the panel keeps its events.
         } catch {
+            googleConnectError = error.localizedDescription
             self.error = PanelError(
                 title: "Google Connection Failed",
                 message: error.localizedDescription,

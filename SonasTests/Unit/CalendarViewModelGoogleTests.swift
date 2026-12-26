@@ -146,6 +146,7 @@ struct CalendarViewModelGoogleTests {
         await vm.reconnectGoogle()
 
         #expect(vm.error == nil)
+        #expect(vm.googleConnectError == nil)
         #expect(vm.events == [Self.dentist])
     }
 
@@ -159,6 +160,8 @@ struct CalendarViewModelGoogleTests {
         await vm.reconnectGoogle()
 
         #expect(vm.error?.title == "Google Connection Failed")
+        // Settings shows this one: it doesn't show `error`.
+        #expect(vm.googleConnectError != nil)
     }
 
     // MARK: Calendar changes during a load

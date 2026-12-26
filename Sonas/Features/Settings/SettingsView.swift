@@ -157,6 +157,12 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(Color.secondaryLabel)
                 }
+                // A failed connect showed only on the dashboard card, behind this screen.
+                if let err = eventsVM.googleConnectError {
+                    Text(err)
+                        .font(.caption)
+                        .foregroundStyle(Color.errorRed)
+                }
                 Button("Connect Google Calendar") {
                     Task { await eventsVM.reconnectGoogle() }
                 }
