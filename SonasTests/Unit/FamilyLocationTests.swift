@@ -25,13 +25,15 @@ private func makeConfig(userName: String = "Alice") -> AppConfiguration {
     return config
 }
 
+/// The tests publish by calling `publish` themselves. Reporting its own location would drive the host app's real
+/// location manager, which adds publishes of the simulator's location (or a permission prompt on CI).
 @MainActor
 private func makeService(
     store: InMemoryFamilyRecordStore,
     config: AppConfiguration = makeConfig(),
     geocoded: String? = "Cork"
 ) -> LocationService {
-    LocationService(cloudKitEnabled: true, store: store, config: config) { _ in geocoded }
+    LocationService(cloudKitEnabled: true, reportsOwnLocation: false, store: store, config: config) { _ in geocoded }
 }
 
 /// Waits for a stream value that satisfies `matches`. The test's time limit ends a wait that never succeeds.
@@ -44,6 +46,14 @@ private func nextMembers(
         return members
     }
     return nil
+}
+
+/// Polls until `condition` holds; the test's time limit ends a wait that never succeeds.
+@MainActor
+private func waitUntil(_ condition: () async -> Bool) async {
+    while await !condition() {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
 }
 
 private actor ArrivalLog {
@@ -249,12 +259,18 @@ struct FamilyLocationServiceTests {
         let store = InMemoryFamilyRecordStore()
         let service = makeService(store: store)
         await service.startPublishing()
-        try await Task.sleep(for: .milliseconds(200)) // let the listener register
 
         await store.seed(member("member-bob", "Bob", place: "Cork"))
-        NotificationCenter.default.post(name: .familyLocationsDidChange, object: nil)
-
+        // The listener registers asynchronously after startPublishing(); post until the change is seen rather
+        // than guessing how long registration takes.
+        let poster = Task {
+            while !Task.isCancelled {
+                NotificationCenter.default.post(name: .familyLocationsDidChange, object: nil)
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
         let members = await nextMembers(from: service)
+        poster.cancel()
         #expect(members?.map(\.displayName) == ["Bob"])
     }
 
@@ -339,7 +355,7 @@ struct FamilyArrivalTests {
 
         await store.seed(member("member-bob", "Bob", place: "Dublin"))
         _ = try await service.refresh()
-        try await Task.sleep(for: .milliseconds(200))
+        await waitUntil { await !log.arrivals.isEmpty }
 
         #expect(await log.arrivals == ["Bob@Dublin"])
         await viewModel.stop()
