@@ -9,12 +9,13 @@ enum MenuBarSummary {
     static let maxAgeBeforeRefresh: TimeInterval = 120
 
     /// The first event that starts after `now` and within 24 hours, or nil. An event that has started is not
-    /// "next", and nil is a real answer: it clears the popover's event.
+    /// "next", and nil is a real answer: it clears the popover's event. Timed events come first, as on the
+    /// dashboard and the watch: an all-day event (which starts at midnight) shows only when no timed one is left.
     static func nextEvent(in events: [CalendarEvent], now: Date) -> CalendarEvent? {
         let horizon = now.addingTimeInterval(24 * 60 * 60)
-        return events
-            .filter { $0.startDate > now && $0.startDate < horizon }
-            .min { $0.startDate < $1.startDate }
+        let coming = events.filter { $0.startDate > now && $0.startDate < horizon }
+        let timed = coming.filter { !$0.isAllDay }
+        return (timed.isEmpty ? coming : timed).min { $0.startDate < $1.startDate }
     }
 
     /// When the popover's data was last saved: the most recent of the caches' own save times. Nil when nothing

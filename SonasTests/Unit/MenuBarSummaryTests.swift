@@ -12,10 +12,10 @@ import Testing
 struct MenuBarSummaryTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private static func event(_ id: String, startsIn seconds: TimeInterval) -> CalendarEvent {
+    private static func event(_ id: String, startsIn seconds: TimeInterval, allDay: Bool = false) -> CalendarEvent {
         CalendarEvent(
             id: id, title: id, startDate: now.addingTimeInterval(seconds),
-            endDate: now.addingTimeInterval(seconds + 3600), isAllDay: false, calendarName: "Home",
+            endDate: now.addingTimeInterval(seconds + 3600), isAllDay: allDay, calendarName: "Home",
             source: .iCloud, attendees: [], calendarColorHex: nil
         )
     }
@@ -55,6 +55,20 @@ struct MenuBarSummaryTests {
 
         #expect(MenuBarSummary.nextEvent(in: events, now: Self.now)?.id == "first")
         #expect(MenuBarSummary.nextEvent(in: events, now: later)?.id == "second")
+    }
+
+    @Test
+    func `given an all-day event and a later timed one when the next event is picked then it is the timed one`() {
+        let events = [Self.event("birthday", startsIn: 3600, allDay: true), Self.event("meeting", startsIn: 7200)]
+
+        #expect(MenuBarSummary.nextEvent(in: events, now: Self.now)?.id == "meeting")
+    }
+
+    @Test
+    func `given only an all-day event is coming when the next event is picked then it is shown`() {
+        let events = [Self.event("birthday", startsIn: 3600, allDay: true)]
+
+        #expect(MenuBarSummary.nextEvent(in: events, now: Self.now)?.id == "birthday")
     }
 
     @Test
