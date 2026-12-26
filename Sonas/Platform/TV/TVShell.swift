@@ -126,7 +126,12 @@ final class TVShell {
             calendarNeedsAuth = false
         } catch {
             calendarNeedsAuth = calendarService.needsReauth
-            if !calendarService.needsReauth {
+            if calendarService.needsReauth {
+                // Disconnected on the iPhone or revoked: stop showing that account's events, here and on the
+                // Top Shelf, which is written from this list.
+                calendarEvents = []
+                calendarFetchFailed = false
+            } else {
                 calendarFetchFailed = true
             }
         }
