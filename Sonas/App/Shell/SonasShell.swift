@@ -65,6 +65,8 @@ struct SonasShell: View {
         .onAppear {
             if selectedSection == nil { selectedSection = .dashboard }
         }
+        // Posted by the Mac's menu commands and clicked notifications (one window there). On iPhone and iPad the
+        // commands go to the focused window through `SonasSceneCommands`, which `SonasRootView` publishes.
         .onReceive(NotificationCenter.default.publisher(for: .sonasNavigationRequested)) { notification in
             if let target = notification.object as? AppSection { selectedSection = target }
         }

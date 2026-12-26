@@ -96,6 +96,16 @@ struct SonasRootView: View {
         await dashboardVM.refreshEverything(weather: weatherVM, tasks: tasksVM, photos: photoVM)
     }
 
+    /// What the keyboard commands (⌘1 to ⌘7, ⌘, and ⌘R) do in this window. Published for the focused window
+    /// only, so on an iPad with two Sonas windows a command no longer acts on both.
+    private var sceneCommands: SonasSceneCommands {
+        SonasSceneCommands(
+            navigate: { section in selectedSection = section },
+            openSettings: { openSettings() },
+            refreshAll: { Task { await refreshEverything() } }
+        )
+    }
+
     var body: some View {
         Group {
             switch layout {
@@ -123,6 +133,7 @@ struct SonasRootView: View {
             }
         }
         .environment(\.openSonasSettings, OpenSettingsAction(id: layout) { openSettings() })
+        .focusedSceneValue(\.sonasSceneCommands, sceneCommands)
         // Settings has its own window on the Mac, so the dashboard window never selects it. This covers a
         // selection saved before that, and the shell's own handler for the Settings request.
         .onChange(of: selectedSection, initial: true) { _, section in
@@ -135,7 +146,8 @@ struct SonasRootView: View {
             if phase == .active { AppConfiguration.shared.adoptSyncedHomePlace() }
         }
         .flushesTasksInBackground(tasksVM)
-        // ⌘, and ⌘1 to ⌘7 on an iPhone with a keyboard. The split layout's shell handles its own.
+        // The Mac's menu commands and clicked notifications post these (it has one window). iPhone and iPad
+        // commands use `sceneCommands` instead. The split layout's shell handles its own.
         .onReceive(NotificationCenter.default.publisher(for: .sonasNavigationRequested)) { notification in
             guard layout == .stack, let target = notification.object as? AppSection else { return }
             selectedSection = target

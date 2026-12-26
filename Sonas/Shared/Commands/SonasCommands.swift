@@ -1,32 +1,66 @@
 import SwiftUI
 
 #if !os(tvOS) && !os(watchOS)
+    // MARK: - SonasSceneCommands
+
+    /// What the keyboard commands do in one window. Each window's root view publishes its own with
+    /// `focusedSceneValue`, so a command acts on the focused window only. The iPad can show several Sonas
+    /// windows side by side, and a broadcast notification used to switch, open Settings in and refresh all of
+    /// them at once.
+    struct SonasSceneCommands {
+        /// Shows `section` in this window.
+        let navigate: @MainActor (AppSection) -> Void
+        /// Opens Settings the way this window's layout does.
+        let openSettings: @MainActor () -> Void
+        /// Refreshes every panel in this window.
+        let refreshAll: @MainActor () -> Void
+    }
+
+    private struct SonasSceneCommandsKey: FocusedValueKey {
+        typealias Value = SonasSceneCommands
+    }
+
+    extension FocusedValues {
+        /// The focused window's commands (see `SonasSceneCommands`).
+        var sonasSceneCommands: SonasSceneCommands? {
+            get { self[SonasSceneCommandsKey.self] }
+            set { self[SonasSceneCommandsKey.self] = newValue }
+        }
+    }
+
+    // MARK: - SonasCommands
+
     /// Registers all Sonas keyboard shortcuts with the SwiftUI command system.
-    /// This provides the Command-key overlay on iPadOS (FR-004).
+    /// This provides the Command-key overlay on iPadOS (FR-004). Each command acts on the focused window only.
     struct SonasCommands: Commands {
+        @FocusedValue(\.sonasSceneCommands) private var scene
+
         var body: some Commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings...") {
-                    NotificationCenter.default.post(name: .sonasSettingsRequested, object: nil)
+                    scene?.openSettings()
                 }
                 .keyboardShortcut(",", modifiers: .command)
+                .disabled(scene == nil)
             }
 
             CommandMenu("Navigate") {
                 ForEach(AppSection.allCases.filter { $0 != .settings }) { section in
                     Button(section.title) {
-                        NotificationCenter.default.post(name: .sonasNavigationRequested, object: section)
+                        scene?.navigate(section)
                     }
                     .keyboardShortcut(section.keyboardShortcut)
+                    .disabled(scene == nil)
                 }
             }
 
             CommandGroup(after: .pasteboard) {
                 Button("Refresh All") {
-                    NotificationCenter.default.post(name: .sonasRefreshRequested, object: nil)
+                    scene?.refreshAll()
                 }
                 // Lowercase: a capital letter brings in Shift, which made this Shift-Command-R.
                 .keyboardShortcut("r", modifiers: .command)
+                .disabled(scene == nil)
             }
         }
     }
