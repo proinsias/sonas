@@ -170,14 +170,16 @@ If any panel shows an error instead of mock data, double-check that the environm
 1. Enable **WeatherKit** capability (requires Apple Developer portal approval — can take minutes to hours; simulator
    fallback available via `WeatherServiceMock`). Go to [developer.apple.com](https://developer.apple.com) →
    Certificates, IDs & Profiles → Identifiers → your app's Bundle ID → enable **WeatherKit**.
-1. Enable **CloudKit** → container `iCloud.com.yourteam.sonas` (auto-derived from your bundle ID at runtime). Works
-   automatically once all family members have the app installed and have granted Location permission. No external
-   account needed beyond iCloud.
+1. Enable **CloudKit** → container `iCloud.com.yourteam.sonas` (the iOS app's bundle ID with `iCloud.` in front; the Mac
+   and Apple TV apps use the same container). Works automatically once all family members have the app installed and
+   have granted Location permission. No external account needed beyond iCloud.
 1. Enable **Background Modes** → Background fetch, Remote notifications.
 1. Enable **Push Notifications** (required by CloudKit subscriptions)
 1. Repeat these steps for the **SonasTests**, **SonasUITests**, **WatchSonas**, and **TVSonas** targets, using the same
    Team and a matching bundle ID suffix.
-1. In `project.yml`, uncomment the corresponding capability and entitlement lines.
+1. In `project.yml`, add the entitlement keys and the `SonasCloudKitEnabled` Info.plist key that the comments on each
+   app target list (including `aps-environment` for the CloudKit pushes), then run `xcodegen generate`. XcodeGen
+   rewrites the entitlements files on every run, so changes made only in Xcode's Signing & Capabilities tab are lost.
 
 ### Google Calendar
 

@@ -47,7 +47,9 @@ Run `mise install` once. Building and testing need Xcode on a Mac; `project.yml`
 | `mise run tests-unit-mac`   | Builds the Mac app and runs the Mac-only unit tests               |
 | `mise run tests-unit-watch` | watchOS compile check                                             |
 | `mise run tests-ui-ios`     | UI tests on an iOS Simulator (also `tests-ui-mac`, `tests-ui-tv`) |
-| `mise run tests`            | Everything                                                        |
+| `mise run tests-ui-ipad`    | The iPad layout UI tests on an iPad Simulator                     |
+| `mise run tests`            | Everything, one task at a time                                    |
+| `mise run coverage-ios`     | Coverage gate (`.ci/check-coverage.sh`) on the last iOS unit run  |
 | `mise run lint`             | All pre-commit hooks (`prek run --all-files`)                     |
 
 Linting works without Xcode, including on Linux, with the release binaries of the pinned versions (`swiftformat` and
