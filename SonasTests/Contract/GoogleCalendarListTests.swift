@@ -236,7 +236,7 @@ struct GoogleCalendarListTests {
 
         let listRequests = GoogleCalendarRoutingStub.requests(to: Self.listPath)
         #expect(listRequests.count == GoogleCalendarClient.maxCalendarListPages)
-        #expect(events.map(\.id) == ["dentist"], "The same calendar listed on every page is fetched once")
+        #expect(events.map(\.id) == ["dentist"], "A calendar listed on every page still shows each event once")
     }
 
     @Test
