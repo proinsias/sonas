@@ -231,6 +231,7 @@ struct TVShellView: View {
     @State private var selectedPanel: AppSection?
     @State private var config = AppConfiguration.shared
     @FocusState private var focusedPanel: AppSection?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -251,6 +252,12 @@ struct TVShellView: View {
                        String(config.useFahrenheit)] as [String?]
         )
         .flushesTasksInBackground(shell.tasksVM)
+        // A Todoist account connected on the iPhone shows when the TV wakes, not at the next 5-minute tick.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await shell.tasksVM.refresh() }
+            }
+        }
         .task {
             focusedPanel = focusedPanel ?? .weather
             await shell.loadAll()
