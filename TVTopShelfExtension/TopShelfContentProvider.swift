@@ -6,11 +6,10 @@ import TVServices
 final class TopShelfContentProvider: TVTopShelfContentProvider {
     nonisolated(unsafe) private static let userDefaults = UserDefaults(suiteName: "group.com.sonas.topshelf")
 
-    override func loadTopShelfContent(completionHandler: @escaping (TVTopShelfContent?) -> Void) {
-        guard let snapshot = Self.readSnapshot(), !snapshot.isStale else {
-            completionHandler(nil)
-            return
-        }
+    // The async form, rather than the completion-handler one: current SDKs declare that handler `@Sendable`, and
+    // an override without it doesn't match in Swift 6. Both forms are available from tvOS 13.
+    override func loadTopShelfContent() async -> (any TVTopShelfContent)? {
+        guard let snapshot = Self.readSnapshot(), !snapshot.isStale else { return nil }
 
         let photoItem = createPhotoContentItem(from: snapshot)
         let eventItem = createEventContentItem(from: snapshot)
@@ -18,8 +17,7 @@ final class TopShelfContentProvider: TVTopShelfContentProvider {
         let collection = TVTopShelfItemCollection(items: [photoItem, eventItem])
         collection.title = "Family Dashboard"
 
-        let content = TVTopShelfSectionedContent(sections: [collection])
-        completionHandler(content)
+        return TVTopShelfSectionedContent(sections: [collection])
     }
 
     private static func readSnapshot() -> TVTopShelfSnapshot? {
