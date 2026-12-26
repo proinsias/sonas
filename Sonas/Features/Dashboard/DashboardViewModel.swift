@@ -15,12 +15,15 @@ final class DashboardViewModel {
 
     private(set) var isShowingSettings: Bool = false
 
+    /// - Parameter cache: Where the family and events are saved for the Mac menu bar; nil means
+    ///   `CacheService.shared`. Tests pass their own so they never write into the app's cache.
     init(
         locationService: any LocationServiceProtocol,
         calendarService: any CalendarServiceProtocol,
+        cache: CacheServiceProtocol? = nil,
     ) {
-        locationVM = LocationViewModel(service: locationService)
-        eventsVM = EventsViewModel(service: calendarService)
+        locationVM = LocationViewModel(service: locationService, cache: cache)
+        eventsVM = EventsViewModel(service: calendarService, cache: cache)
     }
 
     // MARK: - Convenience factory
