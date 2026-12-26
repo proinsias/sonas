@@ -1,13 +1,15 @@
 import Foundation
 
 extension Notification.Name {
-    /// Posted when the user requests a manual refresh of all dashboard panels (⌘+R).
+    /// Posted by the Mac's View menu (Refresh All, ⌘R) to refresh every dashboard panel. On iPhone and iPad the
+    /// command goes to the focused window through `SonasSceneCommands` instead, so only the Mac posts this.
     static let sonasRefreshRequested = Notification.Name("sonasRefreshRequested")
 
-    /// Posted when the user requests to open app settings (⌘+,).
+    /// Asks the window to open app settings. Nothing posts it now: ⌘, goes through `SonasSceneCommands` on iPhone
+    /// and iPad, and the Mac has its own Settings window. `SonasRootView` and `SonasShell` still listen for it.
     static let sonasSettingsRequested = Notification.Name("sonasSettingsRequested")
 
-    /// Posted when the user requests navigation to a specific section via keyboard shortcut.
+    /// Posted by the Mac's View menu (⌘1 to ⌘7) and by a clicked Mac notification to show a section.
     /// The `object` of the notification is the target `AppSection`.
     static let sonasNavigationRequested = Notification.Name("sonasNavigationRequested")
 
