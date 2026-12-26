@@ -56,7 +56,7 @@ struct TVHeroPanel: View {
                         .font(.callout)
                         .foregroundStyle(Color.secondaryLabel)
                         .lineLimit(1)
-                    if let today = vm.forecast.first {
+                    if let today = Self.today(in: vm.forecast, now: .now) {
                         let high = TemperatureFormat.string(
                             celsius: today.highTemperature,
                             useFahrenheit: useFahrenheit
@@ -65,6 +65,16 @@ struct TVHeroPanel: View {
                         Text("H \(high)  L \(low)")
                             .font(.callout)
                             .foregroundStyle(Color.secondaryLabel)
+                    }
+                    // Cached weather (offline start, or WeatherKit failing since) would otherwise read as current.
+                    if vm.liveDataFailed, let lastUpdated = vm.lastUpdated {
+                        Label {
+                            Text("Updated \(lastUpdated.formatted(.relative(presentation: .named)))")
+                        } icon: {
+                            Image(systemName: Icon.offline)
+                        }
+                        .font(.timestamp)
+                        .foregroundStyle(Color.errorRed)
                     }
                     // WeatherKit requires the Apple Weather mark wherever its data is shown; the full
                     // credits are on the weather detail screen this panel opens.
@@ -85,6 +95,14 @@ struct TVHeroPanel: View {
                 .font(.callout)
                 .foregroundStyle(Color.secondaryLabel)
         }
+    }
+
+    /// Today's forecast: the last day that has started by `now`, or nil when the forecast starts later.
+    ///
+    /// Not simply the first day: a cached forecast, or one kept while WeatherKit keeps failing, can start
+    /// yesterday, and its first high and low would then be shown as today's.
+    static func today(in forecast: [DayForecast], now: Date) -> DayForecast? {
+        forecast.last { $0.date <= now }
     }
 }
 
