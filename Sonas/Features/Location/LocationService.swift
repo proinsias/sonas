@@ -290,16 +290,11 @@ final class LocationService: NSObject, LocationServiceProtocol {
 extension LocationService: CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_: CLLocationManager) {
         Task { @MainActor [self] in
-            let status = locationManager.authorizationStatus
-            #if os(macOS)
-                if status == .authorizedAlways {
-                    locationManager.startUpdatingLocation()
-                }
-            #elseif !os(tvOS)
-                if status == .authorizedWhenInUse || status == .authorizedAlways {
-                    locationManager.startUpdatingLocation()
-                }
-            #endif
+            // The system also calls this when the manager is created, and on any permission change after
+            // stopPublishing(). Only start updates while publishing: remoteChangeTask is set from a
+            // CloudKit-enabled startPublishing() until stopPublishing().
+            guard reportsOwnLocation, remoteChangeTask != nil else { return }
+            startLocationUpdates()
         }
     }
 
