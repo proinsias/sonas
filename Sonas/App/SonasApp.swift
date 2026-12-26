@@ -75,9 +75,12 @@ struct SonasApp: App {
     /// Each source is fetched even when another fails: a WeatherKit outage used to skip the tasks, the watch
     /// and the cache clean-up too. The first failure is rethrown at the end so the task reports it.
     fileprivate static func refreshData() async throws {
+        // Mock runs (the scheme's USE_MOCK_* switches) show made-up data and have no WeatherKit entitlement: the
+        // background refresh must not fail every time there, nor mix real data into their cache and watch.
+        let environment = ProcessInfo.processInfo.environment
         var firstFailure: Error?
         var freshWeather: WeatherSnapshot?
-        if let coord = AppConfiguration.shared.homeLocation {
+        if environment["USE_MOCK_WEATHER"] != "1", let coord = AppConfiguration.shared.homeLocation {
             do {
                 let (snapshot, forecast) = try await WeatherService().fetchWeather(for: coord)
                 try await CacheService.shared.saveWeather(snapshot, forecast: forecast)
@@ -87,7 +90,7 @@ struct SonasApp: App {
             }
         }
 
-        if AppConfiguration.shared.todoistAPIToken != nil {
+        if environment["USE_MOCK_TASKS"] != "1", AppConfiguration.shared.todoistAPIToken != nil {
             do {
                 let tasks = try await TodoistService().fetchTasks()
                 try await CacheService.shared.saveTasks(tasks)
@@ -98,7 +101,9 @@ struct SonasApp: App {
 
         // Calendar problems (no permission, offline) must not stop the watch getting weather. A failed fetch is
         // nil, not [], so the watch keeps its agenda instead of showing an empty one as fresh.
-        let events = try? await CalendarService().fetchUpcomingEvents(hours: 48)
+        let events = environment["USE_MOCK_CALENDAR"] == "1"
+            ? nil
+            : try? await CalendarService().fetchUpcomingEvents(hours: 48)
         WatchSync.shared.sendRefresh(events: events, weather: freshWeather)
 
         try await CacheService.shared.evictStaleEntries()
