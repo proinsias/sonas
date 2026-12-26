@@ -87,11 +87,8 @@ final class WeatherService: WeatherServiceProtocol {
         from wk: (current: CurrentWeather, daily: Forecast<DayWeather>)
     ) -> [DayForecast] {
         wk.daily.prefix(7).map { day in
-            let dateString = ISO8601DateFormatter().string(
-                from: Calendar.current.startOfDay(for: day.date)
-            )
-            return DayForecast(
-                id: String(dateString.prefix(10)),
+            DayForecast(
+                id: Self.dayID(for: day.date),
                 date: day.date,
                 highTemperature: day.highTemperature.converted(to: .celsius).value,
                 lowTemperature: day.lowTemperature.converted(to: .celsius).value,
@@ -100,6 +97,13 @@ final class WeatherService: WeatherServiceProtocol {
                 precipitationChance: day.precipitationChance
             )
         }
+    }
+
+    /// The local calendar date of `date` as `yyyy-MM-dd`, the forecast day's id. `ISO8601DateFormatter` wrote
+    /// it in GMT, which east of UTC (Ireland in summer) is the day before.
+    nonisolated static func dayID(for date: Date, calendar: Calendar = .current) -> String {
+        calendar.startOfDay(for: date)
+            .formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
     }
 
     private func fetchWeatherKit(location: CLLocation) async throws
@@ -115,14 +119,21 @@ final class WeatherService: WeatherServiceProtocol {
         }
     }
 
-    private func fetchAQI(coordinate: CLLocationCoordinate2D) async -> Int? {
+    /// Seconds to wait for the AQI. The weather waits for it, so a stalled server must not hold the panel, or the
+    /// background refresh, for URLSession's default 60 s.
+    static let aqiTimeout: TimeInterval = 10
+
+    /// The US AQI from Open-Meteo, or nil on any failure: the AQI is optional, so it never fails the weather.
+    func fetchAQI(coordinate: CLLocationCoordinate2D) async -> Int? {
         let urlString = "https://air-quality-api.open-meteo.com/v1/air-quality"
             + "?latitude=\(coordinate.latitude)"
             + "&longitude=\(coordinate.longitude)"
             + "&current=us_aqi"
         guard let url = URL(string: urlString) else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = Self.aqiTimeout
         do {
-            let (data, response) = try await session.data(from: url)
+            let (data, response) = try await session.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                 SonasLogger.weather.warning("WeatherService: AQI fetch returned non-200")
                 return nil
