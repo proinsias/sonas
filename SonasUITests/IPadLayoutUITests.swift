@@ -301,7 +301,11 @@ final class IPadLayoutUITests: XCTestCase {
 
         // NavigationSplitView shows a sidebar toggle on iPad. Assert it rather than skipping the check when it is
         // missing, so a lost toggle fails the test instead of passing it with nothing checked.
-        let sidebarToggle = app.buttons["ToggleSidebar"]
+        // Older iPadOS releases gave the system toggle the identifier "ToggleSidebar"; current ones only label it
+        // ("Hide Sidebar" / "Show Sidebar"), and the first CI run on iPadOS 26 found no button by that identifier.
+        let sidebarToggle = app.buttons.matching(
+            NSPredicate(format: "identifier == 'ToggleSidebar' OR label CONTAINS[c] 'sidebar'")
+        ).firstMatch
         XCTAssertTrue(sidebarToggle.waitForExistence(timeout: 5), "The iPad sidebar should have a toggle button")
         sidebarToggle.tap()
         // The detail column keeps the dashboard whether the sidebar hides or slides over it.

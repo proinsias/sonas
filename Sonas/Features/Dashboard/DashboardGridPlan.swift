@@ -18,10 +18,13 @@ enum DashboardPanel: CaseIterable, Equatable {
 /// with equal rows leaves gaps; instead each column is its own stack and the plan pairs a tall card
 /// with a short one. Pure, so the breakpoints and the pairing are testable.
 enum DashboardGridPlan {
+    // The breakpoints are for the cards' own width, inside the dashboard's 16 pt padding. They used to be
+    // measured on the detail column outside it, at 700 and 1100, so these keep the same switch points.
+
     /// Below this the dashboard is one column (a narrow Slide Over or a small Mac window).
-    static let twoColumnMinWidth: CGFloat = 700
+    static let twoColumnMinWidth: CGFloat = 668
     /// From this the dashboard has three columns (a wide Mac window, or iPad with the sidebar hidden).
-    static let threeColumnMinWidth: CGFloat = 1100
+    static let threeColumnMinWidth: CGFloat = 1068
 
     static func columnCount(forWidth width: CGFloat) -> Int {
         if width >= threeColumnMinWidth { return 3 }
