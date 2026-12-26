@@ -14,6 +14,8 @@ final class NowPlayingViewModel {
     /// True until the first fetch after connecting finishes, so the panel can show placeholders.
     private(set) var isLoading = false
     private(set) var error: PanelError?
+    /// When Spotify last answered. With `error` set and a `track` kept, the panel shows the track's age.
+    private(set) var lastUpdated: Date?
     /// The Jam link someone shared to Sonas, until it expires. Independent of Spotify sign-in and of
     /// `track` and `error`, so a Spotify failure never hides the QR code.
     private(set) var jamLink: URL?
@@ -69,6 +71,7 @@ final class NowPlayingViewModel {
         guard isConnected else {
             track = nil
             error = nil
+            lastUpdated = nil
             return
         }
         if let rateLimitedUntil, now() < rateLimitedUntil { return }
@@ -77,6 +80,7 @@ final class NowPlayingViewModel {
         do {
             track = try await service.fetchCurrentlyPlaying()
             error = nil
+            lastUpdated = now()
         } catch let SpotifyError.rateLimited(retryAfter) {
             // Keep the last track and say nothing: the panel catches up once the wait is over.
             rateLimitedUntil = now().addingTimeInterval(retryAfter)
