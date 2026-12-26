@@ -214,11 +214,15 @@ extension CacheService {
 // MARK: - Tasks
 
 extension CacheService {
+    /// Replaces the cached tasks with `tasks`, keeping their order (Todoist's: project by project), which
+    /// `loadTasks()` gives back.
     func saveTasks(_ tasks: [TodoTask]) async throws {
         guard let modelContainer else { return }
         let context = modelContainer.mainContext
         try context.delete(model: CachedTask.self)
-        for task in tasks {
+        // `orderIndex` is stored as the position in the whole list, not within the project: the per-project
+        // index alone lost the order of the projects, so the cached list came back with projects A to Z.
+        for (position, task) in tasks.enumerated() {
             let cached = CachedTask(
                 taskID: task.id,
                 content: task.content,
@@ -230,7 +234,7 @@ extension CacheService {
                 dueDate: task.due?.date,
                 dueString: task.due?.string,
                 isRecurring: task.due?.isRecurring ?? false,
-                orderIndex: task.orderIndex,
+                orderIndex: position,
                 lastUpdated: .now
             )
             context.insert(cached)
@@ -238,11 +242,26 @@ extension CacheService {
         try context.save()
     }
 
+    /// The cached tasks in the order they were saved, each numbered from 0 within its project as Todoist's
+    /// tasks are.
     func loadTasks() async -> [TodoTask] {
         guard let modelContainer else { return [] }
         let context = modelContainer.mainContext
-        guard let cached = try? context.fetch(FetchDescriptor<CachedTask>()) else { return [] }
-        return cached.map { $0.toTodoTask() }
+        let descriptor = FetchDescriptor<CachedTask>(sortBy: [SortDescriptor(\.orderIndex)])
+        guard let cached = try? context.fetch(descriptor) else { return [] }
+        var nextIndex: [String: Int] = [:]
+        return cached.map { entry in
+            let task = entry.toTodoTask()
+            let index = nextIndex[task.projectID, default: 0]
+            nextIndex[task.projectID] = index + 1
+            return TodoTask(
+                id: task.id, content: task.content, description: task.description,
+                projectID: task.projectID, projectName: task.projectName,
+                due: task.due, priority: task.priority,
+                isCompleted: task.isCompleted, isCompleting: task.isCompleting,
+                createdAt: task.createdAt, orderIndex: index
+            )
+        }
     }
 
     func loadTasksSavedAt() async -> Date? {

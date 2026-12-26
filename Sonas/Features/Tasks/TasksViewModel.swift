@@ -295,8 +295,9 @@ extension TasksViewModel {
         guard lastUpdated == nil else { return }
         let cached = await cache.loadTasks()
         if !cached.isEmpty {
-            // The cache returns tasks in no particular order, so put each project's back in Todoist's order.
-            setTasks(cached.sorted { ($0.projectName, $0.orderIndex) < ($1.projectName, $1.orderIndex) })
+            // The cache gives the tasks back in the order saved, Todoist's. Sorting them here by project name
+            // put the projects in A to Z order until the live list arrived.
+            setTasks(cached)
             lastUpdated = await cache.loadTasksSavedAt()
             isLoading = false
         }
