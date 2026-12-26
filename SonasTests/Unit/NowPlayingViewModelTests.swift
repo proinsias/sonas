@@ -218,9 +218,13 @@ struct NowPlayingViewModelTests {
         #expect(countAtCancel >= 2)
         #expect(service.fetchCount == countAtCancel)
     }
+}
 
-    // MARK: Jam link
+// MARK: - Jam link
 
+@Suite("NowPlayingViewModel Jam link")
+@MainActor
+struct NowPlayingJamLinkTests {
     private static let jamURL = "https://open.spotify.com/socialsession/AbC123xyz"
     private static let start = Date(timeIntervalSinceReferenceDate: 5_000_000)
 
