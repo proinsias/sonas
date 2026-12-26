@@ -74,15 +74,15 @@ fresh data loads in the background.
 
 <!-- editorconfig-checker disable -->
 
-| Service         | Technology                                      | Notes                                                                                                                              |
-| --------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Family location | CloudKit private container                      | Each device publishes its own GPS; all devices subscribe via `CKQuerySubscription`. Apple's Find My API is not publicly available. |
-| Weather         | Apple WeatherKit + Open-Meteo                   | WeatherKit for all conditions; Open-Meteo Air Quality API fills the AQI gap (free, no API key)                                     |
-| Calendar        | EventKit (iCloud) + Google Calendar REST API v3 | iCloud via system EventKit; Google via GoogleSignIn-iOS OAuth 2.0                                                                  |
-| Tasks           | Todoist REST API v2                             | Personal API token entered by user at runtime; optimistic completion with rollback                                                 |
-| Photos          | PhotoKit — iCloud Shared Album                  | `PHAssetCollectionSubtype.albumCloudShared`; family selects album once in Settings                                                 |
-| Spotify Jam     | Spotify iOS SDK (`SPTAppRemote`)                | QR code generated via CoreImage; requires Spotify app installed                                                                    |
-| Cache           | SwiftData (on-device only)                      | TTL per data type: weather 1 hr, location 5 min, tasks 24 hr                                                                       |
+| Service         | Technology                                      | Notes                                                                                                                                                                                            |
+| --------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Family location | CloudKit private container                      | Your iPhone publishes its GPS; iPad, Mac and Apple TV only read it (iPhone, iPad and Mac hear changes via `CKQuerySubscription`, Apple TV polls). Apple's Find My API is not publicly available. |
+| Weather         | Apple WeatherKit + Open-Meteo                   | WeatherKit for all conditions; Open-Meteo Air Quality API fills the AQI gap (free, no API key)                                                                                                   |
+| Calendar        | EventKit (iCloud) + Google Calendar REST API v3 | iCloud via system EventKit; Google via GoogleSignIn-iOS OAuth 2.0                                                                                                                                |
+| Tasks           | Todoist REST API v2                             | Personal API token entered by user at runtime; optimistic completion with rollback                                                                                                               |
+| Photos          | PhotoKit — iCloud Shared Album                  | `PHAssetCollectionSubtype.albumCloudShared`; family selects album once in Settings                                                                                                               |
+| Spotify Jam     | Spotify iOS SDK (`SPTAppRemote`)                | QR code generated via CoreImage; requires Spotify app installed                                                                                                                                  |
+| Cache           | SwiftData (on-device only)                      | TTL per data type: weather 1 hr, location 5 min, tasks 24 hr                                                                                                                                     |
 
 <!-- editorconfig-checker-enable -->
 
@@ -141,13 +141,13 @@ There is no `tests-unit-tv`: all shared business logic is exercised by `tests-un
 
 <!-- editorconfig-checker-disable -->
 
-| Layer                  | Isolation mechanism                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| CloudKit location data | Each family uses its own container (`iCloud.<bundle-id>`), tied to their Apple Developer account |
-| Google Calendar tokens | OAuth tokens are stored per-user in Keychain; the refresh token syncs only to your own Apple TV  |
-| Todoist API tokens     | Stored in device Keychain; entered at runtime per user                                           |
-| Photos                 | User selects their own iCloud Shared Album from within Settings                                  |
-| Spotify tokens         | Managed by Spotify SDK per user                                                                  |
+| Layer                  | Isolation mechanism                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| CloudKit location data | Each family uses its own container (`iCloud.<prefix>.sonas`, the iOS app's, listed by all three apps), tied to their Apple Developer account |
+| Google Calendar tokens | OAuth tokens are stored per-user in Keychain; the refresh token syncs only to your own Apple TV                                              |
+| Todoist API tokens     | Stored in device Keychain; entered at runtime per user                                                                                       |
+| Photos                 | User selects their own iCloud Shared Album from within Settings                                                                              |
+| Spotify tokens         | Managed by Spotify SDK per user                                                                                                              |
 
 <!-- editorconfig-checker-enable -->
 

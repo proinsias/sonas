@@ -423,13 +423,14 @@ targets:
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
         ITSAppUsesNonExemptEncryption: NO
-        # The Mac asks for location to publish its own position (LocationService), not to show a map.
+        # The Mac no longer publishes its own position (only the iPhone does); it asks for location only when
+        # "Use Current Location" picks the home place.
         NSLocationUsageDescription:
-          'Sonas saves this Mac''s location to your private iCloud so the Family panel on your other devices can
-          show where it is, for example "At home".'
+          'Sonas uses this Mac''s location when you choose Use Current Location for your home place, which sets
+          the weather and the "At home" label.'
         NSLocationWhenInUseUsageDescription:
-          'Sonas saves this Mac''s location to your private iCloud so the Family panel on your other devices can
-          show where it is, for example "At home".'
+          'Sonas uses this Mac''s location when you choose Use Current Location for your home place, which sets
+          the weather and the "At home" label.'
         NSPhotoLibraryUsageDescription:
           'Sonas shows a slideshow of the photo album you choose, such as your family''s iCloud Shared Album.'
         NSCalendarsFullAccessUsageDescription: 'Sonas shows your upcoming events from the calendars on this device.'
@@ -454,7 +455,7 @@ targets:
         com.apple.security.app-sandbox: true
         # Google Calendar, Todoist, Spotify, Open-Meteo and WeatherKit.
         com.apple.security.network.client: true
-        # LocationService publishes this Mac's position.
+        # "Use Current Location" for the home place.
         com.apple.security.personal-information.location: true
         # Hardened runtime blocks PhotoKit without this, so macOS never prompts or lists the app.
         com.apple.security.personal-information.photos-library: true
