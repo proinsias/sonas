@@ -91,9 +91,9 @@ account's permissions page at <https://myaccount.google.com/permissions>.
 - **Keychain:** your Todoist token, Google and Spotify refresh tokens, and the Spotify client ID you enter. These are
   saved to a shared Keychain group, and sync across your own devices through iCloud Keychain so your Apple TV works
   without extra setup.
-- **Your private iCloud (CloudKit):** your iPhone's latest location and display name, so your iPad, Mac and Apple TV
-  on the same Apple ID can show them. Only the iPhone saves a location there; the other devices only read it. The
-  container belongs to your own Apple Developer account and is not accessible to the maintainers.
+- **Your private iCloud (CloudKit):** your iPhone's latest location and display name, so your iPad, Mac and Apple TV on
+  the same Apple ID can show them. Only the iPhone saves a location there; the other devices only read it. The container
+  belongs to your own Apple Developer account and is not accessible to the maintainers.
 - **Apple Watch:** a snapshot of the dashboard is passed from the iPhone to the watch over the system's
   WatchConnectivity.
 

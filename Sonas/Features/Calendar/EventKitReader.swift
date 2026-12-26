@@ -4,6 +4,7 @@
 import Foundation
 
 #if !os(tvOS)
+
     // MARK: - EventKitReader
 
     /// Reads the device's calendars off the main actor. `events(matching:)` is synchronous, and with several

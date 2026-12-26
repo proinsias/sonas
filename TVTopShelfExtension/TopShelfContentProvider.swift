@@ -6,9 +6,9 @@ import Foundation
 final class TopShelfContentProvider: TVTopShelfContentProvider {
     nonisolated(unsafe) private static let userDefaults = UserDefaults(suiteName: "group.com.sonas.topshelf")
 
-    // The async form, rather than the completion-handler one: current SDKs declare that handler `@Sendable`, and
-    // an override without it doesn't match in Swift 6. TVServices isn't annotated for Sendable, so returning its
-    // content from this nonisolated override needs the `@preconcurrency` import above. Both forms exist from tvOS 13.
+    /// The async form, rather than the completion-handler one: current SDKs declare that handler `@Sendable`, and
+    /// an override without it doesn't match in Swift 6. TVServices isn't annotated for Sendable, so returning its
+    /// content from this nonisolated override needs the `@preconcurrency` import above. Both forms exist from tvOS 13.
     override func loadTopShelfContent() async -> (any TVTopShelfContent)? {
         guard let snapshot = Self.readSnapshot(), !snapshot.isStale else { return nil }
 

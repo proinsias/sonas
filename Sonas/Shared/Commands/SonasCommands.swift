@@ -1,6 +1,7 @@
 import SwiftUI
 
 #if !os(tvOS) && !os(watchOS)
+
     // MARK: - SonasSceneCommands
 
     /// What the keyboard commands do in one window. Each window's root view publishes its own with

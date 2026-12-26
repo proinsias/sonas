@@ -73,38 +73,51 @@ final class LocationViewModel {
         // @MainActor so streamTask can run and deliver its first value.
         // Task.yield() spin-loops are unreliable on @MainActor in Swift Testing.
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            // start() runs each time the panel appears; end the previous stream instead of
-            // leaving it running where stop() can no longer reach it.
-            streamTask?.cancel()
-            streamTask = Task { [weak self, onArrival] in
-                var signaled = false
-                for await updated in stream {
-                    guard !Task.isCancelled else { break }
-                    let sorted = updated.sorted { $0.displayName < $1.displayName }
+            listen(to: stream, resumingOnFirstValue: cont)
+        }
+    }
 
-                    for arrival in self?.newArrivals(in: sorted) ?? [] {
-                        if let onArrival {
-                            Task { await onArrival(arrival.memberName, arrival.placeName) }
-                        }
-                    }
-
-                    self?.members = sorted
-                    // A list that arrives (a push, a refresh) means CloudKit answers again.
-                    self?.error = nil
-                    await self?.saveForMenuBar(sorted)
-                    self?.hasReceivedMembers = true
-                    self?.isLoading = false
-                    if !signaled {
-                        signaled = true
-                        cont.resume()
-                    }
-                }
-                // Resume in case the stream finished before yielding any value.
+    /// Follows `stream` in `streamTask`, resuming `cont` once, on the first list or when the stream ends.
+    private func listen(
+        to stream: AsyncStream<[FamilyMember]>,
+        resumingOnFirstValue cont: CheckedContinuation<Void, Never>
+    ) {
+        // start() runs each time the panel appears; end the previous stream instead of
+        // leaving it running where stop() can no longer reach it.
+        streamTask?.cancel()
+        streamTask = Task { [weak self] in
+            var signaled = false
+            for await updated in stream {
+                guard !Task.isCancelled else { break }
+                await self?.receive(updated)
                 if !signaled {
+                    signaled = true
                     cont.resume()
                 }
             }
+            // Resume in case the stream finished before yielding any value.
+            if !signaled {
+                cont.resume()
+            }
         }
+    }
+
+    /// Shows a list that arrived from the stream, announcing anyone who just arrived somewhere.
+    private func receive(_ updated: [FamilyMember]) async {
+        let sorted = updated.sorted { $0.displayName < $1.displayName }
+        // The detector remembers where everyone was, so it sees every list, announced or not.
+        let arrivals = newArrivals(in: sorted)
+        if let onArrival {
+            for arrival in arrivals {
+                Task { await onArrival(arrival.memberName, arrival.placeName) }
+            }
+        }
+        members = sorted
+        // A list that arrives (a push, a refresh) means CloudKit answers again.
+        error = nil
+        await saveForMenuBar(sorted)
+        hasReceivedMembers = true
+        isLoading = false
     }
 
     /// Keeps the family list live while at least one panel shows it; attach with `.task`.

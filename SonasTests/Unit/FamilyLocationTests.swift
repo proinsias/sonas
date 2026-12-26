@@ -255,7 +255,7 @@ struct FamilyLocationServiceTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `given a push from CloudKit then another person's change is fetched`() async throws {
+    func `given a push from CloudKit then another person's change is fetched`() async {
         let store = InMemoryFamilyRecordStore()
         let service = makeService(store: store)
         await service.startPublishing()

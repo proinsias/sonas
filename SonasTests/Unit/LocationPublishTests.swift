@@ -138,7 +138,7 @@ struct LocationPublishTests {
         let service = Self.makeService(store: store, lookups: lookups)
 
         let first = Task { await service.publish(location: dublin, force: true) }
-        while await lookups.count == 0 {
+        while await lookups.count < 1 {
             try await Task.sleep(for: .milliseconds(10))
         }
         await service.publish(location: cork, force: true)
