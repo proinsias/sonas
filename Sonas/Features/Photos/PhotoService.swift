@@ -73,10 +73,7 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
             throw PhotoServiceError.albumNotFound
         }
 
-        let fetchOptions = PHFetchOptions()
-        fetchOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        fetchOptions.fetchLimit = limit
-        let assets = PHAsset.fetchAssets(in: album, options: fetchOptions)
+        let assets = PHAsset.fetchAssets(in: album, options: Self.recentPhotosOptions(limit: limit))
 
         // swiftlint:disable:next empty_count
         guard assets.count != 0 else { // PHFetchResult lacks isEmpty before iOS 18 (SONAS-001)
@@ -95,6 +92,14 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
         }
         SonasLogger.photos.info("PhotoService: fetched \(photos.count) photos")
         return photos
+    }
+
+    /// The album's newest `limit` photos, newest first.
+    static func recentPhotosOptions(limit: Int) -> PHFetchOptions {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.fetchLimit = limit
+        return options
     }
 
     /// Largest size a full-screen photo is requested at: a 4K display, in pixels.
