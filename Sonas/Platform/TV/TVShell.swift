@@ -276,7 +276,8 @@ struct TVShellView: View {
                     TVNowPlayingPanel(
                         track: shell.nowPlayingVM.track,
                         isConnected: shell.nowPlayingVM.isConnected,
-                        error: shell.nowPlayingVM.error
+                        error: shell.nowPlayingVM.error,
+                        staleSince: shell.nowPlayingVM.error != nil ? shell.nowPlayingVM.lastUpdated : nil
                     )
                 }
                 preferenceChips

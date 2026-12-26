@@ -222,6 +222,9 @@ struct TVNowPlayingPanel: View {
     let track: NowPlayingTrack?
     let isConnected: Bool
     let error: PanelError?
+    /// The time of the last poll that worked, while the track shown is from it because the latest poll failed;
+    /// otherwise nil. A wall display keeps the old track through a failure, so it says how old the track is.
+    var staleSince: Date?
 
     /// What the tile (and the Now Playing screen) says when there is no track to show.
     static func statusText(isConnected: Bool, error: PanelError?) -> String {
@@ -245,6 +248,15 @@ struct TVNowPlayingPanel: View {
                         .font(.rowDetail)
                         .foregroundStyle(Color.secondaryLabel)
                         .lineLimit(1)
+                    if let staleSince {
+                        Label {
+                            Text(staleSince, format: .relative(presentation: .named))
+                        } icon: {
+                            Image(systemName: Icon.offline)
+                        }
+                        .font(.timestamp)
+                        .foregroundStyle(Color.errorRed)
+                    }
                 }
             } else {
                 Text(Self.statusText(isConnected: isConnected, error: error))
@@ -257,10 +269,14 @@ struct TVNowPlayingPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.panelBackground)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            track.map { "Now playing: \($0.title) by \($0.artistName)" }
-                ?? Self.statusText(isConnected: isConnected, error: error)
-        )
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        guard let track else { return Self.statusText(isConnected: isConnected, error: error) }
+        let playing = "Now playing: \(track.title) by \(track.artistName)"
+        guard let staleSince else { return playing }
+        return "\(playing). Offline, last updated \(staleSince.formatted(.relative(presentation: .named)))"
     }
 
     private var artwork: some View {
