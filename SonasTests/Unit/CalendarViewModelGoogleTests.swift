@@ -9,14 +9,15 @@ import Testing
 @MainActor
 @Suite("Calendar view model and Google")
 struct CalendarViewModelGoogleTests {
+    /// One load's result: the events returned and what the service then reports about Google.
+    private struct Fetch {
+        var events: [CalendarEvent]
+        var googleFailed = false
+        var needsReconnect = false
+    }
+
     /// Plays back one scripted fetch per load.
     private final class ScriptedService: CalendarServiceProtocol, @unchecked Sendable {
-        struct Fetch {
-            var events: [CalendarEvent]
-            var googleFailed = false
-            var needsReconnect = false
-        }
-
         var fetches: [Fetch]
         var connectError: Error?
         /// While set, the first fetch waits until the stream yields.
