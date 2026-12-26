@@ -25,7 +25,8 @@ import SwiftUI
                 Button("Refresh All") {
                     NotificationCenter.default.post(name: .sonasRefreshRequested, object: nil)
                 }
-                .keyboardShortcut("R", modifiers: .command)
+                // Lowercase: a capital letter brings in Shift, which made this Shift-Command-R.
+                .keyboardShortcut("r", modifiers: .command)
             }
         }
     }
