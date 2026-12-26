@@ -33,6 +33,10 @@ struct WatchSnapshot: Codable, Equatable {
         let temperatureCelsius: Double
         let symbolName: String
         let conditionDescription: String
+        /// When the iPhone fetched this reading. Weather and the calendar refresh separately, so a reading can
+        /// be older (or newer) than the snapshot's `updatedAt`. Nil in snapshots from older app versions, which
+        /// still decode (a missing optional decodes as nil).
+        var fetchedAt: Date?
     }
 
     /// At most `maxMembers` people (the watch shows a short list).
@@ -89,17 +93,30 @@ struct WatchSnapshot: Codable, Equatable {
     static let agingAfter: TimeInterval = 15 * 60
     static let oldAfter: TimeInterval = 60 * 60
 
+    /// When the weather reading was fetched: its own time, or the snapshot's for one from an older version.
+    var weatherUpdatedAt: Date? {
+        weather.map { $0.fetchedAt ?? updatedAt }
+    }
+
+    /// The older of the calendar's update time and the weather reading's. Freshness is judged by this, so a
+    /// reading carried over from an earlier sync doesn't pass as current because the calendar is.
+    var oldestUpdate: Date {
+        min(updatedAt, weatherUpdatedAt ?? updatedAt)
+    }
+
     func freshness(at date: Date = .now) -> Freshness {
-        let age = date.timeIntervalSince(updatedAt)
+        let age = date.timeIntervalSince(oldestUpdate)
         if age >= Self.oldAfter { return .old }
         return age > Self.agingAfter ? .aging : .current
     }
 
     // MARK: Events
 
-    /// The first event that has not finished by `date` (so a running event counts as "next").
+    /// The first timed event that has not finished by `date` (so a running event counts as "next"). All-day
+    /// events count only when no timed one is left, as on the dashboard (`EventAgenda.nextEvent`): they start at
+    /// midnight, so one would otherwise stay "next" all day and hide every timed event after it.
     func upcomingEvent(at date: Date = .now) -> Event? {
-        events.first { $0.end > date }
+        events.first { !$0.isAllDay && $0.end > date } ?? events.first { $0.end > date }
     }
 
     /// The first event in `events`, ignoring the clock — what the iPhone considered next when it synced.

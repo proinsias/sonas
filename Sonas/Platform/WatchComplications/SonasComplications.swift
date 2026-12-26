@@ -30,8 +30,12 @@ struct ComplicationEntry: TimelineEntry {
         !isStale && event == nil
     }
 
+    /// The weather reading while it is under `weatherStaleAfter` old, judged by its own fetch time: the
+    /// calendar and the weather refresh separately, so the snapshot's `updatedAt` can be newer or older.
     var weather: WatchSnapshot.Weather? {
-        guard let snapshot, age(snapshot) <= ComplicationTimeline.weatherStaleAfter else { return nil }
+        guard let snapshot, let fetchedAt = snapshot.weatherUpdatedAt,
+              date.timeIntervalSince(fetchedAt) <= ComplicationTimeline.weatherStaleAfter
+        else { return nil }
         return snapshot.weather
     }
 
