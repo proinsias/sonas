@@ -23,6 +23,13 @@ enum MenuBarSummary {
         savedAt.compactMap(\.self).max()
     }
 
+    /// When the oldest of the data the popover fetches (events and weather) was saved, ignoring what was never
+    /// saved. Nil when neither was. The refresh decision uses this rather than `lastUpdated`: the family list
+    /// saves on every location update, and its newer time used to hide hour-old weather and events.
+    static func oldestFetchedData(eventsSavedAt: Date?, weatherFetchedAt: Date?) -> Date? {
+        [eventsSavedAt, weatherFetchedAt].compactMap(\.self).min()
+    }
+
     /// Whether the cache is old enough, or empty, that opening the popover should fetch.
     static func needsRefresh(lastUpdated: Date?, now: Date) -> Bool {
         guard let lastUpdated else { return true }

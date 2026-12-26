@@ -77,6 +77,28 @@ struct MenuBarSummaryTests {
         #expect(MenuBarSummary.lastUpdated([nil, nil, nil]) == nil)
     }
 
+    @Test
+    func `given a fresh family save when deciding to fetch then the older weather and events decide`() {
+        let familySaved = Self.now.addingTimeInterval(-10)
+        let eventsSaved = Self.now.addingTimeInterval(-3600)
+        let weatherFetched = Self.now.addingTimeInterval(-1800)
+
+        let lastUpdated = MenuBarSummary.lastUpdated([familySaved, eventsSaved, weatherFetched])
+        let fetched = MenuBarSummary.oldestFetchedData(eventsSavedAt: eventsSaved, weatherFetchedAt: weatherFetched)
+
+        #expect(lastUpdated == familySaved)
+        #expect(fetched == eventsSaved)
+        #expect(MenuBarSummary.needsRefresh(lastUpdated: fetched, now: Self.now))
+    }
+
+    @Test
+    func `given weather was never saved when deciding to fetch then the events time decides`() {
+        let eventsSaved = Self.now.addingTimeInterval(-30)
+
+        #expect(MenuBarSummary.oldestFetchedData(eventsSavedAt: eventsSaved, weatherFetchedAt: nil) == eventsSaved)
+        #expect(MenuBarSummary.oldestFetchedData(eventsSavedAt: nil, weatherFetchedAt: nil) == nil)
+    }
+
     @Test(arguments: [
         (nil as TimeInterval?, true), (30.0, false), (120.0, false), (121.0, true), (3600.0, true)
     ])
