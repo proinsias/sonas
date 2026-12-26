@@ -1,5 +1,8 @@
 @preconcurrency import CoreLocation
 import Foundation
+#if os(iOS)
+    import UIKit
+#endif
 
 // MARK: - LocationServiceProtocol (T026)
 
@@ -87,7 +90,8 @@ final class LocationService: NSObject, LocationServiceProtocol {
     /// because creating the container would trap.
     private let cloudKitEnabled: Bool
 
-    /// False on Apple TV, which has no location services: it only reads the family's locations.
+    /// False on devices that only read the family's locations: everything but an iPhone (see
+    /// `deviceReportsLocation`).
     private let reportsOwnLocation: Bool
 
     var unavailableReason: LocationServiceError? {
@@ -95,7 +99,7 @@ final class LocationService: NSObject, LocationServiceProtocol {
     }
 
     /// - Parameters:
-    ///   - reportsOwnLocation: Whether this device publishes its own location. Defaults to true except on Apple TV.
+    ///   - reportsOwnLocation: Whether this device publishes its own location. Defaults to true on an iPhone only.
     ///   - store: Where locations are kept. Defaults to the private CloudKit database.
     ///   - geocode: Names a coordinate. Defaults to `CLGeocoder`.
     init(
@@ -266,11 +270,16 @@ final class LocationService: NSObject, LocationServiceProtocol {
 
     // MARK: - Geocoding
 
+    /// Whether this device publishes its own location: only an iPhone, the device a person carries.
+    ///
+    /// Every device on one Apple ID writes the same record, last writer wins. An iPad, Mac or Apple TV left on as
+    /// a dashboard would publish where it stands (often "Home") over where the person's iPhone is, so they only
+    /// read. Apple TV has no location services anyway.
     static var deviceReportsLocation: Bool {
-        #if os(tvOS)
-            false
+        #if os(iOS)
+            UIDevice.current.userInterfaceIdiom == .phone
         #else
-            true
+            false
         #endif
     }
 

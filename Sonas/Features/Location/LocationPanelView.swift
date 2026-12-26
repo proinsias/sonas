@@ -69,10 +69,19 @@ struct LocationPanelView: View {
         EmptyStateView(
             "No Locations Yet",
             systemImage: Icon.locationUnavailable,
-            message: "Shows devices signed in to your Apple ID. Allow Sonas to use your location in the system "
-                + "Settings app, under Privacy & Security."
+            message: Self.emptyMessage(reportsOwnLocation: LocationService.deviceReportsLocation)
         )
         .accessibilityElement(children: .combine)
+    }
+
+    /// Only an iPhone shares its location, so other devices point to it rather than to their own settings.
+    static func emptyMessage(reportsOwnLocation: Bool) -> String {
+        if reportsOwnLocation {
+            return "Shows devices signed in to your Apple ID. Allow Sonas to use your location in the system "
+                + "Settings app, under Privacy & Security."
+        }
+        return "Shows the location your iPhone shares from Sonas. Open Sonas on your iPhone and allow it to use "
+            + "your location."
     }
 }
 
