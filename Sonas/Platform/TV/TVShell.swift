@@ -1,5 +1,8 @@
 import Foundation
 import SwiftUI
+#if os(tvOS)
+    import TVServices
+#endif
 
 // MARK: - TVShell (T016, T019)
 
@@ -11,6 +14,11 @@ final class TVShell {
     private(set) var calendarNeedsAuth = false
     private(set) var calendarLastUpdated: Date?
     private(set) var calendarFetchFailed = false
+
+    /// The App Group the Top Shelf extension reads its snapshot and photo from.
+    private static let topShelfAppGroup = "group.com.sonas.topshelf"
+    /// The photo last saved for the Top Shelf, so an unchanged photo isn't exported and written again.
+    @ObservationIgnored private var topShelfPhotoID: String?
 
     private let calendarService: TVCalendarServiceProtocol
     let nowPlayingVM: NowPlayingViewModel
@@ -144,42 +152,59 @@ final class TVShell {
         await nowPlayingVM.refresh()
     }
 
+    /// Publishes the first photo and the next event for the Top Shelf extension, then tells tvOS to reload it.
     func writeTopShelfSnapshot() {
         #if os(tvOS)
             let photo = photoVM.photos.first
             let nextEvent = calendarEvents.first { $0.startDate > .now }
 
             Task {
+                // A photo that can't be saved leaves it out of the snapshot; the next event is still written.
+                let photoURL = await self.saveTopShelfPhoto(photo)
+                let snapshot = TVTopShelfSnapshot(
+                    photoFileURL: photoURL,
+                    nextEventTitle: nextEvent?.title,
+                    nextEventStart: nextEvent?.startDate,
+                    updatedAt: .now
+                )
                 do {
-                    var photoURL: URL?
-                    if let photo {
-                        let data = try await self.photoVM.loadFullImage(for: photo)
-                        if let containerURL = FileManager.default.containerURL(
-                            forSecurityApplicationGroupIdentifier: "group.com.sonas.topshelf"
-                        ) {
-                            let targetURL = containerURL.appendingPathComponent("topshelf_photo.jpg")
-                            try data.write(to: targetURL)
-                            photoURL = targetURL
-                        }
-                    }
-
-                    let snapshot = TVTopShelfSnapshot(
-                        photoFileURL: photoURL,
-                        nextEventTitle: nextEvent?.title,
-                        nextEventStart: nextEvent?.startDate,
-                        updatedAt: .now
-                    )
-
-                    let encoder = JSONEncoder()
-                    let snapshotData = try encoder.encode(snapshot)
-                    let userDefaults = UserDefaults(suiteName: "group.com.sonas.topshelf")
+                    let snapshotData = try JSONEncoder().encode(snapshot)
+                    let userDefaults = UserDefaults(suiteName: Self.topShelfAppGroup)
                     userDefaults?.set(snapshotData, forKey: "TopShelfSnapshot")
+                    // Without this tvOS reloads the Top Shelf only on its own schedule, which can leave an event
+                    // that has already ended on the Home screen.
+                    TVTopShelfContentProvider.topShelfContentDidChange()
                 } catch {
-                    SonasLogger.app.error("Failed to write Top Shelf snapshot: \(error.localizedDescription)")
+                    SonasLogger.error(SonasLogger.app, "Failed to write Top Shelf snapshot", error: error)
                 }
             }
         #endif
     }
+
+    #if os(tvOS)
+        /// Saves `photo` where the Top Shelf extension can read it.
+        /// - Returns: The file's URL, or nil when there is no photo or it couldn't be saved (logged).
+        private func saveTopShelfPhoto(_ photo: Photo?) async -> URL? {
+            guard let photo, let containerURL = FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: Self.topShelfAppGroup
+            ) else { return nil }
+            let targetURL = containerURL.appendingPathComponent("topshelf_photo.jpg")
+            // The snapshot is written every few minutes and the photo rarely changes: skip exporting and
+            // rewriting several megabytes of the same photo each time.
+            let isSaved = FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false))
+            if photo.id == topShelfPhotoID, isSaved { return targetURL }
+            do {
+                let data = try await photoVM.loadFullImage(for: photo)
+                // Atomic: the extension may read the file while it is being replaced.
+                try data.write(to: targetURL, options: .atomic)
+                topShelfPhotoID = photo.id
+                return targetURL
+            } catch {
+                SonasLogger.error(SonasLogger.photos, "Failed to save the Top Shelf photo", error: error)
+                return nil
+            }
+        }
+    #endif
 }
 
 // MARK: - TVShellView
