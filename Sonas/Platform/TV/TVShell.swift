@@ -1,4 +1,3 @@
-import CoreLocation
 import Foundation
 import SwiftUI
 
@@ -37,14 +36,10 @@ final class TVShell {
     }
 
     static func makeDefault() -> TVShell {
-        let useMockWeather = ProcessInfo.processInfo.environment["USE_MOCK_WEATHER"] == "1"
         let useMockCalendar = ProcessInfo.processInfo.environment["USE_MOCK_CALENDAR"] == "1"
         let useMockLocation = ProcessInfo.processInfo.environment["USE_MOCK_LOCATION"] == "1"
-
-        if useMockWeather || useMockLocation, AppConfiguration.shared.homeLocation == nil {
-            AppConfiguration.shared.homeLocation = CLLocationCoordinate2D(latitude: 37.3346, longitude: -122.0090)
-            AppConfiguration.shared.homeLocationName = "Cupertino, CA"
-        }
+        // No stand-in home place is saved for mock runs: mock weather uses WeatherViewModel's `fallbackHome`,
+        // and a made-up place saved here would be published to the family's devices by the next non-mock run.
 
         let calService: TVCalendarServiceProtocol = useMockCalendar
             ? TVCalendarServiceMock()
