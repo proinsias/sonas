@@ -83,6 +83,14 @@ final class LocationService: NSObject, LocationServiceProtocol {
     private var lastPublishedName: String?
     /// The CloudKit subscription is saved on the server, so one successful save per launch is enough.
     private var hasSubscribed = false
+    /// Republishes a device that has not moved, from startPublishing() until stopPublishing().
+    private var heartbeatTask: Task<Void, Never>?
+    /// The last reverse geocode that found a name, reused for publishes near it.
+    private var lastGeocode: GeocodedPlace?
+    /// True while a publish is writing; a publish arriving meanwhile waits in `pendingPublish`.
+    private var isPublishing = false
+    /// The newest location that arrived while a publish was writing, and whether any of those was forced.
+    private var pendingPublish: (location: CLLocation, force: Bool)?
 
     // MARK: Init
 
@@ -135,7 +143,10 @@ final class LocationService: NSObject, LocationServiceProtocol {
             return
         }
         SonasLogger.location.info("LocationService: startPublishing")
-        if reportsOwnLocation { startLocationUpdates() }
+        if reportsOwnLocation {
+            startLocationUpdates()
+            startHeartbeat()
+        }
         listenForRemoteChanges()
         await subscribe()
         _ = try? await refresh()
@@ -186,6 +197,8 @@ final class LocationService: NSObject, LocationServiceProtocol {
         locationManager.stopUpdatingLocation()
         remoteChangeTask?.cancel()
         remoteChangeTask = nil
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
         continuation?.finish()
         SonasLogger.location.info("LocationService: stopped")
     }
@@ -228,36 +241,6 @@ final class LocationService: NSObject, LocationServiceProtocol {
         }
     }
 
-    // MARK: - Location throttle
-
-    private func shouldPublish(newLocation: CLLocation) -> Bool {
-        if let last = lastPublishedLocation,
-           newLocation.distance(from: last) < Constants.minDistance,
-           Date.now.timeIntervalSince(lastPublishDate) < Constants.maxInterval {
-            return false
-        }
-        return true
-    }
-
-    /// Writes this device's location. `force` skips the movement throttle.
-    func publish(location: CLLocation, force: Bool = false) async {
-        guard cloudKitEnabled, force || shouldPublish(newLocation: location) else { return }
-        let geocoded = await geocode(location)
-        let placeName = PlaceNamer.name(at: location.coordinate, home: config.homeLocation, geocoded: geocoded)
-        let snapshot = LocationSnapshot(coordinate: location.coordinate, placeName: placeName, recordedAt: .now)
-        let name = config.sharedDisplayName
-        do {
-            let memberID = try await store.publish(name: name, location: snapshot)
-            lastPublishedLocation = location
-            lastPublishDate = .now
-            lastPublishedName = name
-            SonasLogger.locationUpdate(memberID: memberID, placeName: placeName)
-            _ = try? await refresh()
-        } catch {
-            SonasLogger.error(SonasLogger.location, "LocationService: publish failed", error: error)
-        }
-    }
-
     /// Whether opening the panel should publish this device's location even though it has not moved: when
     /// its shared name changed, or nothing has gone out for `announceInterval`.
     ///
@@ -291,6 +274,89 @@ final class LocationService: NSObject, LocationServiceProtocol {
             name: placemark.name,
             locality: placemark.locality
         )
+    }
+}
+
+// MARK: - Publishing
+
+extension LocationService {
+    /// Writes this device's location. `force` skips the movement throttle.
+    ///
+    /// A publish that arrives while another is writing becomes the one pending location (the newest wins, and it
+    /// stays forced if any of them was), written when the current write ends. Writes therefore go out in order,
+    /// and a fast walk does not stack up lookups and saves.
+    func publish(location: CLLocation, force: Bool = false) async {
+        guard cloudKitEnabled else { return }
+        guard !isPublishing else {
+            pendingPublish = (location, force || (pendingPublish?.force ?? false))
+            return
+        }
+        isPublishing = true
+        defer { isPublishing = false }
+        var next: (location: CLLocation, force: Bool)? = (location, force)
+        while let current = next {
+            if current.force || shouldPublish(newLocation: current.location) {
+                await write(current.location)
+            }
+            next = pendingPublish
+            pendingPublish = nil
+        }
+    }
+
+    private func shouldPublish(newLocation: CLLocation) -> Bool {
+        if let last = lastPublishedLocation,
+           newLocation.distance(from: last) < Constants.minDistance,
+           Date.now.timeIntervalSince(lastPublishDate) < Constants.maxInterval {
+            return false
+        }
+        return true
+    }
+
+    private func write(_ location: CLLocation) async {
+        let placeName = await placeName(for: location)
+        let snapshot = LocationSnapshot(coordinate: location.coordinate, placeName: placeName, recordedAt: .now)
+        let name = config.sharedDisplayName
+        do {
+            let memberID = try await store.publish(name: name, location: snapshot)
+            lastPublishedLocation = location
+            lastPublishDate = .now
+            lastPublishedName = name
+            SonasLogger.locationUpdate(memberID: memberID, placeName: placeName)
+            _ = try? await refresh()
+        } catch {
+            SonasLogger.error(SonasLogger.location, "LocationService: publish failed", error: error)
+        }
+    }
+
+    /// Reuses the last name near where it was found, so a still device or a walk does not geocode on every
+    /// publish, and keeps it when a lookup fails nearby instead of replacing a good name with "Unknown".
+    private func placeName(for location: CLLocation) async -> String {
+        let now = Date.now
+        var geocoded = LocationPublishPolicy.reusableName(lastGeocode, for: location, now: now)
+        if geocoded == nil {
+            if let found = await geocode(location), !found.isEmpty {
+                lastGeocode = GeocodedPlace(location: location, name: found, date: now)
+                geocoded = found
+            } else {
+                geocoded = LocationPublishPolicy.fallbackName(lastGeocode, for: location)
+            }
+        }
+        return PlaceNamer.name(at: location.coordinate, home: config.homeLocation, geocoded: geocoded)
+    }
+
+    /// Core Location sends a still device nothing (`distanceFilter`), so without this its location would read as
+    /// stale on other screens after five minutes although it is right there and sharing.
+    private func startHeartbeat() {
+        heartbeatTask?.cancel()
+        heartbeatTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Constants.maxInterval))
+                guard !Task.isCancelled, let self else { return }
+                guard LocationPublishPolicy.shouldHeartbeat(lastPublish: lastPublishDate, now: .now),
+                      let location = currentLocation else { continue }
+                await publish(location: location, force: true)
+            }
+        }
     }
 }
 
