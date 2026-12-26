@@ -30,22 +30,15 @@ extension LocationServiceProtocol {
 
 // MARK: - LocationServiceError
 
+/// Why the location service cannot run. A failed lookup or subscription is only logged, and a refused location
+/// permission leaves the panel empty, so this has one case.
 enum LocationServiceError: LocalizedError {
-    case permissionDenied
     case cloudKitUnavailable
-    case geocodingFailed(Error)
-    case subscriptionSetupFailed(Error)
 
     var errorDescription: String? {
         switch self {
-        case .permissionDenied:
-            "Location permission is required to show family members on the map."
         case .cloudKitUnavailable:
             "iCloud is unavailable. Family locations cannot be synced."
-        case let .geocodingFailed(err):
-            "Could not determine place name: \(err.localizedDescription)"
-        case let .subscriptionSetupFailed(err):
-            "Could not subscribe to location updates: \(err.localizedDescription)"
         }
     }
 }

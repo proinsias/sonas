@@ -13,7 +13,6 @@ protocol PhotoServiceProtocol: AnyObject, Sendable {
     func fetchRecentPhotos(limit: Int) async throws -> [Photo]
     func loadThumbnail(for photo: Photo, size: CGSize) async throws -> Data
     func loadFullImage(for photo: Photo) async throws -> Data
-    func selectSharedAlbum() async throws -> String // Returns album display name
     var selectedAlbumName: String? { get }
 }
 
@@ -168,12 +167,6 @@ final class PhotoService: NSObject, PhotoServiceProtocol, PHPhotoLibraryChangeOb
         } onCancel: {
             request.cancel()
         }
-    }
-
-    func selectSharedAlbum() async throws -> String {
-        // Album picker presented from SettingsView via PHPickerViewController
-        // Returns album name after user selection; actual UI in SettingsView T092
-        AppConfiguration.shared.selectedAlbumName ?? ""
     }
 
     // MARK: - PHPhotoLibraryChangeObserver
