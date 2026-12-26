@@ -169,6 +169,9 @@ struct TVLocationPanel: View {
         TVTile(title: "Family", icon: Icon.location, tint: AppSection.location.tint) {
             if vm.isLoading, vm.members.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if vm.members.isEmpty, let error = vm.error {
+                // "iCloud Unavailable" or "Location Unavailable": sharing from the iPhone wouldn't help.
+                TVPlaceholder(icon: Icon.locationUnavailable, message: error.title)
             } else if vm.members.isEmpty {
                 TVPlaceholder(icon: Icon.locationUnavailable, message: "Share location from the Sonas iPhone app")
             } else {
@@ -200,6 +203,16 @@ struct TVLocationPanel: View {
 struct TVNowPlayingPanel: View {
     let track: NowPlayingTrack?
     let isConnected: Bool
+    let error: PanelError?
+
+    /// What the tile (and the Now Playing screen) says when there is no track to show.
+    static func statusText(isConnected: Bool, error: PanelError?) -> String {
+        guard isConnected else { return "Connect Spotify in Sonas on your iPhone" }
+        guard let error else { return "Nothing playing" }
+        // A revoked grant is the only Now Playing error that retrying can't fix, and the Apple TV can't sign in
+        // to Spotify itself, so it points at the iPhone.
+        return error.isRetryable ? error.title : "Reconnect Spotify in Sonas on your iPhone"
+    }
 
     var body: some View {
         HStack(spacing: Layout.spacingM) {
@@ -216,7 +229,7 @@ struct TVNowPlayingPanel: View {
                         .lineLimit(1)
                 }
             } else {
-                Text(isConnected ? "Nothing playing" : "Connect Spotify in Sonas on your iPhone")
+                Text(Self.statusText(isConnected: isConnected, error: error))
                     .font(.rowDetail)
                     .foregroundStyle(Color.secondaryLabel)
             }
@@ -228,7 +241,7 @@ struct TVNowPlayingPanel: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             track.map { "Now playing: \($0.title) by \($0.artistName)" }
-                ?? (isConnected ? "Nothing playing" : "Spotify not connected")
+                ?? Self.statusText(isConnected: isConnected, error: error)
         )
     }
 

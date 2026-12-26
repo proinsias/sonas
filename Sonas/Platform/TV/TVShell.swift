@@ -272,7 +272,11 @@ struct TVShellView: View {
 
             HStack(spacing: Layout.gridSpacing) {
                 tile(.nowPlaying, id: "NowPlayingPanel") {
-                    TVNowPlayingPanel(track: shell.nowPlayingVM.track, isConnected: shell.nowPlayingVM.isConnected)
+                    TVNowPlayingPanel(
+                        track: shell.nowPlayingVM.track,
+                        isConnected: shell.nowPlayingVM.isConnected,
+                        error: shell.nowPlayingVM.error
+                    )
                 }
                 preferenceChips
             }

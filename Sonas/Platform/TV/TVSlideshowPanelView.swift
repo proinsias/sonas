@@ -41,6 +41,9 @@ struct TVSlideshowPanelView: View {
                 .clipped()
         } else if vm.isLoading {
             ProgressView()
+        } else if let error = vm.error {
+            // Photos access denied or the album gone: choosing an album or "no photos" would mislead.
+            TVPlaceholder(icon: Icon.error, message: error.title)
         } else {
             TVPlaceholder(
                 icon: Icon.photos,

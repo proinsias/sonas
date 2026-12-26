@@ -12,6 +12,19 @@ struct TVLocationDetailView: View {
     }
 
     var body: some View {
+        if vm.members.isEmpty, !vm.isLoading {
+            // An empty map and list said nothing; this says why, as the home tile does.
+            ContentUnavailableView(
+                vm.error?.title ?? "No One Sharing Yet",
+                systemImage: Icon.locationUnavailable,
+                description: Text(vm.error?.message ?? "Share location from the Sonas iPhone app.")
+            )
+        } else {
+            membersMap
+        }
+    }
+
+    private var membersMap: some View {
         HStack(spacing: 0) {
             Map(position: $position) {
                 ForEach(membersWithLocation) { member in
@@ -100,8 +113,9 @@ struct TVPhotoDetailView: View {
     /// No album chosen yet (or it's empty): the first thing to do is pick one.
     private var emptyState: some View {
         ContentUnavailableView {
+            // A permission or album error says what went wrong rather than "no photos".
             Label(
-                vm.selectedAlbumName == nil ? "Choose a photo album" : "This album has no photos",
+                vm.error?.title ?? (vm.selectedAlbumName == nil ? "Choose a photo album" : "This album has no photos"),
                 systemImage: Icon.photos
             )
         } description: {
@@ -207,6 +221,8 @@ struct TVPhotoDetailView: View {
 
 struct TVNowPlayingDetailView: View {
     let track: NowPlayingTrack?
+    let isConnected: Bool
+    let error: PanelError?
     let jamLink: URL?
 
     var body: some View {
@@ -241,7 +257,10 @@ struct TVNowPlayingDetailView: View {
                     .font(.title2)
                     .foregroundStyle(Color.secondaryLabel)
             } else {
-                ContentUnavailableView("Nothing Playing", systemImage: "music.note.slash")
+                ContentUnavailableView(
+                    TVNowPlayingPanel.statusText(isConnected: isConnected, error: error),
+                    systemImage: "music.note.slash"
+                )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
