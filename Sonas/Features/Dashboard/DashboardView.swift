@@ -34,11 +34,6 @@ struct DashboardView: View {
         #endif
     }
 
-    private static let gridSpacing: CGFloat = 24
-
-    /// Width of the wide layout's content, measured so the column plan can follow it.
-    @State private var contentWidth: CGFloat = 800
-
     /// True when `SonasShell`'s split view hosts this dashboard (iPad / Mac). `SonasRootView` decides
     /// that (`RootLayout`); otherwise the dashboard roots the phone NavigationStack.
     private var isHostedByShell: Bool {
@@ -123,36 +118,27 @@ struct DashboardView: View {
     /// The hero across the top, then the cards in the columns `DashboardGridPlan` picks for the
     /// current width.
     private var wideLayout: some View {
-        // The scroll view's content can hug its own width, so the column's width is read here.
-        GeometryReader { proxy in
-            RefreshableScrollView {
-                await refreshAll()
-            } content: {
-                VStack(spacing: Self.gridSpacing) {
-                    HomeHeroView(weatherVM: weatherVM)
-                    HStack(alignment: .top, spacing: Self.gridSpacing) {
-                        ForEach(gridColumns.indices, id: \.self) { index in
-                            VStack(spacing: Self.gridSpacing) {
-                                ForEach(gridColumns[index], id: \.self) { panel in
-                                    widePanel(panel)
-                                        .environment(\.panelResizeKey, "dashboard.\(panel)")
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .top)
-                        }
+        RefreshableScrollView {
+            await refreshAll()
+        } content: {
+            VStack(spacing: Layout.gridSpacing) {
+                HomeHeroView(weatherVM: weatherVM)
+                // One flat list, so a card that changes column on a rotation or a window resize keeps its
+                // identity (and its running `.task`); the layout picks the columns from the width it is given.
+                DashboardColumnsLayout(spacing: Layout.gridSpacing) {
+                    ForEach(Self.widePanels, id: \.self) { panel in
+                        widePanel(panel)
+                            .environment(\.panelResizeKey, "dashboard.\(panel)")
+                            .dashboardPanel(panel)
                     }
                 }
-                .padding(16)
             }
-            .onChange(of: proxy.size.width, initial: true) { _, width in
-                contentWidth = width
-            }
+            .padding(16)
         }
     }
 
-    private var gridColumns: [[DashboardPanel]] {
-        DashboardGridPlan.columns(forWidth: contentWidth)
-    }
+    /// Every card, in the one-column (glance) order. The order is fixed so each card keeps its identity.
+    private static let widePanels = DashboardGridPlan.columns(forWidth: 0).flatMap(\.self)
 
     // MARK: - Landscape phone
 
@@ -292,7 +278,11 @@ private extension DashboardView {
         switch panel {
         case .events: EventsPanelView(viewModel: viewModel.eventsVM).accessibilityIdentifier("EventsPanel")
         case .family: LocationPanelView(viewModel: viewModel.locationVM).accessibilityIdentifier("LocationPanel")
-        case .weather: WeatherPanelView(viewModel: weatherVM).accessibilityIdentifier("WeatherPanel")
+        case .weather:
+            // The hero above the grid already shows the current temperature and condition, as on the phone.
+            WeatherPanelView(viewModel: weatherVM)
+                .environment(\.heroShowsCurrentConditions, true)
+                .accessibilityIdentifier("WeatherPanel")
         case .photos: PhotoGalleryView(viewModel: photoVM).accessibilityIdentifier("PhotosPanel")
         case .tasks: TasksPanelView(viewModel: tasksVM).accessibilityIdentifier("TasksPanel")
         case .nowPlaying: NowPlayingPanelView(viewModel: nowPlayingVM).accessibilityIdentifier("NowPlayingPanel")

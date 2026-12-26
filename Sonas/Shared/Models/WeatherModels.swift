@@ -80,18 +80,20 @@ enum MoonPhase: String, CaseIterable, Equatable {
         }
     }
 
-    /// Initialise from a WeatherKit moon phase fractional value (0.0–1.0).
+    /// The phase at `fraction` of the lunar cycle: 0 is new, 0.5 full, and 1 new again. The app maps WeatherKit's
+    /// own phase (`WeatherService`); this is for sources that give a fraction.
+    ///
+    /// Each phase covers the eighth of the cycle centred on it, so the new moon runs from 0.9375 round to 0.0625.
+    /// The old switch ended in `default: waningCrescent`, which put the last sixteenth (0.9375 to 1) there too.
     init(fraction: Double) {
-        switch fraction {
-        case 0 ..< 0.0625: self = .newMoon
-        case 0.0625 ..< 0.1875: self = .waxingCrescent
-        case 0.1875 ..< 0.3125: self = .firstQuarter
-        case 0.3125 ..< 0.4375: self = .waxingGibbous
-        case 0.4375 ..< 0.5625: self = .fullMoon
-        case 0.5625 ..< 0.6875: self = .waningGibbous
-        case 0.6875 ..< 0.8125: self = .lastQuarter
-        default: self = .waningCrescent
+        guard fraction.isFinite else {
+            self = .newMoon
+            return
         }
+        let cycle = fraction - fraction.rounded(.down) // wrapped into 0 ..< 1
+        // Shifting by half an eighth makes each phase's eighth start at a whole number.
+        let eighth = Int(((cycle + 0.0625) * 8).rounded(.down)) % Self.allCases.count
+        self = Self.allCases[eighth]
     }
 }
 

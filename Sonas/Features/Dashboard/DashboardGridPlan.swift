@@ -42,4 +42,31 @@ enum DashboardGridPlan {
             [[.events, .family, .weather, .tasks, .photos, .nowPlaying]]
         }
     }
+
+    /// Width of each column at `width`, with `spacing` between the columns.
+    static func columnWidth(forWidth width: CGFloat, spacing: CGFloat) -> CGFloat {
+        let count = CGFloat(columnCount(forWidth: width))
+        return max(0, (width - spacing * (count - 1)) / count)
+    }
+
+    /// Each card's frame at `width`, from its height at `columnWidth(forWidth:spacing:)`. Each column stacks its
+    /// cards top to bottom in plan order with `spacing` between them; a card missing from `heights` gets no frame.
+    static func frames(
+        forWidth width: CGFloat,
+        spacing: CGFloat,
+        heights: [DashboardPanel: CGFloat]
+    ) -> [DashboardPanel: CGRect] {
+        let cardWidth = columnWidth(forWidth: width, spacing: spacing)
+        var frames: [DashboardPanel: CGRect] = [:]
+        for (index, column) in columns(forWidth: width).enumerated() {
+            let x = CGFloat(index) * (cardWidth + spacing)
+            var y: CGFloat = 0
+            for panel in column {
+                guard let height = heights[panel] else { continue }
+                frames[panel] = CGRect(x: x, y: y, width: cardWidth, height: height)
+                y += height + spacing
+            }
+        }
+        return frames
+    }
 }

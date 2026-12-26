@@ -18,7 +18,7 @@ enum Layout {
         static let panelCornerRadius: CGFloat = 28
         /// Gap between tiles in the TV grid; large enough that a focused (scaled) card never overlaps its neighbour.
         static let gridSpacing: CGFloat = 40
-        /// Apple's TV safe area: 90 pt top/bottom, 60 pt leading/trailing.
+        /// Apple's TV safe area: 60 pt top/bottom, 80 pt leading/trailing.
         static let screenInsets = EdgeInsets(top: 60, leading: 80, bottom: 60, trailing: 80)
     #else
         static let spacingXS: CGFloat = 4

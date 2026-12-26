@@ -3,7 +3,9 @@ import SwiftUI
 // MARK: - Dynamic Type Scale Definitions
 
 // All text styles use system font to respect user's Dynamic Type preferences.
-// Custom sizes are clamped so layout remains legible at all accessibility sizes.
+// Custom sizes (`displayNumeral(size:)`) grow with Dynamic Type only when the caller scales them with
+// `@ScaledMetric`, and nothing clamps them: a layout that must stay bounded at accessibility sizes has to
+// handle that itself.
 
 extension Font {
     // MARK: Panel titles
