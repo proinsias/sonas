@@ -115,7 +115,7 @@ struct PanelRestartTests {
     @Test
     func `given location started twice then the first stream is torn down`() async throws {
         let service = StreamCountingLocationService()
-        let vm = LocationViewModel(service: service)
+        let vm = LocationViewModel(service: service, cache: CacheService(container: nil))
 
         await vm.start()
         await vm.start()

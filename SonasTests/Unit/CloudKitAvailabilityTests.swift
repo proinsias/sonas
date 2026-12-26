@@ -27,7 +27,10 @@ struct CloudKitAvailabilityTests {
 
     @Test
     func `given CloudKit disabled when family panel starts then error state without crashing`() async {
-        let vm = LocationViewModel(service: LocationService(cloudKitEnabled: false))
+        let vm = LocationViewModel(
+            service: LocationService(cloudKitEnabled: false),
+            cache: CacheService(container: nil)
+        )
 
         await vm.start()
 
@@ -38,7 +41,10 @@ struct CloudKitAvailabilityTests {
 
     @Test
     func `given CloudKit disabled when the panel refreshes then it keeps the iCloud unavailable state`() async {
-        let vm = LocationViewModel(service: LocationService(cloudKitEnabled: false))
+        let vm = LocationViewModel(
+            service: LocationService(cloudKitEnabled: false),
+            cache: CacheService(container: nil)
+        )
         await vm.start()
 
         await vm.refresh()

@@ -19,7 +19,9 @@ struct DashboardIntegrationTests {
 
         let vm = DashboardViewModel(
             locationService: LocationServiceMock(),
-            calendarService: CalendarServiceMock()
+            calendarService: CalendarServiceMock(),
+            // The test's own cache: the view models save there, and the app's real cache must stay untouched.
+            cache: CacheService(container: nil)
         )
 
         await vm.locationVM.start()
@@ -42,7 +44,9 @@ struct DashboardIntegrationTests {
     func `given member with nil location when dashboard loads then location_unavailable_indicator_shown`() async {
         let vm = DashboardViewModel(
             locationService: LocationServiceMock(),
-            calendarService: CalendarServiceMock()
+            calendarService: CalendarServiceMock(),
+            // The test's own cache: the view models save there, and the app's real cache must stay untouched.
+            cache: CacheService(container: nil)
         )
 
         await vm.locationVM.start()
@@ -107,10 +111,13 @@ struct DashboardIntegrationTests {
             func disconnectTodoist() async {}
         }
 
-        let tasksVM = TasksViewModel(service: FailingTaskService())
-        let eventsVM = EventsViewModel(service: CalendarServiceMock())
+        // No cache to fall back on: a failing fetch must still end the loading state. The app's real cache
+        // used to supply tasks here.
+        let tasksVM = TasksViewModel(service: FailingTaskService(), cache: CacheService(container: nil))
+        let eventsVM = EventsViewModel(service: CalendarServiceMock(), cache: CacheService(container: nil))
 
         await tasksVM.start()
+        tasksVM.stop()
         await eventsVM.load()
 
         #expect(tasksVM.isLoading == false, "Tasks VM must finish loading even when network fails")
@@ -132,7 +139,7 @@ struct DashboardIntegrationTests {
             func disconnectGoogleAccount() async {}
         }
 
-        let vm = EventsViewModel(service: EmptyCalendarMock())
+        let vm = EventsViewModel(service: EmptyCalendarMock(), cache: CacheService(container: nil))
         await vm.load()
 
         #expect(vm.events.isEmpty, "Events array must be empty for empty calendar mock")

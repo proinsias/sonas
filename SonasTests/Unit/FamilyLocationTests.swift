@@ -347,7 +347,11 @@ struct FamilyArrivalTests {
         let store = InMemoryFamilyRecordStore(others: [member("member-bob", "Bob", place: "Cork")])
         let service = makeService(store: store)
         let log = ArrivalLog()
-        let viewModel = LocationViewModel(service: service) { name, place in await log.add(name, place) }
+        let viewModel = LocationViewModel(
+            service: service,
+            onArrival: { name, place in await log.add(name, place) },
+            cache: CacheService(container: nil)
+        )
 
         await viewModel.start()
         try await Task.sleep(for: .milliseconds(100))
