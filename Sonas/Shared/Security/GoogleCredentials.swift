@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // MARK: - GoogleCredentialStore
@@ -23,11 +24,48 @@ enum GoogleCredentialStore {
         refreshToken != nil
     }
 
-    /// Stores (or, with `nil`, removes) the refresh token. Skips the write when unchanged so the
-    /// keychain isn't rewritten — and re-synced — on every calendar refresh.
-    static func save(refreshToken newValue: String?) {
-        guard newValue != refreshToken else { return }
-        SharedKeychain.save(newValue, service: service)
+    /// This device's own record (not synced) of the token it last published, as a SHA-256 fingerprint.
+    static let publishedFingerprintKey = "sonas.google.publishedRefreshTokenFingerprint"
+
+    /// Publishes this device's refresh token for the Apple TV, when it should take over the shared item.
+    ///
+    /// Each iPhone or Mac signed in to Google has a refresh token of its own, and the shared item holds one.
+    /// Writing it at every calendar refresh made two signed-in devices overwrite each other every few minutes,
+    /// each write re-synced through iCloud Keychain, and the TV used whichever arrived last (another account's,
+    /// if they differ). So a device writes only when its token is new since it last published (it has just
+    /// connected, or Google issued another) or when nothing is published (another device disconnected): the
+    /// device that connected last serves the TV.
+    static func publish(refreshToken token: String, defaults: UserDefaults = .standard) {
+        let ownFingerprint = Self.fingerprint(of: token)
+        let lastPublished = defaults.string(forKey: publishedFingerprintKey)
+        guard shouldPublish(
+            fingerprint: ownFingerprint, lastPublished: lastPublished, sharedTokenPresent: hasRefreshToken
+        ) else { return }
+        if refreshToken != token {
+            SharedKeychain.save(token, service: service)
+        }
+        defaults.set(ownFingerprint, forKey: publishedFingerprintKey)
+    }
+
+    /// Removes the shared token (signing out of Google), so no device or TV keeps using it.
+    static func withdraw(defaults: UserDefaults = .standard) {
+        SharedKeychain.save(nil, service: service)
+        defaults.removeObject(forKey: publishedFingerprintKey)
+    }
+
+    /// Whether this device should write its token: it changed since this device last published it, or the
+    /// shared item is empty. `sharedTokenPresent` reads the keychain, so it is only evaluated when needed.
+    static func shouldPublish(
+        fingerprint: String,
+        lastPublished: String?,
+        sharedTokenPresent: @autoclosure () -> Bool
+    ) -> Bool {
+        fingerprint != lastPublished || !sharedTokenPresent()
+    }
+
+    /// A one-way fingerprint, so this device can recognise its own token without keeping a second copy of it.
+    static func fingerprint(of token: String) -> String {
+        SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }
 

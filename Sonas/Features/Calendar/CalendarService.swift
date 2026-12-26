@@ -279,7 +279,7 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
                 }
             }
             GIDSignIn.sharedInstance.signOut()
-            GoogleCredentialStore.save(refreshToken: nil)
+            GoogleCredentialStore.withdraw()
             isGoogleConnected = false
             needsGoogleReconnect = false
             SonasLogger.calendar.info("CalendarService: Google account disconnected")
@@ -334,7 +334,7 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             do {
                 let refreshedUser = try await user.refreshTokensIfNeeded()
                 // Hand the refresh token to the Apple TV (shared iCloud Keychain); see GoogleCredentialStore.
-                GoogleCredentialStore.save(refreshToken: refreshedUser.refreshToken.tokenString)
+                GoogleCredentialStore.publish(refreshToken: refreshedUser.refreshToken.tokenString)
                 let token = refreshedUser.accessToken.tokenString
                 return try await googleClient.fetchShownCalendarEvents(accessToken: token, timeMin: start, timeMax: end)
             } catch let calendarError as CalendarServiceError {
