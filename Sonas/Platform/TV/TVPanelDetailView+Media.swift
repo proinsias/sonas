@@ -58,26 +58,29 @@ struct TVMemberRow: View {
     let member: FamilyMember
 
     var body: some View {
-        HStack(spacing: 16) {
-            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(member.displayName)
-                    .font(.headline)
-                if let loc = member.location {
-                    Text(loc.ageLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondaryLabel)
-                        .lineLimit(2)
-                } else {
-                    Text("Location unavailable")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondaryLabel)
+        // Ages and staleness come from the clock, so redraw each minute even with no new location.
+        TimelineView(.everyMinute) { _ in
+            HStack(spacing: 16) {
+                MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(member.displayName)
+                        .font(.headline)
+                    if let loc = member.location {
+                        Text(loc.ageLabel)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondaryLabel)
+                            .lineLimit(2)
+                    } else {
+                        Text("Location unavailable")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondaryLabel)
+                    }
                 }
             }
+            .padding(16)
+            .background(Color.panelBackground.opacity(0.6))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
-        .padding(16)
-        .background(Color.panelBackground.opacity(0.6))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 

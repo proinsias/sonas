@@ -193,22 +193,25 @@ struct TVLocationPanel: View {
             } else if vm.members.isEmpty {
                 TVPlaceholder(icon: Icon.locationUnavailable, message: "Share location from the Sonas iPhone app")
             } else {
-                VStack(alignment: .leading, spacing: Layout.spacingM) {
-                    ForEach(vm.members.prefix(Self.maxRows)) { member in
-                        HStack(spacing: Layout.spacingM) {
-                            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
-                            Text(member.displayName)
-                                .font(.rowTitle)
-                                .foregroundStyle(Color.panelForeground)
-                                .lineLimit(1)
-                            Spacer(minLength: Layout.spacingS)
-                            Text(member.location?.ageLabel ?? "Unavailable")
-                                .font(.rowDetail)
-                                .foregroundStyle(Color.secondaryLabel)
-                                .lineLimit(1)
+                // Ages and staleness come from the clock, so redraw each minute even with no new location.
+                TimelineView(.everyMinute) { _ in
+                    VStack(alignment: .leading, spacing: Layout.spacingM) {
+                        ForEach(vm.members.prefix(Self.maxRows)) { member in
+                            HStack(spacing: Layout.spacingM) {
+                                MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
+                                Text(member.displayName)
+                                    .font(.rowTitle)
+                                    .foregroundStyle(Color.panelForeground)
+                                    .lineLimit(1)
+                                Spacer(minLength: Layout.spacingS)
+                                Text(member.location?.ageLabel ?? "Unavailable")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Color.secondaryLabel)
+                                    .lineLimit(1)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "unavailable")")
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "unavailable")")
                     }
                 }
             }
