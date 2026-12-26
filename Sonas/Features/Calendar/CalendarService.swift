@@ -22,6 +22,16 @@ protocol CalendarServiceProtocol: AnyObject, Sendable {
     var isGoogleConnected: Bool { get }
     /// True when the last Google token refresh returned 401.
     var needsGoogleReconnect: Bool { get }
+    /// True when the last fetch returned the device's own events without Google's, because Google's request
+    /// failed. The events panel then keeps the Google events it already had and marks them as not up to date.
+    var googleFetchFailed: Bool { get }
+}
+
+extension CalendarServiceProtocol {
+    /// Services with no Google half (mocks, test doubles) never miss it.
+    var googleFetchFailed: Bool {
+        false
+    }
 }
 
 // MARK: - CalendarServiceError
@@ -158,6 +168,7 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         private let googleClient: GoogleCalendarClient
         private(set) var isGoogleConnected: Bool
         private(set) var needsGoogleReconnect: Bool = false
+        private(set) var googleFetchFailed: Bool = false
 
         init(googleClient: GoogleCalendarClient = GoogleCalendarClient()) {
             self.googleClient = googleClient
@@ -168,34 +179,21 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             SonasLogger.calendar.info("CalendarService: fetchUpcomingEvents hours=\(hours)")
             let now = Date.now
             let end = now.addingTimeInterval(TimeInterval(hours) * 3600)
-            #if !os(tvOS)
-                async let iCloudEvents = eventKitOutcome(from: now, to: end)
-            #endif
-            async let googleEvents = fetchGoogleEvents(from: now, to: end)
-            #if !os(tvOS)
-                let gcal = try await googleEvents
-                let ical: [CalendarEvent]
-                switch await iCloudEvents {
-                case let .success(events):
-                    ical = events
-                case let .failure(error):
-                    // Without calendar permission the Google events are still worth showing; only a
-                    // user with no connected Google account gets the permission error.
-                    guard isGoogleConnected, case CalendarServiceError.eventKitPermissionDenied = error else {
-                        throw error
-                    }
-                    ical = []
-                }
-                let merged = deduplicated(ical + gcal)
-            #else
-                let gcal = try await googleEvents
-                let merged = gcal
-            #endif
-            let sorted = merged
-                .filter { $0.endDate > now }
-                .sorted { $0.startDate < $1.startDate }
-            SonasLogger.calendar.info("CalendarService: returning \(sorted.count) events")
-            return sorted
+            async let iCloudEvents = eventKitOutcome(from: now, to: end)
+            async let googleEvents = googleOutcome(from: now, to: end)
+            let google = await googleEvents
+            let iCloud = await iCloudEvents
+            googleFetchFailed = false
+            // Read after both fetches: a Google sign-in that can't be restored turns isGoogleConnected off.
+            let outcome = try CalendarMerge.combine(
+                iCloud: iCloud, google: google, isGoogleConnected: isGoogleConnected, now: now
+            )
+            if outcome.googleFailed, case let .failure(error) = google {
+                SonasLogger.error(SonasLogger.calendar, "CalendarService: Google events unavailable", error: error)
+                googleFetchFailed = true
+            }
+            SonasLogger.calendar.info("CalendarService: returning \(outcome.events.count) events")
+            return outcome.events
         }
 
         func connectGoogleAccount() async throws {
@@ -274,6 +272,14 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             }
         }
 
+        private func googleOutcome(from start: Date, to end: Date) async -> Result<[CalendarEvent], Error> {
+            do {
+                return try await .success(fetchGoogleEvents(from: start, to: end))
+            } catch {
+                return .failure(error)
+            }
+        }
+
         private func fetchEventKitEvents(from start: Date, to end: Date) async throws -> [CalendarEvent] {
             guard try await eventKit.requestAccess() else {
                 throw CalendarServiceError.eventKitPermissionDenied
@@ -345,13 +351,5 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
                     .rootViewController
             }
         #endif
-
-        private func deduplicated(_ events: [CalendarEvent]) -> [CalendarEvent] {
-            var seen = Set<String>()
-            return events.filter { event in
-                let key = "\(event.title)|\(event.startDate.timeIntervalSince1970)"
-                return seen.insert(key).inserted
-            }
-        }
     }
 #endif // !os(tvOS)

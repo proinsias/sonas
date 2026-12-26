@@ -55,13 +55,18 @@ final class EventsViewModel {
         if !hasLoaded { isLoading = true }
         error = nil
         do {
-            events = try await service.fetchUpcomingEvents(hours: 48)
-            lastUpdated = Date()
-            liveDataFailed = false
-            // The Mac menu bar popover reads its next event from the cache.
-            try? await cache.saveEvents(events)
+            let fetched = try await service.fetchUpcomingEvents(hours: 48)
             isGoogleConnected = service.isGoogleConnected
             needsGoogleReconnect = service.needsGoogleReconnect
+            if service.googleFetchFailed, !needsGoogleReconnect {
+                keepEarlierGoogleEvents(with: fetched)
+            } else {
+                events = fetched
+                lastUpdated = Date()
+                liveDataFailed = false
+            }
+            // The Mac menu bar popover reads its next event from the cache.
+            try? await cache.saveEvents(events)
 
             #if os(macOS)
                 let upcoming = events
@@ -87,6 +92,15 @@ final class EventsViewModel {
         }
         hasLoaded = true
         isLoading = false
+    }
+
+    /// Google failed but the device's own calendars loaded. The Google events from the last good load that are
+    /// not over yet stay beside the fresh ones, marked as not up to date, instead of vanishing until Google
+    /// answers again. (A Google grant that needs reconnecting is not this case: its prompt says why they went.)
+    private func keepEarlierGoogleEvents(with fetched: [CalendarEvent]) {
+        let earlierGoogle = events.filter { $0.source == .google }
+        events = CalendarMerge.merged(fetched + earlierGoogle, now: Date())
+        liveDataFailed = true
     }
 
     func refresh() async {

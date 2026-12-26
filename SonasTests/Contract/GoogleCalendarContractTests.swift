@@ -143,15 +143,11 @@ struct GoogleCalendarContractTests {
             attendees: [], calendarColorHex: nil,
         )
 
-        // Simulate CalendarService deduplication (white-box contract: same title+startDate → 1 event)
-        let input = [event1, event2]
-        var seen = Set<String>()
-        let deduped = input.filter { event in
-            let key = "\(event.title)|\(event.startDate.timeIntervalSince1970)"
-            return seen.insert(key).inserted
-        }
+        // The merge CalendarService runs (it used to be copied here, so changing the real one failed nothing).
+        let deduped = CalendarMerge.merged([event1, event2], now: date.addingTimeInterval(-60))
 
         #expect(deduped.count == 1, "Duplicate title+startDate MUST appear only once after deduplication")
+        #expect(deduped.first?.source == .iCloud, "The device's copy, listed first, is kept")
     }
 
     // MARK: - T034.4: HTTP 401 → throws googleAuthFailed
