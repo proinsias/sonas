@@ -14,6 +14,11 @@ struct CacheContractTests {
     // MARK: - In-memory container factory
 
     private func makeInMemoryService() throws -> CacheService {
+        try CacheService(container: makeInMemoryContainer())
+    }
+
+    /// The container itself, for tests that put rows in directly or count what eviction left.
+    private func makeInMemoryContainer() throws -> ModelContainer {
         let schema = Schema([
             CachedWeatherSnapshot.self,
             CachedLocationSnapshot.self,
@@ -22,8 +27,7 @@ struct CacheContractTests {
             CachedJamSession.self
         ])
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: schema, configurations: config)
-        return CacheService(container: container)
+        return try ModelContainer(for: schema, configurations: config)
     }
 
     // MARK: - Weather round-trip
@@ -63,19 +67,9 @@ struct CacheContractTests {
     // MARK: - evictStaleEntries removes weather older than TTL
 
     @Test
-    func `given weather saved more than a day ago when evictStaleEntries_called then loadWeather_returns_nil`(
+    func `given weather saved more than a day ago when evictStaleEntries_called then the row is deleted`(
     ) async throws {
-        let sut = try makeInMemoryService()
-
-        // Inject a stale CachedWeatherSnapshot directly into the container
-        let schema = Schema(
-            [
-                CachedWeatherSnapshot.self, CachedLocationSnapshot.self,
-                CachedCalendarEvent.self, CachedTask.self, CachedJamSession.self
-            ],
-        )
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: schema, configurations: config)
+        let container = try makeInMemoryContainer()
         let staleSvc = CacheService(container: container)
 
         let staleDate = Date.now.addingTimeInterval(-25 * 3600) // over a day ago
@@ -90,8 +84,9 @@ struct CacheContractTests {
         try await staleSvc.saveWeather(snapshot, forecast: [])
         try await staleSvc.evictStaleEntries()
 
-        let loaded = await staleSvc.loadWeather()
-        #expect(loaded == nil, "Weather over a day old must be evicted and return nil")
+        // loadWeather alone would pass without eviction: it ignores rows past the same 24-hour TTL itself.
+        let rows = try container.mainContext.fetchCount(FetchDescriptor<CachedWeatherSnapshot>())
+        #expect(rows == 0, "Weather over a day old must be deleted from the store")
     }
 
     // MARK: - Location round-trip
@@ -110,17 +105,25 @@ struct CacheContractTests {
     // MARK: - evictStaleEntries removes location snapshots older than 5 minutes
 
     @Test
-    func `given location older than 5 minutes when evictStaleEntries_called then loadLocations_returns_empty`(
+    func `given location older than 5 minutes when evictStaleEntries_called then only the stale row is deleted`(
     ) async throws {
-        // This test verifies the TTL contract (5 min) defined in research.md §Decision 9.
-        // CacheService.evictStaleEntries() must delete CachedLocationSnapshot records whose
-        // lastUpdated is >300 seconds in the past.
-        let sut = try makeInMemoryService()
+        // The TTL contract (5 min) from research.md §Decision 9: rows whose lastUpdated is more than 300 seconds
+        // old are deleted. saveLocations stamps rows with now, so the stale one goes into the store directly.
+        let container = try makeInMemoryContainer()
+        let sut = CacheService(container: container)
+        let context = container.mainContext
+        for (memberID, age) in [("member-stale", 301.0), ("member-fresh", 60.0)] {
+            context.insert(CachedLocationSnapshot(
+                memberID: memberID, displayName: memberID, latitude: 53.35, longitude: -6.26,
+                placeName: "Home", recordedAt: Date.now.addingTimeInterval(-age),
+                lastUpdated: Date.now.addingTimeInterval(-age)
+            ))
+        }
+        try context.save()
 
-        // Cannot directly inject stale data via public API; use contract to verify post-eviction state.
-        // After eviction, any member whose snapshot is stale must not appear in loadLocations().
         try await sut.evictStaleEntries()
-        let loaded = await sut.loadLocations()
-        #expect(loaded.isEmpty, "After eviction with no data, loadLocations should return empty array")
+
+        let left = try context.fetch(FetchDescriptor<CachedLocationSnapshot>()).map(\.memberID)
+        #expect(left == ["member-fresh"])
     }
 }
