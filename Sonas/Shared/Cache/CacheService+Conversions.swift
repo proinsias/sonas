@@ -107,15 +107,3 @@ extension CachedTask {
         )
     }
 }
-
-extension CachedJamSession {
-    func toJamSession() -> JamSession? {
-        guard let url = URL(string: joinURLString) else { return nil }
-        return JamSession(
-            id: sessionID,
-            joinURL: url,
-            status: JamStatus(rawValue: statusRaw) ?? .ended,
-            startedAt: startedAt
-        )
-    }
-}

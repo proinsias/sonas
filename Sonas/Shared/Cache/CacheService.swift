@@ -22,10 +22,6 @@ protocol CacheServiceProtocol: Sendable {
     func loadTasks() async -> [TodoTask]
     func loadTasksSavedAt() async -> Date?
 
-    // Jam
-    func saveJamSession(_ session: JamSession?) async throws
-    func loadJamSession() async -> JamSession?
-
     /// Maintenance
     func evictStaleEntries() async throws
 }
@@ -319,34 +315,6 @@ extension CacheService {
     }
 }
 
-// MARK: - Jam
-
-extension CacheService {
-    func saveJamSession(_ session: JamSession?) async throws {
-        guard let modelContainer else { return }
-        let context = modelContainer.mainContext
-        try context.delete(model: CachedJamSession.self)
-        if let session, let joinURL = Optional(session.joinURL.absoluteString) {
-            let cached = CachedJamSession(
-                sessionID: session.id,
-                joinURLString: joinURL,
-                statusRaw: session.status.rawValue,
-                startedAt: session.startedAt,
-                lastUpdated: .now
-            )
-            context.insert(cached)
-        }
-        try context.save()
-    }
-
-    func loadJamSession() async -> JamSession? {
-        guard let modelContainer else { return nil }
-        let context = modelContainer.mainContext
-        guard let cached = try? context.fetch(FetchDescriptor<CachedJamSession>()).first else { return nil }
-        return cached.toJamSession()
-    }
-}
-
 // MARK: - Eviction (research.md §Decision 9)
 
 extension CacheService {
@@ -357,7 +325,6 @@ extension CacheService {
         evictStaleLocations(context: context)
         evictStaleEvents(context: context)
         evictStaleTasks(context: context)
-        evictStaleJamSessions(context: context)
         try context.save()
     }
 
@@ -386,13 +353,6 @@ extension CacheService {
         guard let tasks = try? context.fetch(FetchDescriptor<CachedTask>()) else { return }
         for task in tasks where Date.now.timeIntervalSince(task.lastUpdated) > TTL.task {
             context.delete(task)
-        }
-    }
-
-    private func evictStaleJamSessions(context: ModelContext) {
-        guard let jams = try? context.fetch(FetchDescriptor<CachedJamSession>()) else { return }
-        for jam in jams where jam.statusRaw == JamStatus.ended.rawValue {
-            context.delete(jam)
         }
     }
 }
