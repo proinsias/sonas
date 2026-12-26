@@ -23,6 +23,12 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         FamilyRemoteChanges.handle(userInfo)
     }
 
+    /// Without this, a build missing the aps-environment entitlement never hears about family changes and
+    /// nothing says why.
+    func application(_: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        SonasLogger.error(SonasLogger.app, "Remote notification registration failed", error: error)
+    }
+
     /// Quitting inside the 5-second undo window used to drop the completion: the window's scene-phase change
     /// that sends it comes too late, or not at all, on Cmd-Q. Send it first, for at most `quitFlushLimit`.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

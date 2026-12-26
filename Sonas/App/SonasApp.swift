@@ -18,11 +18,23 @@ final class SonasAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// Fetches the family before answering, so iOS doesn't suspend a background-woken app before the fetch
+    /// and the result reports what really happened.
     func application(
         _: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
-        FamilyRemoteChanges.handle(userInfo) ? .newData : .noData
+        switch await FamilyRemoteChanges.handleFetching(userInfo) {
+        case nil: .noData
+        case true?: .newData
+        case false?: .failed
+        }
+    }
+
+    /// Without this, a build missing the aps-environment entitlement never hears about family changes and
+    /// nothing says why.
+    func application(_: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        SonasLogger.error(SonasLogger.app, "Remote notification registration failed", error: error)
     }
 }
 
