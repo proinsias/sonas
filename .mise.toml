@@ -277,10 +277,11 @@ description = 'Run all unit tests'
 depends = ["tests-unit-*"]
 
 [tasks.tests]
+# One task at a time: the iOS unit and UI tasks boot the same simulator, and the Mac UI tests drive the real UI.
 description = 'Run all tests'
-depends = [
-    "tests-ui",
-    "tests-unit",
+run = [
+    'mise run --jobs 1 tests-unit',
+    'mise run --jobs 1 tests-ui',
 ]
 
 [tools]
