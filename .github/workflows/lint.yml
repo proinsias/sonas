@@ -8,10 +8,16 @@ on:
 # against a PR's code cannot push, tag or edit issues.
 permissions:
   contents: read
+# A new push to a PR cancels that PR's older runs; pushes to main keep every run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   prek:
     name: prek
     runs-on: macos-26
+    # GitHub's default is 6 hours; a hung hook should fail well before that.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1

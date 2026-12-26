@@ -39,6 +39,8 @@ targets:
       - path: Sonas
         excludes:
           - '**/*.md'
+          # Reference copy only; without this it would be copied into the app bundle as a resource.
+          - 'Info.plist.template'
           - 'Platform/TV/TVSonasApp.swift'
           - 'Platform/Watch/**'
           - 'Platform/WatchComplications/**'
@@ -108,16 +110,21 @@ targets:
       properties:
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
-    capabilities:
-      - BackgroundModes
-    # WeatherKit and CloudKit/iCloud capabilities require a paid Apple Developer account.
-    # Re-enable once a paid account is available:
-    #   entitlements properties: com.apple.developer.weatherkit, com.apple.developer.icloud-services,
-    #       com.apple.developer.icloud-container-identifiers
-    #   capabilities: WeatherKit, CloudKit
-    #   info properties: SonasCloudKitEnabled: true (on each app target that gets the iCloud
-    #       entitlement). Without it, family locations stay off instead of crashing; see
-    #       Sonas/Features/Location/CloudKitAvailability.swift.
+    # XcodeGen has no `capabilities` key: a capability is on only when its key is in `entitlements.properties`
+    # (background modes come from UIBackgroundModes in `info`).
+    # WeatherKit and CloudKit/iCloud require a paid Apple Developer account. Re-enable once one is available by
+    # adding to `entitlements.properties`:
+    #   com.apple.developer.weatherkit: true
+    #   com.apple.developer.icloud-services: [CloudKit]
+    #   com.apple.developer.icloud-container-identifiers: [iCloud.com.yourteam.sonas]
+    #       One container for every platform, named after this (iOS) app's bundle ID; the Mac and Apple TV
+    #       targets list the same one, so all devices read the same family records.
+    #   aps-environment: development
+    #       The family-location CloudKit pushes need it: without it registerForRemoteNotifications fails and
+    #       no push arrives. Xcode switches it to production when exporting for the App Store.
+    # and to `info.properties`: SonasCloudKitEnabled: true (on each app target that gets the iCloud
+    #   entitlement). Without it, family locations stay off instead of crashing; see
+    #   Sonas/Features/Location/CloudKitAvailability.swift.
     dependencies:
       - package: SonasDependencies
       # Embeds the watch app (and, through it, the complications extension) in the iOS app, so it
@@ -333,10 +340,15 @@ targets:
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
-      []
-    # WeatherKit capability requires a paid Apple Developer account.
-    # Re-enable once a paid account is available:
-    #   capabilities: WeatherKit
+      # Embeds the Top Shelf extension, so the Apple TV Home screen can show the photo and next event. It is
+      # also the only thing that builds the extension (no scheme or CI job names it).
+      - target: TVTopShelfExtension
+    # WeatherKit and CloudKit require a paid Apple Developer account. Re-enable once one is available, as on
+    # the iOS target: `entitlements.properties` com.apple.developer.weatherkit: true,
+    # com.apple.developer.icloud-services: [CloudKit] and
+    # com.apple.developer.icloud-container-identifiers: [iCloud.com.yourteam.sonas] (the iOS app's container),
+    # plus `info.properties` SonasCloudKitEnabled: true. The Apple TV registers for no pushes, so it needs no
+    # aps-environment.
     scheme:
       environmentVariables:
         USE_MOCK_LOCATION: '1'
@@ -366,8 +378,8 @@ targets:
     platform: tvOS
     deploymentTarget: '18.0'
     sources:
+      # The folder includes TVTopShelfSnapshot.swift, which TVSonas also compiles.
       - path: TVTopShelfExtension
-      - path: TVTopShelfExtension/TVTopShelfSnapshot.swift # Shared source file
     info:
       path: TVTopShelfExtension/Info.plist
       properties:
@@ -380,10 +392,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.tv.topshelf
+    # XcodeGen has no `capabilities` key: a capability is on only when its key is in the entitlements file. This
+    # one is hand-kept (no `properties`, so XcodeGen doesn't generate it) and declares no App Group yet.
     entitlements:
       path: TVTopShelfExtension/TVTopShelfExtension.entitlements
-    capabilities:
-      - AppGroup
   # ─── macOS App ────────────────────────────────────────────────────────────────
   MacSonas:
     type: application
@@ -449,6 +461,11 @@ targets:
         com.apple.security.personal-information.calendars: true
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
+        # WeatherKit and CloudKit require a paid Apple Developer account. Re-enable once one is available, as on
+        # the iOS target: com.apple.developer.weatherkit: true, com.apple.developer.icloud-services: [CloudKit],
+        # com.apple.developer.icloud-container-identifiers: [iCloud.com.yourteam.sonas] (the iOS app's container)
+        # and com.apple.developer.aps-environment: development (the macOS name of the push key), plus
+        # `info.properties` SonasCloudKitEnabled: true.
     dependencies:
       - package: SonasDependencies
   # ─── macOS Unit Tests ─────────────────────────────────────────────────────────

@@ -80,9 +80,13 @@ final class IPadLayoutUITests: XCTestCase {
         app.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["Family"].waitForExistence(timeout: 2), "Should navigate to Family via ⌘+2")
 
-        // Test Command+1 (Dashboard)
+        // Test Command+1 (Dashboard). The Family section shows no "LocationPanel" (only the dashboard tags its
+        // panels), so waiting for it proves ⌘+1 switched back rather than reading a stale screen.
         app.typeKey("1", modifierFlags: .command)
-        XCTAssertTrue(app.buttons["Dashboard"].isSelected || app.otherElements["LocationPanel"].exists)
+        XCTAssertTrue(
+            app.otherElements["LocationPanel"].waitForExistence(timeout: 3),
+            "Should navigate back to the dashboard via ⌘+1"
+        )
 
         // Test Command+R (Refresh All)
         app.typeKey("r", modifierFlags: .command)
@@ -295,12 +299,12 @@ final class IPadLayoutUITests: XCTestCase {
 
         app.launch()
 
-        // Check if sidebar toggle button exists (standard SwiftUI NavigationSplitView behavior)
+        // NavigationSplitView shows a sidebar toggle on iPad. Assert it rather than skipping the check when it is
+        // missing, so a lost toggle fails the test instead of passing it with nothing checked.
         let sidebarToggle = app.buttons["ToggleSidebar"]
-        if sidebarToggle.exists {
-            sidebarToggle.tap()
-            // Sidebar should be hidden or at least the dashboard should remain
-            XCTAssertTrue(app.otherElements["LocationPanel"].exists)
-        }
+        XCTAssertTrue(sidebarToggle.waitForExistence(timeout: 5), "The iPad sidebar should have a toggle button")
+        sidebarToggle.tap()
+        // The detail column keeps the dashboard whether the sidebar hides or slides over it.
+        XCTAssertTrue(app.otherElements["LocationPanel"].waitForExistence(timeout: 3))
     }
 }

@@ -71,17 +71,9 @@ identifier_name:
     - dx
     - dy
 # Custom rules
+# Test names are not linted (see AGENTS.md). A former given_when_then_test_names rule never fired: its match began at
+# the `func` keyword, which `match_kinds: [identifier]` discards, and Swift Testing names are backticked sentences.
 custom_rules:
-  given_when_then_test_names:
-    name: 'Given/When/Then Test Naming'
-    message:
-      'Test functions in SonasTests/ MUST follow the pattern: given_<state>_when_<action>_then_<outcome> (Constitution
-      §II)'
-    regex: 'func test(?!.*given_.*_when_.*_then_)[A-Za-z]'
-    match_kinds:
-      - identifier
-    included: ".*Tests\\.swift"
-    severity: error
   no_lint_suppressions_without_issue:
     name: 'SwiftLint Suppression Requires Tracking Issue'
     message: 'swiftlint:disable comment MUST include a tracking issue URL or ticket ID (Constitution §I)'

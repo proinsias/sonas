@@ -1,0 +1,20 @@
+---
+name: Generate Xcode project
+description: >-
+  Fill project.yml.template's placeholders with CI values and run XcodeGen. Every job uses this one copy, so a new
+  placeholder in the template needs one new sed line here.
+runs:
+  using: composite
+  steps:
+    - name: Generate project.yml from template
+      shell: bash
+      run: |
+        sed \
+          -e 's/YOUR_TEAM_ID//' \
+          -e 's/com\.yourteam/com.ci/' \
+          -e 's/YOUR_SPOTIFY_CLIENT_ID/placeholder/' \
+          -e 's/YOUR_GOOGLE_CLIENT_ID/placeholder/' \
+          project.yml.template > project.yml
+    - name: Generate Xcode project
+      shell: bash
+      run: xcodegen generate

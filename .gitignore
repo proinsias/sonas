@@ -80,7 +80,11 @@ fastlane/test_output
 project.yml
 */Info.plist
 Sonas.xcodeproj/
-# XcodeGen output that CI regenerates (it holds each developer's own bundle prefix)
+# XcodeGen output that CI regenerates (it holds each developer's own bundle prefix). Every target
+# that sets `entitlements.properties` belongs here. TVTopShelfExtension.entitlements does not: it has
+# no properties, so XcodeGen doesn't generate it and it must stay tracked.
+Sonas/Sonas.entitlements
+TVSonas/TVSonas.entitlements
 MacSonas/MacSonas.entitlements
 WatchSonas/*.entitlements
 WatchSonas/Complications-Info.plist
