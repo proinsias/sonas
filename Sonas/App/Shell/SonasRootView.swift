@@ -93,7 +93,9 @@ struct SonasRootView: View {
 
     /// One refresh for every panel, shared by pull-to-refresh, the toolbar button and ⌘R.
     private func refreshEverything() async {
-        await dashboardVM.refreshEverything(weather: weatherVM, tasks: tasksVM, photos: photoVM)
+        await dashboardVM.refreshEverything(
+            weather: weatherVM, tasks: tasksVM, photos: photoVM, nowPlaying: nowPlayingVM
+        )
     }
 
     /// What the keyboard commands (⌘1 to ⌘7, ⌘, and ⌘R) do in this window. Published for the focused window

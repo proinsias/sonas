@@ -57,20 +57,19 @@ final class DashboardViewModel {
     }
 
     /// Refreshes every panel at once. Pull-to-refresh, the toolbar button and ⌘R all call this;
-    /// `SonasRootView` owns the other view models, so it passes them in.
-    /// - Parameter nowPlaying: Optional only so a caller that has not passed it yet still builds; without it the
-    ///   Now Playing card keeps its old track until its own 30-second poll.
+    /// `SonasRootView` owns the other view models, so it passes them in. Now Playing is included so a refresh
+    /// doesn't leave its card on the old track until its own 30-second poll.
     func refreshEverything(
         weather: WeatherViewModel,
         tasks: TasksViewModel,
         photos: PhotoViewModel,
-        nowPlaying: NowPlayingViewModel? = nil
+        nowPlaying: NowPlayingViewModel
     ) async {
         async let dashboard: () = refreshAll()
         async let weatherRefresh: () = weather.refresh()
         async let tasksRefresh: () = tasks.refresh()
         async let photosRefresh: () = photos.reload()
-        async let nowPlayingRefresh: Void? = nowPlaying?.refresh()
+        async let nowPlayingRefresh: () = nowPlaying.refresh()
         _ = await (dashboard, weatherRefresh, tasksRefresh, photosRefresh, nowPlayingRefresh)
     }
 }
