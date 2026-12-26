@@ -121,19 +121,36 @@ import SwiftUI
                 .onChange(of: locationVM.members) { _, _ in push() }
                 .onChange(of: eventsVM.events) { _, _ in push() }
                 .onChange(of: weatherVM.snapshot) { _, _ in push() }
+                // A load that ends with the same (empty) list as before changes no list, but does make it known.
+                .onChange(of: locationVM.isLoading) { _, _ in push() }
+                .onChange(of: eventsVM.lastUpdated) { _, _ in push() }
                 .onChange(of: AppConfiguration.shared.useFahrenheit) { _, _ in push() }
                 .task { push() }
         }
 
+        /// True once the family list on screen is a real answer: some members, or a load that finished
+        /// without an error. Before that (still loading, CloudKit unreachable) an empty list means "unknown".
+        private var membersKnown: Bool {
+            !locationVM.members.isEmpty || (!locationVM.isLoading && locationVM.error == nil)
+        }
+
         private func push() {
+            // At launch cached weather arrives at once, while the family and the events still need the network.
+            // Sending their empty lists replaced the watch's family and agenda with nothing, marked fresh, and a
+            // load that then failed left it so. What isn't known yet is carried over from the last snapshot sent.
             let snapshot = WatchSnapshot.make(
                 members: locationVM.members,
                 events: eventsVM.events,
                 weather: weatherVM.snapshot,
                 useFahrenheit: AppConfiguration.shared.useFahrenheit
             )
-            // At launch the view models are still empty; sending that would replace the watch's last
-            // good snapshot with nothing. Any one of members, events or weather is enough.
+            .carryingOver(
+                from: WatchSync.shared.lastSent,
+                membersKnown: membersKnown,
+                // Set only by a successful fetch, so an empty agenda after one is a real "nothing scheduled".
+                eventsKnown: eventsVM.lastUpdated != nil
+            )
+            // Sending an empty snapshot would replace the watch's last good one with nothing.
             guard snapshot.hasContent else { return }
             WatchSync.shared.send(snapshot)
         }
