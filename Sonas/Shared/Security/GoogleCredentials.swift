@@ -101,7 +101,14 @@ actor GoogleAccessTokenProvider {
     private let refreshTokenProvider: @Sendable () -> String?
     private let now: @Sendable () -> Date
 
-    private var cached: (token: String, expiresAt: Date)?
+    /// An access token, and the refresh token that minted it.
+    private struct CachedToken {
+        let token: String
+        let expiresAt: Date
+        let refreshToken: String
+    }
+
+    private var cached: CachedToken?
 
     /// Refresh this long before the real expiry so a request in flight never uses a dead token.
     private static let expirySkew: TimeInterval = 60
@@ -123,14 +130,16 @@ actor GoogleAccessTokenProvider {
     /// A valid access token, refreshing if needed.
     /// - Throws: `GoogleTokenError`.
     func accessToken() async throws -> String {
-        if let cached, cached.expiresAt > now() { return cached.token }
+        let storedRefreshToken = refreshTokenProvider()
+        // The cache is only good for the refresh token that minted it. Signing in again on the iPhone (perhaps to
+        // another account) publishes a new one, and the old account's access token used to stay in use here for
+        // up to an hour.
+        if let cached, cached.refreshToken == storedRefreshToken, cached.expiresAt > now() { return cached.token }
 
-        guard let refreshToken = refreshTokenProvider(), !refreshToken.isEmpty else {
+        guard let refreshToken = storedRefreshToken, !refreshToken.isEmpty else {
             throw GoogleTokenError.notConnected
         }
-        guard let clientID = clientIDProvider(), !clientID.isEmpty,
-              !clientID.hasPrefix("YOUR_")
-        else {
+        guard let clientID = clientIDProvider(), !clientID.isEmpty, !clientID.hasPrefix("YOUR_") else {
             throw GoogleTokenError.missingClientID
         }
         guard let url = URL(string: "https://oauth2.googleapis.com/token") else {
@@ -158,7 +167,8 @@ actor GoogleAccessTokenProvider {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         if let token = json?["access_token"] as? String {
             let lifetime = (json?["expires_in"] as? Double) ?? 3600
-            cached = (token, now().addingTimeInterval(max(lifetime - Self.expirySkew, 0)))
+            let expiresAt = now().addingTimeInterval(max(lifetime - Self.expirySkew, 0))
+            cached = CachedToken(token: token, expiresAt: expiresAt, refreshToken: refreshToken)
             return token
         }
         // `invalid_grant` is the documented answer for a revoked/expired refresh token.
