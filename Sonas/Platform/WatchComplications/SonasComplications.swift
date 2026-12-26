@@ -279,7 +279,8 @@ private struct FamilyView: View {
         }
     }
 
-    /// Place name, or "Last seen" wording once the location is stale.
+    /// Place name while the location is fresh, else "Unknown". Kept to one word, where the watch app says
+    /// "Last seen".
     private func place(_ member: WatchSnapshot.Member) -> String {
         member.isStale(now: entry.date) ? "Unknown" : (member.placeName ?? "Unknown")
     }
