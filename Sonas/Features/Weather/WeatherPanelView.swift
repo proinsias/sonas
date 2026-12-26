@@ -58,7 +58,7 @@ struct WeatherPanelView: View {
 
     private func weatherContent(snapshot: WeatherSnapshot, forecast: [DayForecast]) -> some View {
         VStack(alignment: .leading, spacing: Layout.spacingL) {
-            // The phone's hero card, just above, already shows these.
+            // The hero card above (phone, iPad and Mac dashboards) already shows these.
             if !(heroShowsConditions && density == .compact) {
                 currentConditionsRow(snapshot: snapshot)
             }
