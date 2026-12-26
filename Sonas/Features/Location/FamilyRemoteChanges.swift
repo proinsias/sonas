@@ -6,6 +6,18 @@ extension Notification.Name {
     static let familyLocationsDidChange = Notification.Name("sonas.familyLocations.didChange")
 }
 
+// MARK: - FamilyPushOutcome
+
+/// What came of a remote notification handed to `FamilyRemoteChanges.handleFetching`.
+enum FamilyPushOutcome: Equatable {
+    /// The push was not for the family location subscription.
+    case notFamily
+    /// The family was fetched and saved to the cache.
+    case fetched
+    /// The push was for the family, but CloudKit is off or the fetch or save failed.
+    case failed
+}
+
 // MARK: - FamilyRemoteChanges
 
 /// Turns a remote (push) notification from the app delegate into `.familyLocationsDidChange`.
@@ -25,25 +37,26 @@ enum FamilyRemoteChanges {
     /// - Parameters:
     ///   - store: Where locations are kept. Defaults to the private CloudKit database.
     ///   - cache: Where the fetched family is saved for the menu bar and the next launch.
-    /// - Returns: Nil when the push is not for the family subscription, otherwise whether the fetch worked.
+    /// - Returns: `.notFamily` when the push is not for the family subscription, otherwise whether the fetch
+    ///   worked.
     @MainActor
     static func handleFetching(
         _ userInfo: [AnyHashable: Any],
         store: (any FamilyRecordStoring)? = nil,
         cache: (any CacheServiceProtocol)? = nil
-    ) async -> Bool? {
-        guard handle(userInfo) else { return nil }
+    ) async -> FamilyPushOutcome {
+        guard handle(userInfo) else { return .notFamily }
         // Creating the container traps in a build without the iCloud entitlement.
-        guard store != nil || CloudKitAvailability.isEnabled() else { return false }
+        guard store != nil || CloudKitAvailability.isEnabled() else { return .failed }
         let store = store ?? CloudKitFamilyRecordStore(containerIdentifier: CloudKitAvailability.containerIdentifier)
         let cache: any CacheServiceProtocol = cache ?? CacheService.shared
         do {
             let members = try await store.fetchAll()
             try await cache.saveLocations(members)
-            return true
+            return .fetched
         } catch {
             SonasLogger.error(SonasLogger.location, "FamilyRemoteChanges: fetch after push", error: error)
-            return false
+            return .failed
         }
     }
 }

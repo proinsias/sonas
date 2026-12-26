@@ -25,9 +25,9 @@ final class SonasAppDelegate: NSObject, UIApplicationDelegate {
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
         switch await FamilyRemoteChanges.handleFetching(userInfo) {
-        case nil: .noData
-        case true?: .newData
-        case false?: .failed
+        case .notFamily: .noData
+        case .fetched: .newData
+        case .failed: .failed
         }
     }
 

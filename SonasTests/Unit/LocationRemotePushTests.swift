@@ -13,6 +13,6 @@ struct LocationRemotePushTests {
             ["aps": ["content-available": 1]], store: InMemoryFamilyRecordStore(), cache: CacheService(container: nil)
         )
 
-        #expect(result == nil)
+        #expect(result == .notFamily)
     }
 }
