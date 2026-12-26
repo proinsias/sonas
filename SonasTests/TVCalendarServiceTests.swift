@@ -6,12 +6,10 @@ import XCTest
 final class MockGoogleCalendarClient: @unchecked Sendable {
     private let events: [CalendarEvent]
     private let shouldThrow: CalendarServiceError?
-    private let isExpiredToken: Bool
 
-    init(events: [CalendarEvent] = [], shouldThrow: CalendarServiceError? = nil, isExpiredToken: Bool = false) {
+    init(events: [CalendarEvent] = [], shouldThrow: CalendarServiceError? = nil) {
         self.events = events
         self.shouldThrow = shouldThrow
-        self.isExpiredToken = isExpiredToken
     }
 
     static func stub(events: [CalendarEvent]) -> MockGoogleCalendarClient {
@@ -26,11 +24,9 @@ final class MockGoogleCalendarClient: @unchecked Sendable {
         MockGoogleCalendarClient(shouldThrow: .fetchFailed(NSError(domain: "test", code: -1)))
     }
 
+    /// What the real client throws once Google refuses the published refresh token.
     static func expiredToken() -> MockGoogleCalendarClient {
-        MockGoogleCalendarClient(
-            shouldThrow: .googleAuthFailed(NSError(domain: "test", code: 401)),
-            isExpiredToken: true
-        )
+        MockGoogleCalendarClient(shouldThrow: .googleAuthFailed(GoogleTokenError.revoked))
     }
 }
 
@@ -87,18 +83,21 @@ final class TVCalendarServiceTests: XCTestCase {
     /// Scenario 2: given_notAuthenticated_when_fetchUpcomingEvents_then_throwsAuthError
     func test_given_notAuthenticated_when_fetchUpcomingEvents_then_throwsAuthError() async {
         let client = MockGoogleCalendarClient.unauthenticated()
-        let sut = TVCalendarService(client: client)
+        // Pin the state: the production initialiser reads the app's real keychain, which on a developer's
+        // simulator may hold a Google refresh token.
+        let sut = TVCalendarService(client: client, isConnected: false)
 
         do {
             _ = try await sut.fetchUpcomingEvents(hours: 48)
             XCTFail("Expected throw")
-        } catch is CalendarServiceError {
-            // Expected
+        } catch CalendarServiceError.googleAuthFailed {
+            // Expected: only this error makes the TV ask to connect Google on the iPhone.
         } catch {
             XCTFail("Wrong error: \(error)")
         }
 
         XCTAssertFalse(sut.isGoogleConnected)
+        XCTAssertTrue(sut.needsReauth)
     }
 
     /// Scenario 3: given_networkError_when_fetchUpcomingEvents_then_throwsFetchFailed
@@ -124,8 +123,10 @@ final class TVCalendarServiceTests: XCTestCase {
         do {
             _ = try await sut.fetchUpcomingEvents(hours: 48)
             XCTFail("Expected throw")
-        } catch {
+        } catch CalendarServiceError.googleAuthFailed {
             // Expected
+        } catch {
+            XCTFail("Wrong error: \(error)")
         }
 
         XCTAssertTrue(sut.needsReauth)

@@ -1,5 +1,4 @@
 #if !os(tvOS)
-    @preconcurrency import EventKit
     @preconcurrency import GoogleSignIn
 #endif
 import Foundation
@@ -21,8 +20,18 @@ protocol CalendarServiceProtocol: AnyObject, Sendable {
     func disconnectGoogleAccount() async
     /// True when a valid Google OAuth token is stored in Keychain.
     var isGoogleConnected: Bool { get }
-    /// True when the last Google token refresh returned 401.
+    /// True when Google's grant is gone (refused token, revoked or expired), so only signing in again helps.
     var needsGoogleReconnect: Bool { get }
+    /// True when the last fetch returned the device's own events without Google's, because Google's request
+    /// failed. The events panel then keeps the Google events it already had and marks them as not up to date.
+    var googleFetchFailed: Bool { get }
+}
+
+extension CalendarServiceProtocol {
+    /// Services with no Google half (mocks, test doubles) never miss it.
+    var googleFetchFailed: Bool {
+        false
+    }
 }
 
 // MARK: - CalendarServiceError
@@ -119,7 +128,10 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             pages += 1
         } while pageToken != nil && pages < Self.maxEventPages
 
-        return items.map {
+        // A working location ("Home", "Office") is a status Google Calendar shows beside the day, not an event;
+        // listed as one, it opened the agenda as an all-day entry every weekday.
+        let shown = items.filter { $0.eventType != "workingLocation" }
+        return shown.map {
             $0.toCalendarEvent(
                 calendarName: calendar?.displayName ?? "Google Calendar",
                 colorHex: calendar?.backgroundColor
@@ -155,12 +167,11 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
 #if !os(tvOS)
     @MainActor
     final class CalendarService: CalendarServiceProtocol {
-        #if !os(tvOS)
-            private let eventKit = EventKitReader()
-        #endif
+        private let eventKit = EventKitReader()
         private let googleClient: GoogleCalendarClient
         private(set) var isGoogleConnected: Bool
         private(set) var needsGoogleReconnect: Bool = false
+        private(set) var googleFetchFailed: Bool = false
 
         init(googleClient: GoogleCalendarClient = GoogleCalendarClient()) {
             self.googleClient = googleClient
@@ -171,34 +182,21 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             SonasLogger.calendar.info("CalendarService: fetchUpcomingEvents hours=\(hours)")
             let now = Date.now
             let end = now.addingTimeInterval(TimeInterval(hours) * 3600)
-            #if !os(tvOS)
-                async let iCloudEvents = eventKitOutcome(from: now, to: end)
-            #endif
-            async let googleEvents = fetchGoogleEvents(from: now, to: end)
-            #if !os(tvOS)
-                let gcal = try await googleEvents
-                let ical: [CalendarEvent]
-                switch await iCloudEvents {
-                case let .success(events):
-                    ical = events
-                case let .failure(error):
-                    // Without calendar permission the Google events are still worth showing; only a
-                    // user with no connected Google account gets the permission error.
-                    guard isGoogleConnected, case CalendarServiceError.eventKitPermissionDenied = error else {
-                        throw error
-                    }
-                    ical = []
-                }
-                let merged = deduplicated(ical + gcal)
-            #else
-                let gcal = try await googleEvents
-                let merged = gcal
-            #endif
-            let sorted = merged
-                .filter { $0.endDate > now }
-                .sorted { $0.startDate < $1.startDate }
-            SonasLogger.calendar.info("CalendarService: returning \(sorted.count) events")
-            return sorted
+            async let iCloudEvents = eventKitOutcome(from: now, to: end)
+            async let googleEvents = googleOutcome(from: now, to: end)
+            let google = await googleEvents
+            let iCloud = await iCloudEvents
+            googleFetchFailed = false
+            // Read after both fetches: a Google sign-in that can't be restored turns isGoogleConnected off.
+            let outcome = try CalendarMerge.combine(
+                iCloud: iCloud, google: google, isGoogleConnected: isGoogleConnected, now: now
+            )
+            if outcome.googleFailed, case let .failure(error) = google {
+                SonasLogger.error(SonasLogger.calendar, "CalendarService: Google events unavailable", error: error)
+                googleFetchFailed = true
+            }
+            SonasLogger.calendar.info("CalendarService: returning \(outcome.events.count) events")
+            return outcome.events
         }
 
         func connectGoogleAccount() async throws {
@@ -231,18 +229,38 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
                 }
             #endif
 
+            let result: GIDSignInResult
             do {
-                _ = try await GIDSignIn.sharedInstance.signIn(
-                    withPresenting: presenting,
-                    hint: nil,
-                    additionalScopes: ["https://www.googleapis.com/auth/calendar.readonly"]
+                result = try await GIDSignIn.sharedInstance.signIn(
+                    withPresenting: presenting, hint: nil, additionalScopes: [GoogleGrant.calendarScope]
                 )
-                isGoogleConnected = true
-                needsGoogleReconnect = false
-                SonasLogger.calendar.info("CalendarService: Google account connected")
             } catch {
                 throw CalendarServiceError.googleAuthFailed(error)
             }
+            try requireCalendarAccess(in: result)
+            isGoogleConnected = true
+            needsGoogleReconnect = false
+            SonasLogger.calendar.info("CalendarService: Google account connected")
+        }
+
+        /// Google's consent screen lets the user untick calendar access. Connected without it, every fetch is
+        /// refused (403) with no reconnect offered, and the saved sign-in brought that back at each launch
+        /// (`hasPreviousSignIn()`), so this signs out again. Signing out only forgets the grant on this device:
+        /// revoking it could cut off another device's working one.
+        private func requireCalendarAccess(in result: GIDSignInResult) throws {
+            guard !GoogleGrant.allowsCalendar(grantedScopes: result.user.grantedScopes) else { return }
+            GIDSignIn.sharedInstance.signOut()
+            isGoogleConnected = false
+            throw CalendarServiceError.googleAuthFailed(
+                NSError(
+                    domain: "GoogleSignIn",
+                    code: -2,
+                    userInfo: [
+                        NSLocalizedDescriptionKey: "Calendar access wasn't allowed. "
+                            + "Connect again and allow Sonas to see your calendars."
+                    ]
+                )
+            )
         }
 
         func disconnectGoogleAccount() async {
@@ -261,7 +279,7 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
                 }
             }
             GIDSignIn.sharedInstance.signOut()
-            GoogleCredentialStore.save(refreshToken: nil)
+            GoogleCredentialStore.withdraw()
             isGoogleConnected = false
             needsGoogleReconnect = false
             SonasLogger.calendar.info("CalendarService: Google account disconnected")
@@ -272,6 +290,14 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
         private func eventKitOutcome(from start: Date, to end: Date) async -> Result<[CalendarEvent], Error> {
             do {
                 return try await .success(fetchEventKitEvents(from: start, to: end))
+            } catch {
+                return .failure(error)
+            }
+        }
+
+        private func googleOutcome(from start: Date, to end: Date) async -> Result<[CalendarEvent], Error> {
+            do {
+                return try await .success(fetchGoogleEvents(from: start, to: end))
             } catch {
                 return .failure(error)
             }
@@ -308,22 +334,21 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
             do {
                 let refreshedUser = try await user.refreshTokensIfNeeded()
                 // Hand the refresh token to the Apple TV (shared iCloud Keychain); see GoogleCredentialStore.
-                GoogleCredentialStore.save(refreshToken: refreshedUser.refreshToken.tokenString)
+                GoogleCredentialStore.publish(refreshToken: refreshedUser.refreshToken.tokenString)
                 let token = refreshedUser.accessToken.tokenString
                 return try await googleClient.fetchShownCalendarEvents(accessToken: token, timeMin: start, timeMax: end)
             } catch let calendarError as CalendarServiceError {
-                // HTTP 401 from the REST client — token is invalid despite successful refresh
-                if case .googleAuthFailed = calendarError {
-                    needsGoogleReconnect = true
-                    isGoogleConnected = false
-                }
-                throw calendarError
+                // HTTP 401 from the REST client: the token is refused despite a successful refresh. Like the other
+                // reconnect cases this returns no Google events rather than failing, so the panel shows the
+                // reconnect prompt (and the device's own events) instead of "Calendar Unavailable".
+                guard case .googleAuthFailed = calendarError else { throw calendarError }
+                needsGoogleReconnect = true
+                isGoogleConnected = false
+                return []
             } catch {
-                // GIDSignIn token-refresh errors
-                let nsError = error as NSError
-                let isAuthError = nsError.domain == "com.google.GIDSignIn" &&
-                    (nsError.code == -4 || nsError.code == -7) // hasNoAuthInKeychain, noCurrentUser
-                if isAuthError {
+                // GoogleSignIn's token refresh. A grant revoked or expired while the app runs used to fall through
+                // to fetchFailed, so the reconnect prompt only came after a relaunch.
+                if GoogleGrant.needsReconnect(after: error) {
                     needsGoogleReconnect = true
                     isGoogleConnected = false
                     SonasLogger.calendar.info("CalendarService: token refresh auth failure — reconnect needed")
@@ -348,47 +373,5 @@ final class GoogleCalendarClient: Sendable, TVCalendarClientProtocol {
                     .rootViewController
             }
         #endif
-
-        private func deduplicated(_ events: [CalendarEvent]) -> [CalendarEvent] {
-            var seen = Set<String>()
-            return events.filter { event in
-                let key = "\(event.title)|\(event.startDate.timeIntervalSince1970)"
-                return seen.insert(key).inserted
-            }
-        }
-    }
-
-    // MARK: - EventKitReader
-
-    /// Reads the device's calendars off the main actor. `events(matching:)` is synchronous, and with several
-    /// calendars it can take a noticeable moment; it used to run on the main thread at every refresh.
-    private actor EventKitReader {
-        /// One store for the app's lifetime; while it exists, EventKit posts `EKEventStoreChanged`.
-        private let store = EKEventStore()
-
-        func requestAccess() async throws -> Bool {
-            try await store.requestFullAccessToEvents()
-        }
-
-        func occurrences(from start: Date, to end: Date) -> [CalendarEvent] {
-            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-            return store.events(matching: predicate).map { event in
-                CalendarEvent(
-                    id: CalendarEvent.occurrenceID(
-                        eventIdentifier: event.eventIdentifier,
-                        calendarItemIdentifier: event.calendarItemIdentifier,
-                        startDate: event.startDate
-                    ),
-                    title: event.title ?? "(No title)",
-                    startDate: event.startDate,
-                    endDate: event.endDate,
-                    isAllDay: event.isAllDay,
-                    calendarName: event.calendar?.title ?? "iCloud",
-                    source: .iCloud,
-                    attendees: event.attendees?.compactMap(\.name) ?? [],
-                    calendarColorHex: nil,
-                )
-            }
-        }
     }
 #endif // !os(tvOS)
