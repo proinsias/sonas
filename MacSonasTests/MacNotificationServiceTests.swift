@@ -43,9 +43,10 @@ final class FakeNotificationCenter: NSObject, UserNotificationCenterProtocol, @u
 
 // MARK: - MacNotificationServiceTests
 
-/// The notification switches live in `AppConfiguration.shared`, so these tests run one at a time and put the
-/// switches back afterwards.
-@Suite("Mac notifications", .serialized)
+/// Each test gets its own `AppConfiguration` on a throwaway defaults suite. The switches used to be flipped on
+/// `AppConfiguration.shared`, the real settings of the app that hosts these tests, and restoring them stored an
+/// explicit `false`, which ended the one-time permission carry-over for that Mac's user.
+@Suite("Mac notifications")
 struct MacNotificationServiceTests {
     private static let calendarCategory = "com.sonas.calendar.upcoming"
 
@@ -57,18 +58,13 @@ struct MacNotificationServiceTests {
         )
     }
 
-    /// Runs `body` with both notification switches set as given, then restores them.
-    private func withSwitches(arrivals: Bool = true, events: Bool = true, _ body: () async throws -> Void)
-        async rethrows {
-        let config = AppConfiguration.shared
-        let saved = (config.notifyArrivals, config.notifyEvents)
+    /// A configuration with both notification switches set as given, on a defaults suite of its own.
+    private func config(arrivals: Bool = true, events: Bool = true) -> AppConfiguration {
+        let suite = "MacNotificationServiceTests-\(UUID().uuidString)"
+        let config = AppConfiguration(defaults: UserDefaults(suiteName: suite) ?? .standard)
         config.notifyArrivals = arrivals
         config.notifyEvents = events
-        defer {
-            config.notifyArrivals = saved.0
-            config.notifyEvents = saved.1
-        }
-        try await body()
+        return config
     }
 
     private func pendingCalendarRequest(id: String, title: String) -> UNNotificationRequest {
@@ -104,11 +100,9 @@ struct MacNotificationServiceTests {
     @Test
     func `given arrivals are on when a member arrives then a notification names them and the place`() async {
         let center = FakeNotificationCenter()
-        let service = MacNotificationService(center: center)
+        let service = MacNotificationService(center: center, config: config(arrivals: true))
 
-        await withSwitches(arrivals: true) {
-            await service.scheduleLocationArrival(memberName: "Alice", placeName: "Work")
-        }
+        await service.scheduleLocationArrival(memberName: "Alice", placeName: "Work")
 
         #expect(center.pending.map(\.content.title) == ["Alice arrived"])
         #expect(center.pending.first?.content.body == "At Work")
@@ -119,9 +113,8 @@ struct MacNotificationServiceTests {
         let center = FakeNotificationCenter()
         center.status = .denied
 
-        await withSwitches(arrivals: true) {
-            await MacNotificationService(center: center).scheduleLocationArrival(memberName: "Alice", placeName: "Work")
-        }
+        await MacNotificationService(center: center, config: config(arrivals: true))
+            .scheduleLocationArrival(memberName: "Alice", placeName: "Work")
 
         #expect(center.pending.isEmpty)
     }
@@ -132,11 +125,9 @@ struct MacNotificationServiceTests {
     func `given timed and all-day events when reminders sync then only the timed one is reminded`() async {
         let center = FakeNotificationCenter()
 
-        await withSwitches(events: true) {
-            await MacNotificationService(center: center).syncCalendarReminders(
-                for: [event("dentist", startsInHours: 3), event("holiday", startsInHours: 10, allDay: true)]
-            )
-        }
+        await MacNotificationService(center: center, config: config(events: true)).syncCalendarReminders(
+            for: [event("dentist", startsInHours: 3), event("holiday", startsInHours: 10, allDay: true)]
+        )
 
         #expect(center.pending.map(\.identifier) == ["calendar-dentist"])
         #expect(center.pending.first?.content.title == "Event dentist")
@@ -150,9 +141,8 @@ struct MacNotificationServiceTests {
         arrival.categoryIdentifier = "com.sonas.location.arrival"
         try? await center.add(UNNotificationRequest(identifier: "location-1", content: arrival, trigger: nil))
 
-        await withSwitches(events: true) {
-            await MacNotificationService(center: center).syncCalendarReminders(for: [event("kept", startsInHours: 2)])
-        }
+        await MacNotificationService(center: center, config: config(events: true))
+            .syncCalendarReminders(for: [event("kept", startsInHours: 2)])
 
         #expect(Set(center.pending.map(\.identifier)) == ["calendar-kept", "location-1"])
     }
@@ -160,12 +150,10 @@ struct MacNotificationServiceTests {
     @Test
     func `given an event that moved but kept its ID when reminders sync then the reminder moves too`() async {
         let center = FakeNotificationCenter()
-        let service = MacNotificationService(center: center)
+        let service = MacNotificationService(center: center, config: config(events: true))
 
-        await withSwitches(events: true) {
-            await service.syncCalendarReminders(for: [event("moved", startsInHours: 2)])
-            await service.syncCalendarReminders(for: [event("moved", startsInHours: 5)])
-        }
+        await service.syncCalendarReminders(for: [event("moved", startsInHours: 2)])
+        await service.syncCalendarReminders(for: [event("moved", startsInHours: 5)])
 
         let fireDate = (center.pending.first?.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
         let expected = Date.now.addingTimeInterval(5 * 3600 - EventReminderPlan.leadTime)
@@ -177,10 +165,22 @@ struct MacNotificationServiceTests {
     func `given event reminders are off when reminders sync then nothing is scheduled`() async {
         let center = FakeNotificationCenter()
 
-        await withSwitches(events: false) {
-            await MacNotificationService(center: center).syncCalendarReminders(for: [event("a", startsInHours: 2)])
-        }
+        await MacNotificationService(center: center, config: config(events: false))
+            .syncCalendarReminders(for: [event("a", startsInHours: 2)])
 
         #expect(center.pending.isEmpty)
+    }
+
+    @Test
+    func `given a reminder and an arrival are waiting when reminders are cancelled then the arrival stays`() async {
+        let center = FakeNotificationCenter()
+        try? await center.add(pendingCalendarRequest(id: "calendar-dentist", title: "Dentist"))
+        let arrival = UNMutableNotificationContent()
+        arrival.categoryIdentifier = "com.sonas.location.arrival"
+        try? await center.add(UNNotificationRequest(identifier: "location-1", content: arrival, trigger: nil))
+
+        await MacNotificationService(center: center, config: config()).cancelCalendarReminders()
+
+        #expect(center.pending.map(\.identifier) == ["location-1"])
     }
 }
