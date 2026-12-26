@@ -29,15 +29,22 @@ struct EventsPanelView: View {
             ErrorStateView(error: error) {
                 Task { await viewModel.refresh() }
             }
-        } else if viewModel.needsGoogleReconnect {
+        } else if viewModel.needsGoogleReconnect, viewModel.events.isEmpty {
             googleReconnectPrompt
         } else if viewModel.events.isEmpty {
             emptyState
         } else {
-            eventList
-                .staleDataBadge(isStale: viewModel.liveDataFailed, lastUpdated: viewModel.lastUpdated) {
-                    Task { await viewModel.refresh() }
+            VStack(alignment: .leading, spacing: 10) {
+                // The device's own events still load while Google waits to be reconnected; the whole agenda used
+                // to give way to the prompt until the user reconnected or disconnected.
+                if viewModel.needsGoogleReconnect {
+                    reconnectGoogleButton
                 }
+                eventList
+                    .staleDataBadge(isStale: viewModel.liveDataFailed, lastUpdated: viewModel.lastUpdated) {
+                        Task { await viewModel.refresh() }
+                    }
+            }
         }
     }
 
@@ -104,13 +111,17 @@ struct EventsPanelView: View {
             systemImage: Icon.connect,
             message: "Sign in again to see your Google events."
         ) {
-            Button("Reconnect Google") {
-                Task { await viewModel.reconnectGoogle() }
-            }
-            .font(.buttonLabel)
-            .sonasProminentButton()
-            .accessibilityInfo("Reconnect Google Calendar", hint: "Re-authorise Google Calendar access")
+            reconnectGoogleButton
         }
+    }
+
+    private var reconnectGoogleButton: some View {
+        Button("Reconnect Google") {
+            Task { await viewModel.reconnectGoogle() }
+        }
+        .font(.buttonLabel)
+        .sonasProminentButton()
+        .accessibilityInfo("Reconnect Google Calendar", hint: "Re-authorise Google Calendar access")
     }
 }
 
