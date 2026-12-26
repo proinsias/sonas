@@ -86,21 +86,24 @@ struct WeatherForecastDayIDTests {
     @Test
     func `given Dublin in July when a forecast day id is made then it is the local date`() throws {
         let noonUTC = try #require(ISO8601DateFormatter().date(from: "2027-07-10T12:00:00Z"))
+        let cal = try calendar("Europe/Dublin")
 
-        #expect(WeatherService.dayID(for: noonUTC, calendar: calendar("Europe/Dublin")) == "2027-07-10")
+        #expect(WeatherService.dayID(for: noonUTC, calendar: cal) == "2027-07-10")
     }
 
     @Test
     func `given Auckland when a forecast day id is made late in the UTC day then it is the local date`() throws {
         let eveningUTC = try #require(ISO8601DateFormatter().date(from: "2027-07-10T20:00:00Z"))
+        let cal = try calendar("Pacific/Auckland")
 
-        #expect(WeatherService.dayID(for: eveningUTC, calendar: calendar("Pacific/Auckland")) == "2027-07-11")
+        #expect(WeatherService.dayID(for: eveningUTC, calendar: cal) == "2027-07-11")
     }
 
     @Test
     func `given New York when a forecast day id is made then it is the local date`() throws {
         let morningUTC = try #require(ISO8601DateFormatter().date(from: "2027-01-10T03:00:00Z"))
+        let cal = try calendar("America/New_York")
 
-        #expect(WeatherService.dayID(for: morningUTC, calendar: calendar("America/New_York")) == "2027-01-09")
+        #expect(WeatherService.dayID(for: morningUTC, calendar: cal) == "2027-01-09")
     }
 }
