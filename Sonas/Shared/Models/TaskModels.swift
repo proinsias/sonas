@@ -21,8 +21,6 @@ struct TodoTask: Identifiable, Equatable {
     let due: TaskDue?
     let priority: TaskPriority
     let isCompleted: Bool
-    /// True while an optimistic completion API call is in flight
-    let isCompleting: Bool
     let createdAt: Date?
     let orderIndex: Int // For stable list ordering within a project
 }
@@ -85,7 +83,6 @@ extension TodoTask {
                 due: index == 0 ? TaskDue(date: nil, string: "Today", isRecurring: false) : nil,
                 priority: .normal,
                 isCompleted: false,
-                isCompleting: false,
                 createdAt: nil,
                 orderIndex: index
             )

@@ -58,11 +58,15 @@ private struct GoogleCalendarListResponse: Decodable {
 
 extension GoogleCalendarClient {
     private static let calendarListEndpoint = "https://www.googleapis.com/calendar/v3/users/me/calendarList"
+    /// Most pages of the calendar list read (250 calendars each), far more than any account has.
+    static let maxCalendarListPages = 10
 
-    /// Every calendar in the user's list, following the page token.
+    /// Every calendar in the user's list, following the page token. Pages are capped, as the event pages are,
+    /// so a server that keeps sending a token can't keep the panel loading for ever.
     func fetchCalendarList(accessToken: String) async throws -> [GoogleCalendarListEntry] {
         var entries: [GoogleCalendarListEntry] = []
         var pageToken: String?
+        var pages = 0
         repeat {
             guard var components = URLComponents(string: Self.calendarListEndpoint) else {
                 throw CalendarServiceError.fetchFailed(NSError(domain: "GoogleCalendar", code: -1))
@@ -85,7 +89,8 @@ extension GoogleCalendarClient {
             let page = try JSONDecoder().decode(GoogleCalendarListResponse.self, from: data)
             entries += page.items
             pageToken = page.nextPageToken
-        } while pageToken != nil
+            pages += 1
+        } while pageToken != nil && pages < Self.maxCalendarListPages
         return entries
     }
 
@@ -104,6 +109,8 @@ extension GoogleCalendarClient {
         } catch let CalendarServiceError.googleAuthFailed(error) {
             throw CalendarServiceError.googleAuthFailed(error)
         } catch {
+            // Shared family calendars are left out until the list can be read again; say so in the log at least.
+            SonasLogger.error(SonasLogger.calendar, "Google calendar list unavailable, primary only", error: error)
             calendars = []
         }
         guard !calendars.isEmpty else {

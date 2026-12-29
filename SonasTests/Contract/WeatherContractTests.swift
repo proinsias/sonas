@@ -42,12 +42,11 @@ struct WeatherContractTests {
         let (_, forecast) = try await mock.fetchWeather(
             for: CLLocationCoordinate2D(latitude: 53.35, longitude: -6.26)
         )
-        let todayString = String(
-            ISO8601DateFormatter()
-                .string(from: Calendar.current.startOfDay(for: .now))
-                .prefix(10)
+        // The local date, as WeatherService writes it; GMT formatting gave yesterday east of UTC.
+        #expect(
+            forecast[0].id == WeatherService.dayID(for: .now),
+            "First forecast entry ID must be today's local date (YYYY-MM-DD)"
         )
-        #expect(forecast[0].id == todayString, "First forecast entry ID must be today's ISO date (YYYY-MM-DD)")
     }
 
     // MARK: - T048.4: All 8 required weather attributes are non-nil/non-default

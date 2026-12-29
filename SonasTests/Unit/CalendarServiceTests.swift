@@ -25,19 +25,17 @@ struct CalendarServiceTests {
             attendees: [], calendarColorHex: nil,
         )
 
-        var seen = Set<String>()
-        let deduped = [icloudEvent, googleEvent].filter { event in
-            let key = "\(event.title)|\(event.startDate.timeIntervalSince1970)"
-            return seen.insert(key).inserted
-        }
+        // The merge CalendarService itself runs, not a copy of it.
+        let deduped = CalendarMerge.merged([icloudEvent, googleEvent], now: date.addingTimeInterval(-60))
 
         #expect(deduped.count == 1, "Duplicate title+startDate must produce exactly 1 event")
+        #expect(deduped.first?.id == "ical-1", "The first copy, the device's, is kept")
     }
 
     // MARK: - T084.2: Sort order ascending
 
     @Test
-    func `given events in reverse order when sorted then ascending by start date`() {
+    func `given events in reverse order when merged then ascending by start date`() {
         let base = Date(timeIntervalSince1970: 1_744_000_000)
         let events = [
             CalendarEvent(
@@ -55,7 +53,7 @@ struct CalendarServiceTests {
                 source: .iCloud, attendees: [], calendarColorHex: nil,
             )
         ]
-        let sorted = events.sorted { $0.startDate < $1.startDate }
+        let sorted = CalendarMerge.merged(events, now: base.addingTimeInterval(-60))
         #expect(sorted.map(\.title) == ["A", "B", "C"], "Events must be sorted ascending by startDate")
     }
 

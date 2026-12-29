@@ -120,6 +120,8 @@ extension SpotifyNetworkTests {
             #expect(track?.title == "Cut To The Feeling")
             let request = try #require(SpotifyURLProtocolStub.requests(to: "api.spotify.com").first)
             #expect(request.url.path == "/v1/me/player/currently-playing")
+            // Without it Spotify sends no item while a podcast episode plays.
+            #expect(request.url.query?.contains("additional_types=episode") == true)
             #expect(request.authorization == "Bearer at-1")
         }
 

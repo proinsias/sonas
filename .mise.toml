@@ -9,6 +9,9 @@ gpg_verify = true
 status.missing_tools = "always"
 status.show_env = true
 
+# The ci-* tasks run a workflow job on this Mac with act. The label must match the jobs' `runs-on` (act skips a
+# job whose label has no --platform mapping). Running on the host means setup-xcode may switch the selected Xcode
+# with sudo; the Mac UI job's TCC (Accessibility) edit is skipped under act, so grant it yourself if needed.
 [tasks.ci-clean]
 description = 'Wipe local DerivedData so the next ci-* run starts fresh like CI'
 run = 'rm -rf .build/DerivedData'
@@ -16,27 +19,42 @@ run = 'rm -rf .build/DerivedData'
 [tasks.ci-prek]
 depends = ["ci-clean"]
 description = 'Run GitHub Actions prek linting locally using act'
-run = 'act --job prek --platform macos-15=-self-hosted'
+run = 'act --job prek --platform macos-26=-self-hosted'
 
 [tasks.ci-ui-ios]
 depends = ["ci-clean"]
 description = 'Run GitHub Actions ui-ios tests locally using act'
-run = 'act --job ui-ios --platform macos-15=-self-hosted'
+run = 'act --job ui-ios --platform macos-26=-self-hosted'
+
+[tasks.ci-ui-ipad]
+depends = ["ci-clean"]
+description = 'Run GitHub Actions ui-ipad tests locally using act'
+run = 'act --job ui-ipad --platform macos-26=-self-hosted'
 
 [tasks.ci-ui-mac]
 depends = ["ci-clean"]
 description = 'Run GitHub Actions ui-mac tests locally using act'
-run = 'act --job ui-mac --platform macos-15=-self-hosted'
+run = 'act --job ui-mac --platform macos-26=-self-hosted'
+
+[tasks.ci-ui-tv]
+depends = ["ci-clean"]
+description = 'Run GitHub Actions ui-tv tests locally using act'
+run = 'act --job ui-tv --platform macos-26=-self-hosted'
 
 [tasks.ci-unit-contract-ios]
 depends = ["ci-clean"]
 description = 'Run GitHub Actions unit-contract-ios tests locally using act'
-run = 'act --job unit-contract-ios --platform macos-15=-self-hosted'
+run = 'act --job unit-contract-ios --platform macos-26=-self-hosted'
 
 [tasks.ci-unit-contract-mac]
 depends = ["ci-clean"]
 description = 'Run GitHub Actions unit-contract-mac tests locally using act'
-run = 'act --job unit-contract-mac --platform macos-15=-self-hosted'
+run = 'act --job unit-contract-mac --platform macos-26=-self-hosted'
+
+[tasks.ci-unit-watch]
+depends = ["ci-clean"]
+description = 'Run GitHub Actions unit-watch build check locally using act'
+run = 'act --job unit-watch --platform macos-26=-self-hosted'
 
 [tasks.lint]
 description = 'Run all linters'
@@ -46,19 +64,32 @@ run = 'prek run --all-files'
 description = 'Run UI tests on iOS Simulator'
 run = '''
     set -euo pipefail
-    SIM=$(xcrun simctl list devices available | grep -m1 'iPhone [0-9]' | sed 's/.*(\([A-Z0-9-]*\)).*/\1/')
-    if [ -z "$SIM" ]; then
-        echo "No iOS Simulator runtime found. Install one via Xcode > Settings > Components." >&2
-        exit 1
-    fi
-    xcrun simctl shutdown "$SIM" 2>/dev/null || true
-    xcrun simctl boot "$SIM"
-    xcrun simctl bootstatus "$SIM" -b
+    SIM=$(.ci/boot-simulator.sh 'iPhone [0-9]')
     mkdir -p .build/DerivedData/ui-ios
     xcodebuild test \
         -scheme SonasUITests \
         -destination "platform=iOS Simulator,id=$SIM" \
         -derivedDataPath "$(pwd)/.build/DerivedData/ui-ios" \
+        -enableCodeCoverage YES \
+        -configuration Debug \
+        CODE_SIGN_IDENTITY="" \
+        CODE_SIGNING_REQUIRED=NO \
+        CODE_SIGNING_ALLOWED=NO
+'''
+
+[tasks.tests-ui-ipad]
+description = 'Run the iPad layout UI tests on an iPad Simulator (they skip on the iPhone that tests-ui-ios uses)'
+run = '''
+    set -euo pipefail
+    # Only the classes with iPad tests; the rest of SonasUITests already runs on the iPhone.
+    SIM=$(.ci/boot-simulator.sh 'iPad Pro')
+    mkdir -p .build/DerivedData/ui-ipad
+    xcodebuild test \
+        -scheme SonasUITests \
+        -destination "platform=iOS Simulator,id=$SIM" \
+        -derivedDataPath "$(pwd)/.build/DerivedData/ui-ipad" \
+        -only-testing:SonasUITests/IPadLayoutUITests \
+        -only-testing:SonasUITests/DashboardUITests \
         -enableCodeCoverage YES \
         -configuration Debug \
         CODE_SIGN_IDENTITY="" \
@@ -128,18 +159,7 @@ run = '''
     rm -rf .build/DerivedData/ui-tv
     mkdir -p .build/DerivedData/ui-tv
 
-    SIM=$(xcrun simctl list devices available \
-        | grep 'Apple TV 4K (3rd generation)' \
-        | grep -v '1080p' \
-        | sed 's/.*(\([A-Z0-9-]*\)).*/\1/' \
-        | head -1)
-    if [ -z "$SIM" ]; then
-        echo "No Apple TV 4K (3rd generation) Simulator found. Install one via Xcode > Settings > Components." >&2
-        exit 1
-    fi
-    xcrun simctl shutdown "$SIM" 2>/dev/null || true
-    xcrun simctl boot "$SIM"
-    xcrun simctl bootstatus "$SIM" -b
+    SIM=$(.ci/boot-simulator.sh 'Apple TV 4K \(3rd generation\)' '1080p')
 
     xcodebuild test \
         -scheme TVSonasUITests \
@@ -159,25 +179,22 @@ run = '''
 
 [tasks.tests-ui]
 description = 'Run all UI tests'
-depends = ["tests-ui-ios", "tests-ui-mac", "tests-ui-tv"]
+depends = ["tests-ui-ios", "tests-ui-ipad", "tests-ui-mac", "tests-ui-tv"]
 
 [tasks.tests-unit-ios]
 description = 'Run unit tests on iOS Simulator'
 run = '''
     set -euo pipefail
-    SIM=$(xcrun simctl list devices available | grep -m1 'iPhone [0-9]' | sed 's/.*(\([A-Z0-9-]*\)).*/\1/')
-    if [ -z "$SIM" ]; then
-        echo "No iOS Simulator runtime found. Install one via Xcode > Settings > Components." >&2
-        exit 1
-    fi
-    xcrun simctl shutdown "$SIM" 2>/dev/null || true
-    xcrun simctl boot "$SIM"
-    xcrun simctl bootstatus "$SIM" -b
+    SIM=$(.ci/boot-simulator.sh 'iPhone [0-9]')
     mkdir -p .build/DerivedData/unit-ios
+    # coverage-ios reads this bundle; xcodebuild refuses to overwrite an existing one.
+    RESULT="$(pwd)/.build/unit-ios.xcresult"
+    rm -rf "$RESULT"
     xcodebuild test \
         -scheme SonasTests \
         -destination "platform=iOS Simulator,id=$SIM" \
         -derivedDataPath "$(pwd)/.build/DerivedData/unit-ios" \
+        -resultBundlePath "$RESULT" \
         -parallel-testing-enabled NO \
         -configuration Debug \
         -enableCodeCoverage YES \
@@ -185,6 +202,14 @@ run = '''
         CODE_SIGNING_REQUIRED=NO \
         CODE_SIGNING_ALLOWED=NO \
         SWIFT_TESTING_ENABLED=YES
+'''
+
+[tasks.coverage-ios]
+description = 'Check Sonas/ line coverage from the last tests-unit-ios run against .ci/check-coverage.sh'
+run = '''
+    set -euo pipefail
+    xcrun xccov view --report --json .build/unit-ios.xcresult >.build/coverage-ios.json
+    .ci/check-coverage.sh .build/coverage-ios.json
 '''
 
 [tasks.tests-unit-mac]
@@ -252,10 +277,11 @@ description = 'Run all unit tests'
 depends = ["tests-unit-*"]
 
 [tasks.tests]
+# One task at a time: the iOS unit and UI tasks boot the same simulator, and the Mac UI tests drive the real UI.
 description = 'Run all tests'
-depends = [
-    "tests-ui",
-    "tests-unit",
+run = [
+    'mise run --jobs 1 tests-unit',
+    'mise run --jobs 1 tests-ui',
 ]
 
 [tools]
@@ -268,6 +294,6 @@ ripsecrets = "latest"
 shellcheck = "latest"
 shfmt = "latest"
 swiftformat = { version = "0.61.1", no_app = "true", rename_exe = "swiftformat" }
-swiftlint = "latest"
-xcodegen = "latest"
+swiftlint = "0.65.1" # keep in step with the SwiftLint rev in .pre-commit-config.yaml
+xcodegen = "2.49.1" # generates the project in every CI job; bump on purpose, not by surprise
 yamllint = "latest"

@@ -23,8 +23,9 @@ enum EventAgenda {
     /// Within this long of its start, the next event gets an "in N min" badge.
     static let badgeWindow: TimeInterval = 60 * 60
 
-    /// Events sorted by start and grouped by the day they start. `rowBudget` caps the number of
-    /// lines, headers included; a header is never left without an event under it.
+    /// Events sorted by start and grouped by the day they start, or under today when they started on an earlier
+    /// day and are still running. `rowBudget` caps the number of lines, headers included; a header is never left
+    /// without an event under it.
     static func items(
         for events: [CalendarEvent],
         now: Date,
@@ -34,7 +35,9 @@ enum EventAgenda {
         var items: [AgendaItem] = []
         var currentDay: Date?
         for event in events.sorted(by: { $0.startDate < $1.startDate }) {
-            let day = calendar.startOfDay(for: event.startDate)
+            // A multi-day event or one across midnight is fetched while it runs. Under the day it started, it
+            // got that past day's weekday name, which reads as next week, above "Today".
+            let day = max(calendar.startOfDay(for: event.startDate), calendar.startOfDay(for: now))
             if day != currentDay {
                 items.append(.header(day: day, title: dayTitle(for: day, now: now, calendar: calendar)))
                 currentDay = day

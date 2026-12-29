@@ -25,7 +25,8 @@ struct TVTasksPanel: View {
             title: "Tasks",
             icon: Icon.tasks,
             tint: AppSection.tasks.tint,
-            staleSince: vm.error != nil ? vm.lastUpdated : nil
+            // liveDataFailed: cached tasks are on screen and the live fetch failed (error stays nil then).
+            staleSince: vm.liveDataFailed || vm.error != nil ? vm.lastUpdated : nil
         ) {
             if !vm.isConnected {
                 TVPlaceholder(icon: Icon.connect, message: "Select to connect Todoist")
@@ -191,7 +192,7 @@ private struct TVTaskRow: View {
 
     var body: some View {
         HStack(spacing: Layout.spacingM) {
-            Image(systemName: task.isCompleting ? "circle.dashed" : Icon.incomplete)
+            Image(systemName: Icon.incomplete)
                 .font(.title3)
                 .foregroundStyle(task.priority >= .high ? Color.errorRed : Color.accent)
                 .accessibilityHidden(true)

@@ -10,8 +10,9 @@ import Testing
 /// The view models live as long as `SonasRootView`, so a restart must replace the previous
 /// refresh timer or location stream, not add another one that `stop()` can no longer reach.
 ///
-/// `WeatherViewModel` has the same timer fix but no test here: it reads the home location from
-/// `AppConfiguration.shared`, which a test cannot replace yet, and without one it never fetches.
+/// `WeatherViewModel.start()` replaces its timer the same way, but no test here covers that: its refresh
+/// interval is a fixed 15 minutes, too long for a test to watch a leaked timer fire. The weather test below
+/// covers a different case, two overlapping `run()` loops fetching once.
 @MainActor
 @Suite("Panel restart")
 struct PanelRestartTests {
@@ -114,7 +115,7 @@ struct PanelRestartTests {
     @Test
     func `given location started twice then the first stream is torn down`() async throws {
         let service = StreamCountingLocationService()
-        let vm = LocationViewModel(service: service)
+        let vm = LocationViewModel(service: service, cache: CacheService(container: nil))
 
         await vm.start()
         await vm.start()

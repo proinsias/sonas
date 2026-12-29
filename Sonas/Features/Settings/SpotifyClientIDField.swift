@@ -15,7 +15,22 @@ struct SpotifyClientIDField: View {
     }
 
     private var canSave: Bool {
-        SpotifyConfig(clientID: trimmed) != nil && trimmed != savedClientID
+        SpotifyClientIDField.isWellFormed(trimmed) && SpotifyConfig(clientID: trimmed) != nil
+            && trimmed != savedClientID
+    }
+
+    /// Spotify client IDs are 32 hexadecimal characters. Anything else (a partial paste, or one with its
+    /// "Client ID" label) was saved for every device and opened a sign-in page that failed with INVALID_CLIENT.
+    static func isWellFormed(_ clientID: String) -> Bool {
+        clientID.count == 32 && clientID.allSatisfy(\.isHexDigit)
+    }
+
+    /// Why Save is unavailable for what was typed, when it isn't simply empty or unchanged.
+    private var problem: String? {
+        guard !trimmed.isEmpty, trimmed != savedClientID, !SpotifyClientIDField.isWellFormed(trimmed) else {
+            return nil
+        }
+        return "A Spotify client ID is 32 letters and digits, 0 to 9 and a to f."
     }
 
     var body: some View {
@@ -27,6 +42,11 @@ struct SpotifyClientIDField: View {
                 .textInputAutocapitalization(.never)
             #endif
                 .accessibilityIdentifier("SpotifyClientIDField")
+            if let problem {
+                Text(problem)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondaryLabel)
+            }
             Button("Save Client ID") {
                 SpotifyClientIDStore.save(clientID: trimmed)
                 savedClientID = trimmed
@@ -35,6 +55,9 @@ struct SpotifyClientIDField: View {
             .disabled(!canSave)
             .accessibilityInfo("Save Spotify client ID", hint: "Stores it for all your devices")
         }
-        .onAppear { input = savedClientID ?? "" }
+        // The owner loads the saved ID when it appears, which may be after this field appears.
+        .onChange(of: savedClientID, initial: true) { _, saved in
+            if input.isEmpty { input = saved ?? "" }
+        }
     }
 }

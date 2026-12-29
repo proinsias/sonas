@@ -62,41 +62,62 @@ final class LocationViewModel {
         if !hasReceivedMembers { isLoading = true }
         error = nil
         await service.startPublishing()
+        // run() cancels this start when the last panel leaves. A start still waiting on CloudKit then must not
+        // take over, and so cancel, the stream that a newer start has opened.
+        guard !Task.isCancelled else { return }
+        // startPublishing() keeps a failed first fetch to itself, and the skeleton would cover it for good.
+        // Fetching here once more shows that failure as an error with Retry.
+        if !hasReceivedMembers { await refresh() }
         let stream = service.familyLocations
         // withCheckedContinuation suspends start() entirely, releasing the
         // @MainActor so streamTask can run and deliver its first value.
         // Task.yield() spin-loops are unreliable on @MainActor in Swift Testing.
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            // start() runs each time the panel appears; end the previous stream instead of
-            // leaving it running where stop() can no longer reach it.
-            streamTask?.cancel()
-            streamTask = Task { [weak self, onArrival] in
-                var signaled = false
-                for await updated in stream {
-                    guard !Task.isCancelled else { break }
-                    let sorted = updated.sorted { $0.displayName < $1.displayName }
+            listen(to: stream, resumingOnFirstValue: cont)
+        }
+    }
 
-                    for arrival in self?.newArrivals(in: sorted) ?? [] {
-                        if let onArrival {
-                            Task { await onArrival(arrival.memberName, arrival.placeName) }
-                        }
-                    }
-
-                    self?.members = sorted
-                    await self?.saveForMenuBar(sorted)
-                    self?.hasReceivedMembers = true
-                    self?.isLoading = false
-                    if !signaled {
-                        signaled = true
-                        cont.resume()
-                    }
-                }
-                // Resume in case the stream finished before yielding any value.
+    /// Follows `stream` in `streamTask`, resuming `cont` once, on the first list or when the stream ends.
+    private func listen(
+        to stream: AsyncStream<[FamilyMember]>,
+        resumingOnFirstValue cont: CheckedContinuation<Void, Never>
+    ) {
+        // start() runs each time the panel appears; end the previous stream instead of
+        // leaving it running where stop() can no longer reach it.
+        streamTask?.cancel()
+        streamTask = Task { [weak self] in
+            var signaled = false
+            for await updated in stream {
+                guard !Task.isCancelled else { break }
+                await self?.receive(updated)
                 if !signaled {
+                    signaled = true
                     cont.resume()
                 }
             }
+            // Resume in case the stream finished before yielding any value.
+            if !signaled {
+                cont.resume()
+            }
         }
+    }
+
+    /// Shows a list that arrived from the stream, announcing anyone who just arrived somewhere.
+    private func receive(_ updated: [FamilyMember]) async {
+        let sorted = updated.sorted { $0.displayName < $1.displayName }
+        // The detector remembers where everyone was, so it sees every list, announced or not.
+        let arrivals = newArrivals(in: sorted)
+        if let onArrival {
+            for arrival in arrivals {
+                Task { await onArrival(arrival.memberName, arrival.placeName) }
+            }
+        }
+        members = sorted
+        // A list that arrives (a push, a refresh) means CloudKit answers again.
+        error = nil
+        await saveForMenuBar(sorted)
+        hasReceivedMembers = true
+        isLoading = false
     }
 
     /// Keeps the family list live while at least one panel shows it; attach with `.task`.
@@ -151,12 +172,16 @@ final class LocationViewModel {
         guard service.unavailableReason == nil else { return }
         do {
             _ = try await service.refresh()
+            // A fetch that works again (Retry, pull to refresh) replaces the error with the members.
+            error = nil
         } catch {
             self.error = PanelError(
                 title: "Location Unavailable",
                 message: error.localizedDescription,
                 isRetryable: true,
             )
+            // The panel shows the skeleton before the error, so leave the loading state or the error never shows.
+            isLoading = false
         }
     }
 

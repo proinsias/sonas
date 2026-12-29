@@ -47,11 +47,13 @@ Run `mise install` once. Building and testing need Xcode on a Mac; `project.yml`
 | `mise run tests-unit-mac`   | Builds the Mac app and runs the Mac-only unit tests               |
 | `mise run tests-unit-watch` | watchOS compile check                                             |
 | `mise run tests-ui-ios`     | UI tests on an iOS Simulator (also `tests-ui-mac`, `tests-ui-tv`) |
-| `mise run tests`            | Everything                                                        |
+| `mise run tests-ui-ipad`    | The iPad layout UI tests on an iPad Simulator                     |
+| `mise run tests`            | Everything, one task at a time                                    |
+| `mise run coverage-ios`     | Coverage gate (`.ci/check-coverage.sh`) on the last iOS unit run  |
 | `mise run lint`             | All pre-commit hooks (`prek run --all-files`)                     |
 
-Linting works without Xcode, including on Linux, with the release binaries of the pinned versions (`swiftformat` in
-`.mise.toml`, SwiftLint in `.pre-commit-config.yaml`):
+Linting works without Xcode, including on Linux, with the release binaries of the pinned versions (`swiftformat` and
+`swiftlint` in `.mise.toml`; keep SwiftLint's version there in step with its `rev` in `.pre-commit-config.yaml`):
 
 ```sh
 swiftformat --lint .                 # formatting, as the swiftformat hook checks it
@@ -61,7 +63,10 @@ swiftlint lint --strict --no-cache   # warnings fail, as in CI
 On Linux SwiftLint skips the rules that need SourceKit (custom rules, `multiline_function_chains`,
 `literal_expression_end_indentation`, `statement_position`); CI's Lint job runs them.
 
-Test names follow the given/when/then pattern (`.swiftlint.yml` custom rule). New Swift files under `Sonas/` are picked
+Swift Testing test names are backticked sentences that start with a lower-case letter and say what is set up, what
+happens and what should result (given/when/then in prose), for example
+`` `a cancelled caller does not leave the project list failed` ``. SwiftLint's `identifier_name` rejects a name that
+starts with a capital letter; nothing lints the wording, so reviews check it. New Swift files under `Sonas/` are picked
 up by XcodeGen; check `project.yml.template` for which targets include a folder (the Apple TV and Watch targets include
 only parts of `Sonas/`).
 

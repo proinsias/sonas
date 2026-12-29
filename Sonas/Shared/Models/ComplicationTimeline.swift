@@ -35,10 +35,14 @@ enum ComplicationTimeline {
                 // When an event ends, the following one becomes "next up".
                 moments.insert(event.end)
             }
-            // Calendar and weather data cross their staleness thresholds at known times.
-            for threshold in [eventsStaleAfter, weatherStaleAfter] {
-                let moment = snapshot.updatedAt.addingTimeInterval(threshold + 1)
-                if moment > now, moment <= limit { moments.insert(moment) }
+            // Calendar and weather data cross their staleness thresholds at known times. Each is aged from its
+            // own update time: a background refresh can bring one without the other.
+            let thresholds = [
+                snapshot.updatedAt.addingTimeInterval(eventsStaleAfter + 1),
+                (snapshot.weatherUpdatedAt ?? snapshot.updatedAt).addingTimeInterval(weatherStaleAfter + 1)
+            ]
+            for moment in thresholds where moment > now && moment <= limit {
+                moments.insert(moment)
             }
         }
         return Array(moments.sorted().prefix(maxEntries))

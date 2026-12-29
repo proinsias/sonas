@@ -80,13 +80,17 @@ final class IPadLayoutUITests: XCTestCase {
         app.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["Family"].waitForExistence(timeout: 2), "Should navigate to Family via ⌘+2")
 
-        // Test Command+1 (Dashboard)
+        // Test Command+1 (Dashboard). The Family section shows no "LocationPanel" (only the dashboard tags its
+        // panels), so waiting for it proves ⌘+1 switched back rather than reading a stale screen.
         app.typeKey("1", modifierFlags: .command)
-        XCTAssertTrue(app.buttons["Dashboard"].isSelected || app.otherElements["LocationPanel"].exists)
+        XCTAssertTrue(
+            app.otherElements["LocationPanel"].waitForExistence(timeout: 3),
+            "Should navigate back to the dashboard via ⌘+1"
+        )
 
-        // Test Command+R (Refresh All)
+        // Test Command+R (Refresh All). The refresh leaves nothing on screen to wait for, so this only checks the
+        // app stays on the dashboard; AppSectionTests pins that the item is plain ⌘R, not Shift-⌘R.
         app.typeKey("r", modifierFlags: .command)
-        // Refresh is fire-and-forget; verify the app remains stable and the current view is still shown
         XCTAssertTrue(app.otherElements["LocationPanel"].waitForExistence(timeout: 3))
     }
 
@@ -295,12 +299,16 @@ final class IPadLayoutUITests: XCTestCase {
 
         app.launch()
 
-        // Check if sidebar toggle button exists (standard SwiftUI NavigationSplitView behavior)
-        let sidebarToggle = app.buttons["ToggleSidebar"]
-        if sidebarToggle.exists {
-            sidebarToggle.tap()
-            // Sidebar should be hidden or at least the dashboard should remain
-            XCTAssertTrue(app.otherElements["LocationPanel"].exists)
-        }
+        // NavigationSplitView shows a sidebar toggle on iPad. Assert it rather than skipping the check when it is
+        // missing, so a lost toggle fails the test instead of passing it with nothing checked.
+        // Older iPadOS releases gave the system toggle the identifier "ToggleSidebar"; current ones only label it
+        // ("Hide Sidebar" / "Show Sidebar"), and the first CI run on iPadOS 26 found no button by that identifier.
+        let sidebarToggle = app.buttons.matching(
+            NSPredicate(format: "identifier == 'ToggleSidebar' OR label CONTAINS[c] 'sidebar'")
+        ).firstMatch
+        XCTAssertTrue(sidebarToggle.waitForExistence(timeout: 5), "The iPad sidebar should have a toggle button")
+        sidebarToggle.tap()
+        // The detail column keeps the dashboard whether the sidebar hides or slides over it.
+        XCTAssertTrue(app.otherElements["LocationPanel"].waitForExistence(timeout: 3))
     }
 }

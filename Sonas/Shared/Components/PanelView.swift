@@ -1,14 +1,6 @@
 import SwiftUI
 
-// MARK: - Panel state
-
-/// The loading/data/error lifecycle state for a single dashboard panel.
-enum PanelState<T> {
-    case loading
-    case loaded(T)
-    case error(PanelError)
-    case stale(T, lastUpdated: Date) // Cached data shown offline with timestamp badge
-}
+// MARK: - Panel environment
 
 extension EnvironmentValues {
     /// Optional trailing control shown in every `PanelView` header below this point in the tree
@@ -121,10 +113,14 @@ struct PanelView<Content: View>: View {
     @ViewBuilder
     private var timestamp: some View {
         if let lastUpdated {
-            Text(lastUpdated, format: .relative(presentation: .named))
-                .font(.timestamp)
-                .foregroundStyle(Color.secondaryLabel)
-                .accessibilityLabel("Last updated \(lastUpdated.formatted(.relative(presentation: .named)))")
+            // A formatted relative date is worked out once per render, and a card redraws only when its view model
+            // changes; the timeline keeps "5 min ago" (and its VoiceOver label) true in between.
+            TimelineView(.everyMinute) { _ in
+                Text(lastUpdated, format: .relative(presentation: .named))
+                    .font(.timestamp)
+                    .foregroundStyle(Color.secondaryLabel)
+                    .accessibilityLabel("Last updated \(lastUpdated.formatted(.relative(presentation: .named)))")
+            }
         }
     }
 }
@@ -193,7 +189,10 @@ private struct StaleDataBadge: View {
                 .accessibilityHidden(true)
             Group {
                 if let lastUpdated {
-                    Text("Updated \(lastUpdated, format: .relative(presentation: .named))")
+                    // Offline, nothing else redraws the card, so the age would stop at its last render.
+                    TimelineView(.everyMinute) { _ in
+                        Text("Updated \(lastUpdated, format: .relative(presentation: .named))")
+                    }
                 } else {
                     Text("Offline")
                 }

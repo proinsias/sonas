@@ -15,12 +15,15 @@ final class DashboardViewModel {
 
     private(set) var isShowingSettings: Bool = false
 
+    /// - Parameter cache: Where the family and events are saved for the Mac menu bar; nil means
+    ///   `CacheService.shared`. Tests pass their own so they never write into the app's cache.
     init(
         locationService: any LocationServiceProtocol,
         calendarService: any CalendarServiceProtocol,
+        cache: CacheServiceProtocol? = nil,
     ) {
-        locationVM = LocationViewModel(service: locationService)
-        eventsVM = EventsViewModel(service: calendarService)
+        locationVM = LocationViewModel(service: locationService, cache: cache)
+        eventsVM = EventsViewModel(service: calendarService, cache: cache)
     }
 
     // MARK: - Convenience factory
@@ -54,16 +57,19 @@ final class DashboardViewModel {
     }
 
     /// Refreshes every panel at once. Pull-to-refresh, the toolbar button and ⌘R all call this;
-    /// `SonasRootView` owns the other view models, so it passes them in.
+    /// `SonasRootView` owns the other view models, so it passes them in. Now Playing is included so a refresh
+    /// doesn't leave its card on the old track until its own 30-second poll.
     func refreshEverything(
         weather: WeatherViewModel,
         tasks: TasksViewModel,
-        photos: PhotoViewModel
+        photos: PhotoViewModel,
+        nowPlaying: NowPlayingViewModel
     ) async {
         async let dashboard: () = refreshAll()
         async let weatherRefresh: () = weather.refresh()
         async let tasksRefresh: () = tasks.refresh()
         async let photosRefresh: () = photos.reload()
-        _ = await (dashboard, weatherRefresh, tasksRefresh, photosRefresh)
+        async let nowPlayingRefresh: () = nowPlaying.refresh()
+        _ = await (dashboard, weatherRefresh, tasksRefresh, photosRefresh, nowPlayingRefresh)
     }
 }

@@ -170,14 +170,17 @@ If any panel shows an error instead of mock data, double-check that the environm
 1. Enable **WeatherKit** capability (requires Apple Developer portal approval — can take minutes to hours; simulator
    fallback available via `WeatherServiceMock`). Go to [developer.apple.com](https://developer.apple.com) →
    Certificates, IDs & Profiles → Identifiers → your app's Bundle ID → enable **WeatherKit**.
-1. Enable **CloudKit** → container `iCloud.com.yourteam.sonas` (auto-derived from your bundle ID at runtime). Works
-   automatically once all family members have the app installed and have granted Location permission. No external
-   account needed beyond iCloud.
+1. Enable **CloudKit** → container `iCloud.com.yourteam.sonas` (the iOS app's bundle ID with `iCloud.` in front; the Mac
+   and Apple TV apps use the same container). Works automatically once each family member's iPhone has the app and
+   Location permission: only the iPhone publishes its location; iPad, Mac and Apple TV read it. No external account
+   needed beyond iCloud.
 1. Enable **Background Modes** → Background fetch, Remote notifications.
 1. Enable **Push Notifications** (required by CloudKit subscriptions)
 1. Repeat these steps for the **SonasTests**, **SonasUITests**, **WatchSonas**, and **TVSonas** targets, using the same
    Team and a matching bundle ID suffix.
-1. In `project.yml`, uncomment the corresponding capability and entitlement lines.
+1. In `project.yml`, add the entitlement keys and the `SonasCloudKitEnabled` Info.plist key that the comments on each
+   app target list (including `aps-environment` for the CloudKit pushes), then run `xcodegen generate`. XcodeGen
+   rewrites the entitlements files on every run, so changes made only in Xcode's Signing & Capabilities tab are lost.
 
 ### Google Calendar
 
@@ -331,20 +334,20 @@ SonasUITests/                   ← Full end-to-end UI tests
 
 <!-- editorconfig-checker-disable -->
 
-| Problem                                                          | Fix                                                                                                                                                                        |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `xcodegen: command not found`                                    | Run `brew install xcodegen`, then close and reopen Terminal                                                                                                                |
-| Packages don't resolve ("Failed to fetch")                       | In Xcode: File → Packages → Reset Package Caches                                                                                                                           |
-| "Signing certificate … not found"                                | Follow Step 7 again; make sure your Apple ID is signed in                                                                                                                  |
-| WeatherKit build error                                           | Keep `USE_MOCK_WEATHER=1` until you have a paid developer account                                                                                                          |
-| WeatherKit returns no data in simulator                          | WeatherKit approval can take time after first enabling it. Use `USE_MOCK_WEATHER=1` while waiting.                                                                         |
-| CloudKit container not found                                     | Ensure the container name in the Apple Developer portal exactly matches `iCloud.<your-bundle-id>`. The app derives this automatically from `Bundle.main.bundleIdentifier`. |
-| CloudKit "No schema" error on first real-device run              | Normal — CloudKit auto-creates the schema on first launch in development. Check CloudKit Dashboard to confirm the `FamilyLocation` record type appeared                    |
-| `xcodegen generate` adds duplicate files                         | This can happen if you moved a file. Run `git status` to find the duplicate, then delete the orphan from disk                                                              |
-| Build fails after adding a new `.swift` file                     | Re-run `xcodegen generate` — new files are not auto-discovered                                                                                                             |
-| "Entitlement com.apple.developer.weatherkit not found" on device | Enable WeatherKit in the Apple Developer portal for your Bundle ID                                                                                                         |
-| "Failed to register bundle identifier"                           | The bundle ID is taken. Add initials or a unique suffix.                                                                                                                   |
-| Google Sign-In fails                                             | Confirm the URL scheme in `project.yml` matches the full client ID from Google Cloud Console, and that the redirect URI is registered.                                     |
+| Problem                                                          | Fix                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xcodegen: command not found`                                    | Run `brew install xcodegen`, then close and reopen Terminal                                                                                                                                                         |
+| Packages don't resolve ("Failed to fetch")                       | In Xcode: File → Packages → Reset Package Caches                                                                                                                                                                    |
+| "Signing certificate … not found"                                | Follow Step 7 again; make sure your Apple ID is signed in                                                                                                                                                           |
+| WeatherKit build error                                           | Keep `USE_MOCK_WEATHER=1` until you have a paid developer account                                                                                                                                                   |
+| WeatherKit returns no data in simulator                          | WeatherKit approval can take time after first enabling it. Use `USE_MOCK_WEATHER=1` while waiting.                                                                                                                  |
+| CloudKit container not found                                     | Ensure the container name in the Apple Developer portal exactly matches `iCloud.<your iOS bundle ID>` and that all three App IDs list it. The app derives it from its bundle ID without the `.mac` or `.tv` ending. |
+| CloudKit "No schema" error on first real-device run              | Normal — CloudKit auto-creates the schema on first launch in development. Check CloudKit Dashboard to confirm the `FamilyLocation` record type appeared                                                             |
+| `xcodegen generate` adds duplicate files                         | This can happen if you moved a file. Run `git status` to find the duplicate, then delete the orphan from disk                                                                                                       |
+| Build fails after adding a new `.swift` file                     | Re-run `xcodegen generate` — new files are not auto-discovered                                                                                                                                                      |
+| "Entitlement com.apple.developer.weatherkit not found" on device | Enable WeatherKit in the Apple Developer portal for your Bundle ID                                                                                                                                                  |
+| "Failed to register bundle identifier"                           | The bundle ID is taken. Add initials or a unique suffix.                                                                                                                                                            |
+| Google Sign-In fails                                             | Confirm the URL scheme in `project.yml` matches the full client ID from Google Cloud Console, and that the redirect URI is registered.                                                                              |
 
 <!-- editorconfig-checker-enable -->
 

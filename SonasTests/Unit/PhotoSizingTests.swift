@@ -26,10 +26,6 @@ struct PhotoSizingTests {
         func loadFullImage(for _: Photo) async throws -> Data {
             Data()
         }
-
-        func selectSharedAlbum() async throws -> String {
-            "Album"
-        }
     }
 
     @Test(arguments: [

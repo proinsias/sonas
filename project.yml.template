@@ -39,6 +39,8 @@ targets:
       - path: Sonas
         excludes:
           - '**/*.md'
+          # Reference copy only; without this it would be copied into the app bundle as a resource.
+          - 'Info.plist.template'
           - 'Platform/TV/TVSonasApp.swift'
           - 'Platform/Watch/**'
           - 'Platform/WatchComplications/**'
@@ -108,16 +110,21 @@ targets:
       properties:
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
-    capabilities:
-      - BackgroundModes
-    # WeatherKit and CloudKit/iCloud capabilities require a paid Apple Developer account.
-    # Re-enable once a paid account is available:
-    #   entitlements properties: com.apple.developer.weatherkit, com.apple.developer.icloud-services,
-    #       com.apple.developer.icloud-container-identifiers
-    #   capabilities: WeatherKit, CloudKit
-    #   info properties: SonasCloudKitEnabled: true (on each app target that gets the iCloud
-    #       entitlement). Without it, family locations stay off instead of crashing; see
-    #       Sonas/Features/Location/CloudKitAvailability.swift.
+    # XcodeGen has no `capabilities` key: a capability is on only when its key is in `entitlements.properties`
+    # (background modes come from UIBackgroundModes in `info`).
+    # WeatherKit and CloudKit/iCloud require a paid Apple Developer account. Re-enable once one is available by
+    # adding to `entitlements.properties`:
+    #   com.apple.developer.weatherkit: true
+    #   com.apple.developer.icloud-services: [CloudKit]
+    #   com.apple.developer.icloud-container-identifiers: [iCloud.com.yourteam.sonas]
+    #       One container for every platform, named after this (iOS) app's bundle ID; the Mac and Apple TV
+    #       targets list the same one, so all devices read the same family records.
+    #   aps-environment: development
+    #       The family-location CloudKit pushes need it: without it registerForRemoteNotifications fails and
+    #       no push arrives. Xcode switches it to production when exporting for the App Store.
+    # and to `info.properties`: SonasCloudKitEnabled: true (on each app target that gets the iCloud
+    #   entitlement). Without it, family locations stay off instead of crashing; see
+    #   Sonas/Features/Location/CloudKitAvailability.swift.
     dependencies:
       - package: SonasDependencies
       # Embeds the watch app (and, through it, the complications extension) in the iOS app, so it
@@ -333,10 +340,15 @@ targets:
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:
-      []
-    # WeatherKit capability requires a paid Apple Developer account.
-    # Re-enable once a paid account is available:
-    #   capabilities: WeatherKit
+      # Embeds the Top Shelf extension, so the Apple TV Home screen can show the photo and next event. It is
+      # also the only thing that builds the extension (no scheme or CI job names it).
+      - target: TVTopShelfExtension
+    # WeatherKit and CloudKit require a paid Apple Developer account. Re-enable once one is available, as on
+    # the iOS target: `entitlements.properties` com.apple.developer.weatherkit: true,
+    # com.apple.developer.icloud-services: [CloudKit] and
+    # com.apple.developer.icloud-container-identifiers: [iCloud.com.yourteam.sonas] (the iOS app's container),
+    # plus `info.properties` SonasCloudKitEnabled: true. The Apple TV registers for no pushes, so it needs no
+    # aps-environment.
     scheme:
       environmentVariables:
         USE_MOCK_LOCATION: '1'
@@ -366,8 +378,8 @@ targets:
     platform: tvOS
     deploymentTarget: '18.0'
     sources:
+      # The folder includes TVTopShelfSnapshot.swift, which TVSonas also compiles.
       - path: TVTopShelfExtension
-      - path: TVTopShelfExtension/TVTopShelfSnapshot.swift # Shared source file
     info:
       path: TVTopShelfExtension/Info.plist
       properties:
@@ -375,15 +387,15 @@ targets:
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
         NSExtension:
-          NSExtensionPointIdentifier: com.apple.tvos.topshelf
+          NSExtensionPointIdentifier: com.apple.tv-top-shelf
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TopShelfContentProvider
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourteam.sonas.tv.topshelf
+    # XcodeGen has no `capabilities` key: a capability is on only when its key is in the entitlements file. This
+    # one is hand-kept (no `properties`, so XcodeGen doesn't generate it) and declares no App Group yet.
     entitlements:
       path: TVTopShelfExtension/TVTopShelfExtension.entitlements
-    capabilities:
-      - AppGroup
   # ─── macOS App ────────────────────────────────────────────────────────────────
   MacSonas:
     type: application
@@ -411,13 +423,14 @@ targets:
         CFBundleShortVersionString: '$(MARKETING_VERSION)'
         CFBundleVersion: '$(CURRENT_PROJECT_VERSION)'
         ITSAppUsesNonExemptEncryption: NO
-        # The Mac asks for location to publish its own position (LocationService), not to show a map.
+        # The Mac no longer publishes its own position (only the iPhone does); it asks for location only when
+        # "Use Current Location" picks the home place.
         NSLocationUsageDescription:
-          'Sonas saves this Mac''s location to your private iCloud so the Family panel on your other devices can
-          show where it is, for example "At home".'
+          'Sonas uses this Mac''s location when you choose Use Current Location for your home place, which sets
+          the weather and the "At home" label.'
         NSLocationWhenInUseUsageDescription:
-          'Sonas saves this Mac''s location to your private iCloud so the Family panel on your other devices can
-          show where it is, for example "At home".'
+          'Sonas uses this Mac''s location when you choose Use Current Location for your home place, which sets
+          the weather and the "At home" label.'
         NSPhotoLibraryUsageDescription:
           'Sonas shows a slideshow of the photo album you choose, such as your family''s iCloud Shared Album.'
         NSCalendarsFullAccessUsageDescription: 'Sonas shows your upcoming events from the calendars on this device.'
@@ -442,11 +455,16 @@ targets:
         com.apple.security.app-sandbox: true
         # Google Calendar, Todoist, Spotify, Open-Meteo and WeatherKit.
         com.apple.security.network.client: true
-        # LocationService publishes this Mac's position.
+        # "Use Current Location" for the home place.
         com.apple.security.personal-information.location: true
         # Hardened runtime blocks PhotoKit without this, so macOS never prompts or lists the app.
         com.apple.security.personal-information.photos-library: true
         com.apple.security.personal-information.calendars: true
+        # WeatherKit and CloudKit require a paid Apple Developer account. Re-enable once one is available, as on
+        # the iOS target: com.apple.developer.weatherkit: true, com.apple.developer.icloud-services: [CloudKit],
+        # com.apple.developer.icloud-container-identifiers: [iCloud.com.yourteam.sonas] (the iOS app's container)
+        # and com.apple.developer.aps-environment: development (the macOS name of the push key), plus
+        # `info.properties` SonasCloudKitEnabled: true.
         keychain-access-groups:
           - '$(AppIdentifierPrefix)com.yourteam.sonas.shared'
     dependencies:

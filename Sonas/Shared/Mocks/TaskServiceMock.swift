@@ -34,20 +34,20 @@ final class TaskServiceMock: TaskServiceProtocol, @unchecked Sendable {
                 string: "tomorrow",
                 isRecurring: false
             ),
-            priority: .medium, isCompleted: false, isCompleting: false,
+            priority: .medium, isCompleted: false,
             createdAt: .now, orderIndex: 0
         ),
         TodoTask(
             id: "task-2", content: "School pickup at 3pm", description: "",
             projectID: "proj-1", projectName: "Home",
             due: TaskDue(date: .now, string: "today", isRecurring: true),
-            priority: .high, isCompleted: false, isCompleting: false,
+            priority: .high, isCompleted: false,
             createdAt: .now, orderIndex: 1
         ),
         TodoTask(
             id: "task-3", content: "Review insurance policy", description: "",
             projectID: "proj-2", projectName: "Admin",
-            due: nil, priority: .normal, isCompleted: false, isCompleting: false,
+            due: nil, priority: .normal, isCompleted: false,
             createdAt: .now, orderIndex: 0
         )
     ]

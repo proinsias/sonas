@@ -179,6 +179,8 @@ actor SpotifyAccessTokenProvider {
     private let now: @Sendable () -> Date
 
     private var cached: (token: String, expiresAt: Date)?
+    /// The refresh under way, which concurrent `accessToken()` callers join instead of starting their own.
+    private var inFlightRefresh: Task<String, any Error>?
 
     /// Refresh this long before the real expiry so a request in flight never uses a dead token.
     private static let expirySkew: TimeInterval = 60
@@ -248,6 +250,24 @@ actor SpotifyAccessTokenProvider {
     /// - Throws: `SpotifyError`.
     func accessToken() async throws -> String {
         if let cached, cached.expiresAt > now() { return cached.token }
+        // Two refreshes with the same refresh token race: when the first answer rotates it, the second answer
+        // looks like a different account's (see `requestToken`) and fails. One refresh serves every caller.
+        if let inFlightRefresh { return try await inFlightRefresh.value }
+        let task = Task { try await refreshAccessToken() }
+        inFlightRefresh = task
+        defer { if inFlightRefresh == task { inFlightRefresh = nil } }
+        return try await task.value
+    }
+
+    /// Drops the cached token (for example after the API answered 401) so the next call refreshes.
+    func invalidate() {
+        cached = nil
+    }
+
+    // MARK: Private
+
+    /// Gets a new access token with the stored refresh token. Only `accessToken()` calls this, one at a time.
+    private func refreshAccessToken() async throws -> String {
         guard let config = configProvider() else { throw SpotifyError.notConfigured }
         guard let refreshToken = loadRefreshToken(), !refreshToken.isEmpty else { throw SpotifyError.notConnected }
 
@@ -262,13 +282,6 @@ actor SpotifyAccessTokenProvider {
             return try await refresh(with: latest, clientID: config.clientID)
         }
     }
-
-    /// Drops the cached token (for example after the API answered 401) so the next call refreshes.
-    func invalidate() {
-        cached = nil
-    }
-
-    // MARK: Private
 
     private func refresh(with refreshToken: String, clientID: String) async throws -> String {
         try await requestToken([
@@ -299,6 +312,14 @@ actor SpotifyAccessTokenProvider {
 
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         if let token = json?["access_token"] as? String {
+            // The actor was free while the request was in flight. A sign-out, or a sign-in to another account,
+            // that happened meanwhile wins: storing this answer's tokens would undo it on every device.
+            if let used = fields["refresh_token"] {
+                guard let stored = loadRefreshToken(), !stored.isEmpty else { throw SpotifyError.notConnected }
+                guard stored == used else {
+                    throw SpotifyError.requestFailed("the Spotify account changed during a refresh")
+                }
+            }
             if let rotated = json?["refresh_token"] as? String, !rotated.isEmpty {
                 saveRefreshToken(rotated)
             }

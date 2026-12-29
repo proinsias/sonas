@@ -220,6 +220,43 @@ extension SpotifyNetworkTests {
             #expect(SpotifyPKCE.challenge(for: verifier) == challenge.value)
         }
 
+        /// The user disconnected Spotify (here or on another device) while an hourly refresh was in flight.
+        @Test
+        func `a sign-out during a refresh is not undone when the refresh answers`() async {
+            SpotifyURLProtocolStub.enqueue(
+                "accounts.spotify.com",
+                json: #"{"access_token":"at-1","expires_in":3600,"refresh_token":"r2"}"#
+            )
+            let token = TokenBox("r1")
+            SpotifyURLProtocolStub.onRequest = { token.value = nil }
+            let provider = SpotifyAccessTokenProvider.stubbed(token: token)
+
+            await #expect(throws: SpotifyError.notConnected) {
+                try await provider.accessToken()
+            }
+            #expect(token.value == nil)
+            #expect(token.saves.isEmpty)
+            #expect(!provider.isConnected)
+        }
+
+        /// Another account was connected while a refresh of the old one was in flight.
+        @Test
+        func `a refresh of the previous account does not replace a newly connected one`() async {
+            SpotifyURLProtocolStub.enqueue(
+                "accounts.spotify.com",
+                json: #"{"access_token":"at-old","expires_in":3600,"refresh_token":"r-old-2"}"#
+            )
+            let token = TokenBox("r-old")
+            SpotifyURLProtocolStub.onRequest = { token.value = "r-new" }
+            let provider = SpotifyAccessTokenProvider.stubbed(token: token)
+
+            await #expect(throws: SpotifyError.requestFailed("the Spotify account changed during a refresh")) {
+                try await provider.accessToken()
+            }
+            #expect(token.value == "r-new")
+            #expect(token.saves.isEmpty)
+        }
+
         @Test
         func `sign-out forgets the stored token`() async {
             let token = TokenBox("r1")
@@ -232,4 +269,25 @@ extension SpotifyNetworkTests {
 /// Captures a value from the `@Sendable` sign-in closure.
 final class URLBox: @unchecked Sendable {
     var value: String?
+}
+
+// MARK: - Client ID field
+
+@Suite("Spotify client ID field")
+@MainActor
+struct SpotifyClientIDFieldTests {
+    @Test
+    func `a 32 character hexadecimal client ID can be saved`() {
+        #expect(SpotifyClientIDField.isWellFormed("0123456789abcdef0123456789ABCDEF"))
+    }
+
+    @Test(arguments: [
+        "0123456789abcdef", // part of an ID
+        "Client ID 0123456789abcdef0123456789abcdef", // copied with its label
+        "0123456789abcdef0123456789abcdeg", // not hexadecimal
+        ""
+    ])
+    func `anything else cannot be saved`(clientID: String) {
+        #expect(!SpotifyClientIDField.isWellFormed(clientID))
+    }
 }

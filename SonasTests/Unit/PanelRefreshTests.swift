@@ -79,10 +79,6 @@ struct PanelRefreshTests {
         func loadFullImage(for photo: Photo) async throws -> Data {
             try await inner.loadFullImage(for: photo)
         }
-
-        func selectSharedAlbum() async throws -> String {
-            try await inner.selectSharedAlbum()
-        }
     }
 
     /// Opens a new stream on every `startPublishing()`. The first one delivers a member at once;
@@ -126,7 +122,7 @@ struct PanelRefreshTests {
     @Test
     func `given events on screen when they refresh then the skeleton does not come back`() async {
         let service = GatedCalendarService()
-        let viewModel = EventsViewModel(service: service)
+        let viewModel = EventsViewModel(service: service, cache: CacheService(container: nil))
         await viewModel.load()
         #expect(viewModel.isLoading == false)
         let shown = viewModel.events
@@ -145,7 +141,7 @@ struct PanelRefreshTests {
     func `given a first load in progress then the events panel shows its skeleton`() async {
         let service = GatedCalendarService()
         service.holdNextFetch = true
-        let viewModel = EventsViewModel(service: service)
+        let viewModel = EventsViewModel(service: service, cache: CacheService(container: nil))
 
         let firstLoad = Task { await viewModel.load() }
         await service.gate.waitUntilReached()
@@ -196,7 +192,7 @@ struct PanelRefreshTests {
     @Test
     func `given members on screen when the panel starts again then the skeleton does not come back`() async {
         let service = StubLocationService()
-        let viewModel = LocationViewModel(service: service, onArrival: nil)
+        let viewModel = LocationViewModel(service: service, onArrival: nil, cache: CacheService(container: nil))
         await viewModel.start()
         #expect(viewModel.members == [StubLocationService.alice])
         #expect(viewModel.isLoading == false)

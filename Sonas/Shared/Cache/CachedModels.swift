@@ -143,6 +143,9 @@ final class CachedTask {
 
 // MARK: - CachedJamSession
 
+/// Nothing reads or writes this any more: shared Jam links live in the keychain (`SharedJamLink`). It stays in
+/// the container's schema because removing a model from an unversioned SwiftData schema is a schema change that
+/// existing stores would have to migrate.
 @Model
 final class CachedJamSession {
     var sessionID: String = ""

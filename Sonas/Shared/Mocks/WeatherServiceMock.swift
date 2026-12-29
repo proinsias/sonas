@@ -42,9 +42,9 @@ final class WeatherServiceMock: WeatherServiceProtocol, @unchecked Sendable {
         let date = Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now
         let symbols = ["sun.max.fill", "cloud.sun.fill", "cloud.fill", "cloud.rain.fill"]
         let descriptions = ["Sunny", "Partly Cloudy", "Cloudy", "Light Rain"]
-        let dateStr = ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: date))
+        // The local-date id the real service gives; GMT formatting wrote yesterday east of UTC.
         return DayForecast(
-            id: String(dateStr.prefix(10)),
+            id: WeatherService.dayID(for: date),
             date: date,
             highTemperature: Double.random(in: 14 ... 22),
             lowTemperature: Double.random(in: 6 ... 13),

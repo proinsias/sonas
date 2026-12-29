@@ -20,7 +20,9 @@ struct ArrivalDetector {
         defer { hasSeeded = true }
         var arrivals: [Arrival] = []
         for member in members {
-            guard let place = member.location?.placeName, !place.isEmpty,
+            // "Unknown" is a failed reverse geocode, not a place: keep the last real place, so neither the
+            // failure nor the recovery reads as an arrival.
+            guard let place = member.location?.placeName, !place.isEmpty, place != PlaceNamer.unknown,
                   knownPlaces[member.id] != place else { continue }
             knownPlaces[member.id] = place
             if hasSeeded {

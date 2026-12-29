@@ -13,6 +13,9 @@ final class EventsViewModel {
     private(set) var error: PanelError?
     private(set) var isGoogleConnected: Bool
     private(set) var needsGoogleReconnect: Bool = false
+    /// Why the last Connect Google Calendar failed, for Settings, which doesn't show `error` (only the
+    /// dashboard card does). Nil after a success or a closed sign-in page.
+    private(set) var googleConnectError: String?
     /// When the events on screen were last fetched successfully.
     private(set) var lastUpdated: Date?
     /// True while the events shown are from an earlier fetch because the latest one failed
@@ -44,10 +47,26 @@ final class EventsViewModel {
             await loadTask.value
             return
         }
-        let task = Task { await self.performLoad() }
+        // The load clears itself when it ends, so a caller that waited for it can start a fresh one at once (see
+        // `reloadAfterInFlightLoad`), and a caller that resumes late can't clear a newer load.
+        let task = Task {
+            await self.performLoad()
+            self.loadTask = nil
+        }
         loadTask = task
         await task.value
-        loadTask = nil
+    }
+
+    /// Loads again after any load already running. That load may have read the calendars before the change the
+    /// caller knows of (an edit in Calendar, Google connected or disconnected), and joining it would show the
+    /// old events until the next five-minute refresh.
+    private func reloadAfterInFlightLoad() async {
+        if let loadTask {
+            await loadTask.value
+            // A calendar change that came in meanwhile cancelled this request and will load for itself.
+            guard !Task.isCancelled else { return }
+        }
+        await load()
     }
 
     private func performLoad() async {
@@ -55,13 +74,18 @@ final class EventsViewModel {
         if !hasLoaded { isLoading = true }
         error = nil
         do {
-            events = try await service.fetchUpcomingEvents(hours: 48)
-            lastUpdated = Date()
-            liveDataFailed = false
-            // The Mac menu bar popover reads its next event from the cache.
-            try? await cache.saveEvents(events)
+            let fetched = try await service.fetchUpcomingEvents(hours: 48)
             isGoogleConnected = service.isGoogleConnected
             needsGoogleReconnect = service.needsGoogleReconnect
+            if service.googleFetchFailed, !needsGoogleReconnect {
+                keepEarlierGoogleEvents(with: fetched)
+            } else {
+                events = fetched
+                lastUpdated = Date()
+                liveDataFailed = false
+            }
+            // The Mac menu bar popover reads its next event from the cache.
+            try? await cache.saveEvents(events)
 
             #if os(macOS)
                 let upcoming = events
@@ -89,6 +113,15 @@ final class EventsViewModel {
         isLoading = false
     }
 
+    /// Google failed but the device's own calendars loaded. The Google events from the last good load that are
+    /// not over yet stay beside the fresh ones, marked as not up to date, instead of vanishing until Google
+    /// answers again. (A Google grant that needs reconnecting is not this case: its prompt says why they went.)
+    private func keepEarlierGoogleEvents(with fetched: [CalendarEvent]) {
+        let earlierGoogle = events.filter { $0.source == .google }
+        events = CalendarMerge.merged(fetched + earlierGoogle, now: Date())
+        liveDataFailed = true
+    }
+
     func refresh() async {
         await load()
     }
@@ -111,7 +144,7 @@ final class EventsViewModel {
         pendingStoreRefresh = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            await self?.refresh()
+            await self?.reloadAfterInFlightLoad()
         }
     }
 
@@ -119,16 +152,24 @@ final class EventsViewModel {
         await service.disconnectGoogleAccount()
         isGoogleConnected = false
         needsGoogleReconnect = false
-        events = []
+        // Only Google's events go: the device's own calendars are still connected. Loading again also rewrites
+        // the cache the Mac menu bar reads and the Mac's event reminders, which kept Google's until the next
+        // refresh.
+        events = events.filter { $0.source != .google }
+        await reloadAfterInFlightLoad()
     }
 
     func reconnectGoogle() async {
+        googleConnectError = nil
         do {
             try await service.connectGoogleAccount()
             isGoogleConnected = true
             needsGoogleReconnect = false
-            await load()
+            await reloadAfterInFlightLoad()
+        } catch let error where GoogleGrant.isCancellation(error) {
+            // The user closed Google's sign-in page. Nothing failed, so the panel keeps its events.
         } catch {
+            googleConnectError = error.localizedDescription
             self.error = PanelError(
                 title: "Google Connection Failed",
                 message: error.localizedDescription,

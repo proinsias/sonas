@@ -7,8 +7,12 @@
 #
 # Usage:
 #   .ci/check-coverage.sh <path/to/coverage.json>
-#   Called after: xcodebuild test -enableCodeCoverage YES
-#   The coverage JSON is produced by xcresulttool from the .xcresult bundle.
+#   Called after: xcodebuild test -enableCodeCoverage YES -resultBundlePath <bundle>.xcresult
+#   The coverage JSON is produced by: xcrun xccov view --report --json <bundle>.xcresult
+#   (`mise run coverage-ios` does both steps for the tests-unit-ios result bundle).
+#
+# Fails closed: if the report has no single, non-empty figure for the target, the gate fails
+# rather than passing with a warning, so a format change can't switch it off unnoticed.
 
 set -euo pipefail
 
@@ -33,15 +37,14 @@ if ! command -v jq &>/dev/null; then
 fi
 
 COVERAGE=$(jq -r --arg target "${TARGET}" '
-  .targets[]
-  | select(.name == $target)
-  | (.coveredLines / .executableLines * 100)
-  | floor
+  [.targets[] | select(.name == $target)]
+  | if length != 1 or .[0].executableLines == 0 then empty
+    else (.[0].coveredLines / .[0].executableLines * 100 | floor) end
 ' "${COVERAGE_JSON}" 2>/dev/null || echo "")
 
-if [[ -z "${COVERAGE}" ]]; then
-    echo "WARNING: Could not extract coverage for target '${TARGET}'. Check the JSON structure." >&2
-    exit 0 # Non-fatal: may be a different xcresulttool format
+if [[ ! "${COVERAGE}" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: Could not read one coverage figure for target '${TARGET}' from ${COVERAGE_JSON}." >&2
+    exit 1
 fi
 
 echo "Coverage for ${TARGET}: ${COVERAGE}%"

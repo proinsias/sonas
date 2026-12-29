@@ -14,26 +14,6 @@ struct Photo: Identifiable, Equatable {
     let contributorName: String?
 }
 
-// MARK: - JamSession
-
-/// An active or recently ended Spotify Group Session (Jam).
-struct JamSession: Identifiable, Equatable {
-    let id: String
-    /// The URL guests scan/tap to join the session
-    let joinURL: URL
-    let status: JamStatus
-    let startedAt: Date
-}
-
-// MARK: - JamStatus
-
-enum JamStatus: String, Equatable {
-    case none // No session
-    case active // Session running, QR visible
-    case ending // Stop command sent, waiting for confirmation
-    case ended // Session over, QR removed
-}
-
 // MARK: - NowPlayingTrack
 
 /// The track currently playing on Spotify, decoded from the Spotify Web API

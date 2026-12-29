@@ -35,6 +35,8 @@ final class TasksViewModel {
     private var projectsLoad: Task<Void, Never>?
     /// When the last live fetch began, whether or not it worked.
     private var lastFetchAttempt: Date?
+    /// Counts live fetches, so one that answers after a newer one began is dropped.
+    private var fetchGeneration = 0
 
     private(set) var isConnected: Bool
     private(set) var availableProjects: [TaskProject] = []
@@ -80,6 +82,7 @@ final class TasksViewModel {
 
     // MARK: - Todoist connection (called from SettingsView)
 
+    /// Connects with `apiToken`. Throws, leaving Todoist disconnected, when the service refuses the token.
     func connectTodoist(apiToken: String) async throws {
         try await service.connectTodoist(apiToken: apiToken)
         isConnected = true
@@ -92,15 +95,9 @@ final class TasksViewModel {
 
     func disconnectTodoist() async {
         await service.disconnectTodoist()
-        isConnected = false
-        availableProjects = []
-        isLoadingProjects = false
-        projectsLoadFailed = false
-        setTasks([])
-        pendingUndo = nil
-        error = nil
-        liveDataFailed = false
-        isLoading = false
+        clearAfterDisconnect()
+        // Otherwise the next account connected here shows this one's tasks until its first fetch lands.
+        try? await cache.saveTasks([])
     }
 
     func reloadProjects() async {
@@ -221,38 +218,30 @@ final class TasksViewModel {
 
     private func fetchLive() async {
         lastFetchAttempt = .now
-        guard service.isConnected else {
+        followSyncedConnection()
+        guard isConnected else {
             isLoading = false
             return
         }
+        fetchGeneration += 1
+        let generation = fetchGeneration
+        let tasks: [TodoTask]
         do {
-            let tasks = try await service.fetchTasks()
-            setTasks(tasks.filter { $0.id != pendingUndo?.id })
-            lastUpdated = Date()
-            error = nil
-            liveDataFailed = false
-            isLoading = false
-            try? await cache.saveTasks(tasks)
-        } catch TaskServiceError.authenticationFailed {
-            error = PanelError(
-                title: "Todoist Disconnected",
-                message: "Re-connect in Settings.",
-                isRetryable: false,
-                offersSettings: true,
-            )
-            liveDataFailed = false
-            isLoading = false
+            tasks = try await service.fetchTasks()
         } catch {
-            if tasksByProject.isEmpty {
-                self.error = PanelError(
-                    title: "Tasks Unavailable",
-                    message: error.localizedDescription,
-                    isRetryable: true,
-                )
-            }
-            liveDataFailed = !tasksByProject.isEmpty
-            isLoading = false
+            // Fetches overlap when Settings changes the chosen projects, or after a disconnect: only the
+            // newest one may change what is shown.
+            guard generation == fetchGeneration else { return }
+            showFetchFailure(error)
+            return
         }
+        guard generation == fetchGeneration else { return }
+        setTasks(tasks.filter { $0.id != pendingUndo?.id })
+        lastUpdated = Date()
+        error = nil
+        liveDataFailed = false
+        isLoading = false
+        try? await cache.saveTasks(tasks)
     }
 
     private func startRefreshTimer() {
@@ -289,16 +278,83 @@ extension TasksViewModel {
 
     /// The project list, if not loaded yet, and the cached tasks while nothing newer is on screen.
     private func prepare() async {
+        followSyncedConnection()
         if isConnected, availableProjects.isEmpty, !projectsLoadFailed {
             await loadProjects()
         }
         guard lastUpdated == nil else { return }
         let cached = await cache.loadTasks()
         if !cached.isEmpty {
-            // The cache returns tasks in no particular order, so put each project's back in Todoist's order.
-            setTasks(cached.sorted { ($0.projectName, $0.orderIndex) < ($1.projectName, $1.orderIndex) })
+            // The cache gives the tasks back in the order saved, Todoist's. Sorting them here by project name
+            // put the projects in A to Z order until the live list arrived.
+            setTasks(cached)
             lastUpdated = await cache.loadTasksSavedAt()
             isLoading = false
+        }
+    }
+}
+
+// MARK: - Fetch failures
+
+extension TasksViewModel {
+    /// Shows why a live fetch failed: a refused token as a disconnect, anything else as an error when nothing
+    /// is on screen, or as the offline badge over the tasks already shown.
+    private func showFetchFailure(_ failure: Error) {
+        if let serviceError = failure as? TaskServiceError, case .authenticationFailed = serviceError {
+            error = PanelError(
+                title: "Todoist Disconnected",
+                message: "Re-connect in Settings.",
+                isRetryable: false,
+                offersSettings: true,
+            )
+            liveDataFailed = false
+        } else {
+            if tasksByProject.isEmpty {
+                error = PanelError(
+                    title: "Tasks Unavailable",
+                    message: failure.localizedDescription,
+                    isRetryable: true,
+                )
+            }
+            liveDataFailed = !tasksByProject.isEmpty
+        }
+        isLoading = false
+    }
+}
+
+// MARK: - Connection state
+
+extension TasksViewModel {
+    /// Forgets the account's tasks and projects, after a disconnect here or on another device.
+    private func clearAfterDisconnect() {
+        // A fetch still in flight belongs to the old connection: its answer is dropped.
+        fetchGeneration += 1
+        isConnected = false
+        availableProjects = []
+        isLoadingProjects = false
+        projectsLoadFailed = false
+        setTasks([])
+        pendingUndo = nil
+        error = nil
+        liveDataFailed = false
+        lastUpdated = nil
+        isLoading = false
+    }
+
+    /// Takes up a connect or disconnect made on another device: the token lives in the iCloud-synced keychain,
+    /// and the Apple TV in particular runs for days. Called before each fetch, so the panels and the TV tile
+    /// follow within one refresh interval. The disk cache is kept, so a keychain read that fails once only
+    /// hides the tasks until the next pass.
+    private func followSyncedConnection() {
+        let connected = service.isConnected
+        guard connected != isConnected else { return }
+        if connected {
+            SonasLogger.tasks.info("TasksViewModel: Todoist connected on another device")
+            isConnected = true
+            isLoading = true
+        } else {
+            SonasLogger.tasks.info("TasksViewModel: Todoist disconnected on another device")
+            clearAfterDisconnect()
         }
     }
 }

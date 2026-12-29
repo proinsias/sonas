@@ -9,14 +9,15 @@ import Testing
 // Requires iCloud sign-in in the Simulator + CloudKit test container.
 // Run in SonasIntegrationTests scheme; NOT included in standard SonasTests CI run.
 // Set CLOUDKIT_CONTAINER_ID in the integration test scheme environment variables if your
-// container differs from the default derived from the app's bundle identifier.
+// container differs from the app's own (`CloudKitAvailability.containerIdentifier`).
 
 @MainActor
 @Suite("Location CloudKit Integration Tests", .disabled("Requires CloudKit entitlement and iCloud sign-in"))
 struct LocationCloudKitTests {
     private static var cloudKitContainerID: String {
         ProcessInfo.processInfo.environment["CLOUDKIT_CONTAINER_ID"]
-            ?? "iCloud.\(Bundle.main.bundleIdentifier ?? "com.example.sonas")"
+            // The container LocationService uses, so the test writes where the service reads.
+            ?? CloudKitAvailability.containerIdentifier
     }
 
     // MARK: - T042a: Write record → refresh returns member

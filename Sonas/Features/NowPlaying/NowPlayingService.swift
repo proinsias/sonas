@@ -69,7 +69,10 @@ final class SpotifyNowPlayingService: NowPlayingServiceProtocol {
     }
 
     private func get(token: String) async throws -> (Data, HTTPURLResponse?) {
-        guard let url = URL(string: "https://api.spotify.com/v1/me/player/currently-playing") else {
+        // Without `additional_types=episode` Spotify answers `item: null` while a podcast plays, so episodes
+        // showed as "Nothing Playing".
+        guard let url = URL(string: "https://api.spotify.com/v1/me/player/currently-playing?additional_types=episode")
+        else {
             throw SpotifyError.requestFailed("bad URL")
         }
         var request = URLRequest(url: url)

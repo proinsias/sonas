@@ -44,7 +44,7 @@ Each item below is used only to show the dashboard panel that needs it.
 
 | Data                                                   | Why                                                  | Where it goes                                                                             |
 | ------------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Device location                                        | Show where each family member is                     | Your private iCloud (CloudKit) container, read by your other devices on the same Apple ID |
+| Your iPhone's location                                 | Show where each family member is                     | Your private iCloud (CloudKit) container, read by your other devices on the same Apple ID |
 | Display name you enter                                 | Label your location in the Family panel              | The same iCloud container                                                                 |
 | Home location (a place you pick)                       | Weather, and the "At home" label                     | Apple (WeatherKit, MapKit) and Open-Meteo, as coordinates only                            |
 | Calendar events (iCloud/on-device via EventKit)        | Show upcoming events                                 | Stays on your device                                                                      |
@@ -91,8 +91,9 @@ account's permissions page at <https://myaccount.google.com/permissions>.
 - **Keychain:** your Todoist token, Google and Spotify refresh tokens, and the Spotify client ID you enter. These are
   saved to a shared Keychain group, and sync across your own devices through iCloud Keychain so your Apple TV works
   without extra setup.
-- **Your private iCloud (CloudKit):** each device's latest location and display name, so devices on the same Apple ID
-  can show them. The container belongs to your own Apple Developer account and is not accessible to the maintainers.
+- **Your private iCloud (CloudKit):** your iPhone's latest location and display name, so your iPad, Mac and Apple TV on
+  the same Apple ID can show them. Only the iPhone saves a location there; the other devices only read it. The container
+  belongs to your own Apple Developer account and is not accessible to the maintainers.
 - **Apple Watch:** a snapshot of the dashboard is passed from the iPhone to the watch over the system's
   WatchConnectivity.
 
@@ -116,7 +117,7 @@ Sonas does not send data to anyone else.
   Keychain.
 - **Revoke access** at the source: your Google account permissions page, your Spotify account's connected apps, or
   Todoist's integrations settings (regenerate the API token).
-- **Stop location sharing** by turning off Location access for Sonas in system settings.
+- **Stop location sharing** by turning off Location access for Sonas in your iPhone's settings.
 - **Delete everything on a device** by deleting the app. Records Sonas saved to your private iCloud container can be
   removed from your iCloud storage settings.
 

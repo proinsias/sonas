@@ -31,10 +31,6 @@ final class PhotoServiceMock: PhotoServiceProtocol, @unchecked Sendable {
         #endif
     }
 
-    func selectSharedAlbum() async throws -> String {
-        selectedAlbumName ?? "Mock Album"
-    }
-
     static let fixtures: [Photo] = (0 ..< 5).map { index in
         Photo(
             id: "mock-photo-\(index)",

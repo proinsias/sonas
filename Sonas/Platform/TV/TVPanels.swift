@@ -56,7 +56,7 @@ struct TVHeroPanel: View {
                         .font(.callout)
                         .foregroundStyle(Color.secondaryLabel)
                         .lineLimit(1)
-                    if let today = vm.forecast.first {
+                    if let today = Self.today(in: vm.forecast, now: .now) {
                         let high = TemperatureFormat.string(
                             celsius: today.highTemperature,
                             useFahrenheit: useFahrenheit
@@ -65,6 +65,16 @@ struct TVHeroPanel: View {
                         Text("H \(high)  L \(low)")
                             .font(.callout)
                             .foregroundStyle(Color.secondaryLabel)
+                    }
+                    // Cached weather (offline start, or WeatherKit failing since) would otherwise read as current.
+                    if vm.liveDataFailed, let lastUpdated = vm.lastUpdated {
+                        Label {
+                            Text("Updated \(lastUpdated.formatted(.relative(presentation: .named)))")
+                        } icon: {
+                            Image(systemName: Icon.offline)
+                        }
+                        .font(.timestamp)
+                        .foregroundStyle(Color.errorRed)
                     }
                     // WeatherKit requires the Apple Weather mark wherever its data is shown; the full
                     // credits are on the weather detail screen this panel opens.
@@ -85,6 +95,14 @@ struct TVHeroPanel: View {
                 .font(.callout)
                 .foregroundStyle(Color.secondaryLabel)
         }
+    }
+
+    /// Today's forecast: the last day that has started by `now`, or nil when the forecast starts later.
+    ///
+    /// Not simply the first day: a cached forecast, or one kept while WeatherKit keeps failing, can start
+    /// yesterday, and its first high and low would then be shown as today's.
+    static func today(in forecast: [DayForecast], now: Date) -> DayForecast? {
+        forecast.last { $0.date <= now }
     }
 }
 
@@ -110,6 +128,9 @@ struct TVEventsPanel: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if needsAuth {
                 TVPlaceholder(icon: Icon.connect, message: "Connect Google Calendar on your iPhone")
+            } else if isFetchFailed, events.isEmpty {
+                // Nothing loaded yet and the fetch failed: "Nothing scheduled" would read as a free day.
+                TVPlaceholder(icon: Icon.offline, message: "Calendar unavailable")
             } else if events.isEmpty {
                 TVPlaceholder(icon: "calendar.badge.checkmark", message: "Nothing scheduled")
             } else {
@@ -166,25 +187,31 @@ struct TVLocationPanel: View {
         TVTile(title: "Family", icon: Icon.location, tint: AppSection.location.tint) {
             if vm.isLoading, vm.members.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if vm.members.isEmpty, let error = vm.error {
+                // "iCloud Unavailable" or "Location Unavailable": sharing from the iPhone wouldn't help.
+                TVPlaceholder(icon: Icon.locationUnavailable, message: error.title)
             } else if vm.members.isEmpty {
                 TVPlaceholder(icon: Icon.locationUnavailable, message: "Share location from the Sonas iPhone app")
             } else {
-                VStack(alignment: .leading, spacing: Layout.spacingM) {
-                    ForEach(vm.members.prefix(Self.maxRows)) { member in
-                        HStack(spacing: Layout.spacingM) {
-                            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
-                            Text(member.displayName)
-                                .font(.rowTitle)
-                                .foregroundStyle(Color.panelForeground)
-                                .lineLimit(1)
-                            Spacer(minLength: Layout.spacingS)
-                            Text(member.location?.ageLabel ?? "Unavailable")
-                                .font(.rowDetail)
-                                .foregroundStyle(Color.secondaryLabel)
-                                .lineLimit(1)
+                // Ages and staleness come from the clock, so redraw each minute even with no new location.
+                TimelineView(.everyMinute) { _ in
+                    VStack(alignment: .leading, spacing: Layout.spacingM) {
+                        ForEach(vm.members.prefix(Self.maxRows)) { member in
+                            HStack(spacing: Layout.spacingM) {
+                                MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
+                                Text(member.displayName)
+                                    .font(.rowTitle)
+                                    .foregroundStyle(Color.panelForeground)
+                                    .lineLimit(1)
+                                Spacer(minLength: Layout.spacingS)
+                                Text(member.location?.ageLabel ?? "Unavailable")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Color.secondaryLabel)
+                                    .lineLimit(1)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "unavailable")")
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "unavailable")")
                     }
                 }
             }
@@ -197,6 +224,19 @@ struct TVLocationPanel: View {
 struct TVNowPlayingPanel: View {
     let track: NowPlayingTrack?
     let isConnected: Bool
+    let error: PanelError?
+    /// The time of the last poll that worked, while the track shown is from it because the latest poll failed;
+    /// otherwise nil. A wall display keeps the old track through a failure, so it says how old the track is.
+    var staleSince: Date?
+
+    /// What the tile (and the Now Playing screen) says when there is no track to show.
+    static func statusText(isConnected: Bool, error: PanelError?) -> String {
+        guard isConnected else { return "Connect Spotify in Sonas on your iPhone" }
+        guard let error else { return "Nothing playing" }
+        // A revoked grant is the only Now Playing error that retrying can't fix, and the Apple TV can't sign in
+        // to Spotify itself, so it points at the iPhone.
+        return error.isRetryable ? error.title : "Reconnect Spotify in Sonas on your iPhone"
+    }
 
     var body: some View {
         HStack(spacing: Layout.spacingM) {
@@ -211,9 +251,18 @@ struct TVNowPlayingPanel: View {
                         .font(.rowDetail)
                         .foregroundStyle(Color.secondaryLabel)
                         .lineLimit(1)
+                    if let staleSince {
+                        Label {
+                            Text(staleSince, format: .relative(presentation: .named))
+                        } icon: {
+                            Image(systemName: Icon.offline)
+                        }
+                        .font(.timestamp)
+                        .foregroundStyle(Color.errorRed)
+                    }
                 }
             } else {
-                Text(isConnected ? "Nothing playing" : "Connect Spotify in Sonas on your iPhone")
+                Text(Self.statusText(isConnected: isConnected, error: error))
                     .font(.rowDetail)
                     .foregroundStyle(Color.secondaryLabel)
             }
@@ -223,10 +272,14 @@ struct TVNowPlayingPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.panelBackground)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            track.map { "Now playing: \($0.title) by \($0.artistName)" }
-                ?? (isConnected ? "Nothing playing" : "Spotify not connected")
-        )
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        guard let track else { return Self.statusText(isConnected: isConnected, error: error) }
+        let playing = "Now playing: \(track.title) by \(track.artistName)"
+        guard let staleSince else { return playing }
+        return "\(playing). Offline, last updated \(staleSince.formatted(.relative(presentation: .named)))"
     }
 
     private var artwork: some View {

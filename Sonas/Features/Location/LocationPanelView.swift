@@ -69,10 +69,19 @@ struct LocationPanelView: View {
         EmptyStateView(
             "No Locations Yet",
             systemImage: Icon.locationUnavailable,
-            message: "Shows devices signed in to your Apple ID. Allow Sonas to use your location in the system "
-                + "Settings app, under Privacy & Security."
+            message: Self.emptyMessage(reportsOwnLocation: LocationService.deviceReportsLocation)
         )
         .accessibilityElement(children: .combine)
+    }
+
+    /// Only an iPhone shares its location, so other devices point to it rather than to their own settings.
+    static func emptyMessage(reportsOwnLocation: Bool) -> String {
+        if reportsOwnLocation {
+            return "Shows devices signed in to your Apple ID. Allow Sonas to use your location in the system "
+                + "Settings app, under Privacy & Security."
+        }
+        return "Shows the location your iPhone shares from Sonas. Open Sonas on your iPhone and allow it to use "
+            + "your location."
     }
 }
 
@@ -82,22 +91,25 @@ private struct MemberRow: View {
     let member: FamilyMember
 
     var body: some View {
-        HStack(spacing: 12) {
-            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale)
+        // Staleness comes from the clock, so redraw each minute even when no new location arrives.
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            HStack(spacing: 12) {
+                MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(member.displayName)
-                    .font(.body)
-                    .foregroundStyle(Color.panelForeground)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(member.displayName)
+                        .font(.body)
+                        .foregroundStyle(Color.panelForeground)
 
-                Text(member.location?.ageLabel ?? "Location unavailable")
-                    .font(.caption)
-                    .foregroundStyle(member.isStale ? Color.secondaryLabel : Color.panelForeground)
+                    Text(member.location?.ageLabel ?? "Location unavailable")
+                        .font(.caption)
+                        .foregroundStyle(member.isStale ? Color.secondaryLabel : Color.panelForeground)
+                }
+
+                Spacer()
             }
-
-            Spacer()
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "Location unavailable")")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(member.displayName): \(member.location?.ageLabel ?? "Location unavailable")")
     }
 }

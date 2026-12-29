@@ -33,6 +33,9 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
     static let shared = MacNotificationService()
 
     private var center: UserNotificationCenterProtocol
+    /// Where the notification switches are read. Tests pass a throwaway one so they never write the real
+    /// settings of the app that hosts them.
+    private let config: AppConfiguration
 
     private enum Category {
         static let location = "com.sonas.location.arrival"
@@ -44,8 +47,12 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
         static let openCalendar = "open-calendar"
     }
 
-    init(center: UserNotificationCenterProtocol = UNUserNotificationCenter.current()) {
+    init(
+        center: UserNotificationCenterProtocol = UNUserNotificationCenter.current(),
+        config: AppConfiguration = .shared
+    ) {
         self.center = center
+        self.config = config
         super.init()
         self.center.delegate = self
     }
@@ -105,7 +112,7 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
     }
 
     func scheduleLocationArrival(memberName: String, placeName: String) async {
-        guard NotificationPreferences.isEnabled(.arrivals, in: .shared), await isAuthorized() else { return }
+        guard NotificationPreferences.isEnabled(.arrivals, in: config), await isAuthorized() else { return }
 
         let content = UNMutableNotificationContent()
         content.title = "\(memberName) arrived"
@@ -137,7 +144,7 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
     /// Each refresh used to add a reminder per event and remove none, so a moved or cancelled event still
     /// reminded at its old time, and an all-day event reminded at 11:45 the night before.
     func syncCalendarReminders(for events: [CalendarEvent]) async {
-        guard NotificationPreferences.isEnabled(.events, in: .shared), await isAuthorized() else { return }
+        guard NotificationPreferences.isEnabled(.events, in: config), await isAuthorized() else { return }
         let wanted = EventReminderPlan.reminders(for: events, now: .now)
         let pending = await center.pendingNotificationRequests()
             .filter { $0.content.categoryIdentifier == Category.calendar }
@@ -210,6 +217,16 @@ final class MacNotificationService: NSObject, MacNotificationServiceProtocol, @u
 // MARK: - UNUserNotificationCenterDelegate
 
 extension MacNotificationService: UNUserNotificationCenterDelegate {
+    /// Shows the banner while Sonas is the active app. Without this macOS drops notifications for the frontmost
+    /// app, and the dashboard opens full screen, so reminders and arrivals went unseen while it was on show.
+    func userNotificationCenter(
+        _: UNUserNotificationCenter,
+        willPresent _: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
+    }
+
     func userNotificationCenter(
         _: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,

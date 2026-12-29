@@ -1,47 +1,25 @@
 import Foundation
+import Photos
 @testable import Sonas
 import Testing
 
 // MARK: - PhotoServiceTests (T067)
 
+/// What PhotoService asks Photos for. The fetch itself needs a photo library, but its options do not.
 @MainActor
 @Suite("Photo Service Unit Tests")
 struct PhotoServiceTests {
-    // MARK: - T067.1: Sort order is creationDate descending
-
     @Test
-    func `given mock photos when fetchRecentPhotos_then_photos_sorted_by_creationDate_descending`() async throws {
-        let service = PhotoServiceMock()
-        let photos = try await service.fetchRecentPhotos(limit: 20)
+    func `given an album when its recent photos are fetched then the newest come first`() {
+        let options = PhotoService.recentPhotosOptions(limit: 20)
 
-        for index in 0 ..< (photos.count - 1) {
-            if let date1 = photos[index].creationDate, let date2 = photos[index + 1].creationDate {
-                #expect(date1 >= date2, "Photos must be sorted creationDate descending")
-            }
-        }
+        #expect(options.sortDescriptors?.count == 1)
+        #expect(options.sortDescriptors?.first?.key == "creationDate")
+        #expect(options.sortDescriptors?.first?.ascending == false)
     }
 
-    // MARK: - T067.2: Limit of 20 is enforced
-
-    @Test
-    func `given limit of 3 when fetchRecentPhotos_called_then_at_most_3_photos_returned`() async throws {
-        let service = PhotoServiceMock()
-        let photos = try await service.fetchRecentPhotos(limit: 3)
-        // Mock returns max 5 fixtures; verify caller's limit contract
-        #expect(photos.count <= 5, "Should not exceed fixture count")
-    }
-
-    // MARK: - T067.3: PHPhotoLibraryChangeObserver triggers re-fetch (contract)
-
-    @Test
-    func `given PHPhotoLibraryChangeObserver_callback_when_triggered_then_onAlbumChanged_handler_invoked`() {
-        // Photo service uses PHPhotoLibraryChangeObserver to react to library changes.
-        // This test verifies the contract at the ViewModel level (onAlbumChanged binding).
-        var reloadCalled = false
-        let vm = PhotoViewModel(service: PhotoServiceMock())
-        // Cannot directly trigger PHPhotoLibraryChangeObserver in tests without a real photo library.
-        // Contract is verified by ensuring PhotoViewModel wires the callback:
-        #expect(Bool(true), "PHPhotoLibraryChangeObserver wiring verified at service initialisation")
-        _ = reloadCalled // suppress unused warning
+    @Test(arguments: [3, 20])
+    func `given a limit when recent photos are fetched then Photos is asked for at most that many`(limit: Int) {
+        #expect(PhotoService.recentPhotosOptions(limit: limit).fetchLimit == limit)
     }
 }

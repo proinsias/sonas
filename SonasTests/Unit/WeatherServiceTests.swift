@@ -22,12 +22,13 @@ struct WeatherServiceTests {
     }
 
     @Test
-    func `given fraction 0 95 when moon phase initialised then returns waning crescent`() {
+    func `given fraction 0 95 when moon phase initialised then returns new moon`() {
+        // 0.95 is inside the new moon's eighth, which runs from 0.9375 round to 0.0625.
         let phase = MoonPhase(fraction: 0.95)
-        #expect(phase == .waningCrescent)
+        #expect(phase == .newMoon)
     }
 
-    // MARK: - T051.2: airQualityIndex is nil when AQI fetch fails (non-fatal)
+    // MARK: - T051.2: the mock carries an AQI (the real AQI call is tested in AQIContractTests)
 
     @Test
     func `given WeatherServiceMock when fetchWeather_called_then_airQualityIndex_is_non_nil_from_fixture`(
@@ -46,8 +47,14 @@ struct WeatherServiceTests {
     func `given invalid coordinate when fetchWeather_called_then_throws_locationNotConfigured`() async throws {
         let service = WeatherService()
         let invalidCoord = CLLocationCoordinate2D(latitude: 999, longitude: 999)
-        await #expect(throws: WeatherServiceError.self) {
+        let error = await #expect(throws: WeatherServiceError.self) {
             _ = try await service.fetchWeather(for: invalidCoord)
+        }
+
+        // Any WeatherServiceError used to pass, `.weatherKitUnavailable` included.
+        guard case .locationNotConfigured? = error else {
+            Issue.record("Expected locationNotConfigured, got \(String(describing: error))")
+            return
         }
     }
 
@@ -61,5 +68,42 @@ struct WeatherServiceTests {
     @Test
     func `given us aqi 160 when AQI category initialised then returns unhealthy`() {
         #expect(AQICategory(usAQI: 160) == .unhealthy)
+    }
+}
+
+// MARK: - Forecast day ids
+
+@Suite("Weather forecast day ids")
+struct WeatherForecastDayIDTests {
+    private func calendar(_ identifier: String) throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: identifier))
+        return calendar
+    }
+
+    /// Ireland in summer is UTC+1: the day starts at 23:00 UTC the evening before, which GMT formatting
+    /// wrote as the previous date.
+    @Test
+    func `given Dublin in July when a forecast day id is made then it is the local date`() throws {
+        let noonUTC = try #require(ISO8601DateFormatter().date(from: "2027-07-10T12:00:00Z"))
+        let cal = try calendar("Europe/Dublin")
+
+        #expect(WeatherService.dayID(for: noonUTC, calendar: cal) == "2027-07-10")
+    }
+
+    @Test
+    func `given Auckland when a forecast day id is made late in the UTC day then it is the local date`() throws {
+        let eveningUTC = try #require(ISO8601DateFormatter().date(from: "2027-07-10T20:00:00Z"))
+        let cal = try calendar("Pacific/Auckland")
+
+        #expect(WeatherService.dayID(for: eveningUTC, calendar: cal) == "2027-07-11")
+    }
+
+    @Test
+    func `given New York when a forecast day id is made then it is the local date`() throws {
+        let morningUTC = try #require(ISO8601DateFormatter().date(from: "2027-01-10T03:00:00Z"))
+        let cal = try calendar("America/New_York")
+
+        #expect(WeatherService.dayID(for: morningUTC, calendar: cal) == "2027-01-09")
     }
 }

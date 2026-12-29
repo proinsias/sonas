@@ -1,6 +1,8 @@
-import CoreLocation
 import Foundation
 import SwiftUI
+#if os(tvOS)
+    import TVServices
+#endif
 
 // MARK: - TVShell (T016, T019)
 
@@ -12,6 +14,11 @@ final class TVShell {
     private(set) var calendarNeedsAuth = false
     private(set) var calendarLastUpdated: Date?
     private(set) var calendarFetchFailed = false
+
+    /// The App Group the Top Shelf extension reads its snapshot and photo from.
+    private static let topShelfAppGroup = "group.com.sonas.topshelf"
+    /// The photo last saved for the Top Shelf, so an unchanged photo isn't exported and written again.
+    @ObservationIgnored private var topShelfPhotoID: String?
 
     private let calendarService: TVCalendarServiceProtocol
     let nowPlayingVM: NowPlayingViewModel
@@ -37,14 +44,10 @@ final class TVShell {
     }
 
     static func makeDefault() -> TVShell {
-        let useMockWeather = ProcessInfo.processInfo.environment["USE_MOCK_WEATHER"] == "1"
         let useMockCalendar = ProcessInfo.processInfo.environment["USE_MOCK_CALENDAR"] == "1"
         let useMockLocation = ProcessInfo.processInfo.environment["USE_MOCK_LOCATION"] == "1"
-
-        if useMockWeather || useMockLocation, AppConfiguration.shared.homeLocation == nil {
-            AppConfiguration.shared.homeLocation = CLLocationCoordinate2D(latitude: 37.3346, longitude: -122.0090)
-            AppConfiguration.shared.homeLocationName = "Cupertino, CA"
-        }
+        // No stand-in home place is saved for mock runs: mock weather uses WeatherViewModel's `fallbackHome`,
+        // and a made-up place saved here would be published to the family's devices by the next non-mock run.
 
         let calService: TVCalendarServiceProtocol = useMockCalendar
             ? TVCalendarServiceMock()
@@ -82,8 +85,8 @@ final class TVShell {
         writeTopShelfSnapshot()
     }
 
-    /// Keeps a wall-mounted display fresh: Now Playing and family locations every minute, calendar every 5 minutes.
-    /// (Weather refreshes itself via its view model.)
+    /// Keeps a wall-mounted display fresh: Now Playing and family locations every minute, the calendar once it is
+    /// `calendarRefreshInterval` old. (Weather refreshes itself via its view model.)
     func runRefreshLoop() async {
         var tick = 0
         while !Task.isCancelled {
@@ -95,16 +98,36 @@ final class TVShell {
             await refreshNowPlaying()
             // The Apple TV gets no CloudKit push, so it asks for the family's locations.
             await locationVM.refresh()
-            if tick.isMultiple(of: 5) {
+            var calendarLoaded = false
+            if Self.isCalendarDue(lastUpdated: calendarLastUpdated, now: .now) {
                 await refreshCalendar()
+                calendarLoaded = !calendarFetchFailed && !calendarNeedsAuth
+            }
+            // A failing calendar is retried every tick; the Top Shelf needn't be rewritten that often.
+            if calendarLoaded || tick.isMultiple(of: 5) {
                 writeTopShelfSnapshot()
             }
         }
     }
 
+    /// How old a loaded calendar may get before the refresh loop fetches it again.
+    static let calendarRefreshInterval: TimeInterval = 5 * 60
+
+    /// True when the refresh loop should fetch the calendar now: it has never loaded, or it last loaded at least
+    /// `calendarRefreshInterval` before `now`.
+    ///
+    /// Goes by age rather than by counting ticks, so the first tick after the Apple TV wakes from sleep replaces
+    /// a list that went stale while it slept, and a failed load (the first one included, while `lastUpdated` is
+    /// still nil) is retried on the next tick rather than five minutes later.
+    static func isCalendarDue(lastUpdated: Date?, now: Date) -> Bool {
+        guard let lastUpdated else { return true }
+        return now.timeIntervalSince(lastUpdated) >= calendarRefreshInterval
+    }
+
     func refreshCalendar() async {
-        // Only show the spinner on the very first load; later refreshes keep the current list visible.
-        if calendarEvents.isEmpty { isCalendarLoading = true }
+        // Only the very first load shows the spinner (isCalendarLoading starts true). A failing calendar is now
+        // retried every minute, so a retry that brought the spinner back would hide "Calendar unavailable" or
+        // "Connect Google Calendar" for as long as each request takes.
         do {
             calendarEvents = try await calendarService.fetchUpcomingEvents(hours: 48)
             calendarLastUpdated = .now
@@ -112,7 +135,12 @@ final class TVShell {
             calendarNeedsAuth = false
         } catch {
             calendarNeedsAuth = calendarService.needsReauth
-            if !calendarService.needsReauth {
+            if calendarService.needsReauth {
+                // Disconnected on the iPhone or revoked: stop showing that account's events, here and on the
+                // Top Shelf, which is written from this list.
+                calendarEvents = []
+                calendarFetchFailed = false
+            } else {
                 calendarFetchFailed = true
             }
         }
@@ -125,42 +153,59 @@ final class TVShell {
         await nowPlayingVM.refresh()
     }
 
+    /// Publishes the first photo and the next event for the Top Shelf extension, then tells tvOS to reload it.
     func writeTopShelfSnapshot() {
         #if os(tvOS)
             let photo = photoVM.photos.first
             let nextEvent = calendarEvents.first { $0.startDate > .now }
 
             Task {
+                // A photo that can't be saved leaves it out of the snapshot; the next event is still written.
+                let photoURL = await self.saveTopShelfPhoto(photo)
+                let snapshot = TVTopShelfSnapshot(
+                    photoFileURL: photoURL,
+                    nextEventTitle: nextEvent?.title,
+                    nextEventStart: nextEvent?.startDate,
+                    updatedAt: .now
+                )
                 do {
-                    var photoURL: URL?
-                    if let photo {
-                        let data = try await self.photoVM.loadFullImage(for: photo)
-                        if let containerURL = FileManager.default.containerURL(
-                            forSecurityApplicationGroupIdentifier: "group.com.sonas.topshelf"
-                        ) {
-                            let targetURL = containerURL.appendingPathComponent("topshelf_photo.jpg")
-                            try data.write(to: targetURL)
-                            photoURL = targetURL
-                        }
-                    }
-
-                    let snapshot = TVTopShelfSnapshot(
-                        photoFileURL: photoURL,
-                        nextEventTitle: nextEvent?.title,
-                        nextEventStart: nextEvent?.startDate,
-                        updatedAt: .now
-                    )
-
-                    let encoder = JSONEncoder()
-                    let snapshotData = try encoder.encode(snapshot)
-                    let userDefaults = UserDefaults(suiteName: "group.com.sonas.topshelf")
+                    let snapshotData = try JSONEncoder().encode(snapshot)
+                    let userDefaults = UserDefaults(suiteName: Self.topShelfAppGroup)
                     userDefaults?.set(snapshotData, forKey: "TopShelfSnapshot")
+                    // Without this tvOS reloads the Top Shelf only on its own schedule, which can leave an event
+                    // that has already ended on the Home screen.
+                    TVTopShelfContentProvider.topShelfContentDidChange()
                 } catch {
-                    SonasLogger.app.error("Failed to write Top Shelf snapshot: \(error.localizedDescription)")
+                    SonasLogger.error(SonasLogger.app, "Failed to write Top Shelf snapshot", error: error)
                 }
             }
         #endif
     }
+
+    #if os(tvOS)
+        /// Saves `photo` where the Top Shelf extension can read it.
+        /// - Returns: The file's URL, or nil when there is no photo or it couldn't be saved (logged).
+        private func saveTopShelfPhoto(_ photo: Photo?) async -> URL? {
+            guard let photo, let containerURL = FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: Self.topShelfAppGroup
+            ) else { return nil }
+            let targetURL = containerURL.appendingPathComponent("topshelf_photo.jpg")
+            // The snapshot is written every few minutes and the photo rarely changes: skip exporting and
+            // rewriting several megabytes of the same photo each time.
+            let isSaved = FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false))
+            if photo.id == topShelfPhotoID, isSaved { return targetURL }
+            do {
+                let data = try await photoVM.loadFullImage(for: photo)
+                // Atomic: the extension may read the file while it is being replaced.
+                try data.write(to: targetURL, options: .atomic)
+                topShelfPhotoID = photo.id
+                return targetURL
+            } catch {
+                SonasLogger.error(SonasLogger.photos, "Failed to save the Top Shelf photo", error: error)
+                return nil
+            }
+        }
+    #endif
 }
 
 // MARK: - TVShellView
@@ -186,6 +231,7 @@ struct TVShellView: View {
     @State private var selectedPanel: AppSection?
     @State private var config = AppConfiguration.shared
     @FocusState private var focusedPanel: AppSection?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -206,6 +252,12 @@ struct TVShellView: View {
                        String(config.useFahrenheit)] as [String?]
         )
         .flushesTasksInBackground(shell.tasksVM)
+        // A Todoist account connected on the iPhone shows when the TV wakes, not at the next 5-minute tick.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await shell.tasksVM.refresh() }
+            }
+        }
         .task {
             focusedPanel = focusedPanel ?? .weather
             await shell.loadAll()
@@ -228,7 +280,12 @@ struct TVShellView: View {
 
             HStack(spacing: Layout.gridSpacing) {
                 tile(.nowPlaying, id: "NowPlayingPanel") {
-                    TVNowPlayingPanel(track: shell.nowPlayingVM.track, isConnected: shell.nowPlayingVM.isConnected)
+                    TVNowPlayingPanel(
+                        track: shell.nowPlayingVM.track,
+                        isConnected: shell.nowPlayingVM.isConnected,
+                        error: shell.nowPlayingVM.error,
+                        staleSince: shell.nowPlayingVM.error != nil ? shell.nowPlayingVM.lastUpdated : nil
+                    )
                 }
                 preferenceChips
             }

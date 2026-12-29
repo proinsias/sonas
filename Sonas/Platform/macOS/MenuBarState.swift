@@ -8,6 +8,9 @@ final class MenuBarState: @unchecked Sendable {
     private(set) var nextEvent: CalendarEvent?
     private(set) var weatherSummary: WeatherSnapshot?
     private(set) var lastUpdated: Date?
+    /// When the oldest of the cached events and weather was saved: what decides whether opening the popover
+    /// fetches them again (`MenuBarSummary.oldestFetchedData`).
+    private(set) var fetchedDataSavedAt: Date?
     var isOffline: Bool = false
 
     private let monitor = NWPathMonitor()
@@ -25,13 +28,17 @@ final class MenuBarState: @unchecked Sendable {
         async let eventsSavedAt = cache.loadEventsSavedAt()
 
         let (fetchedLocations, fetchedEvents, fetchedWeather) = await (locations, events, weather)
-        let savedAt = await [locationsSavedAt, eventsSavedAt, fetchedWeather?.fetchedAt]
+        let (locationsTime, eventsTime) = await (locationsSavedAt, eventsSavedAt)
+        let savedAt = [locationsTime, eventsTime, fetchedWeather?.fetchedAt]
 
         // Only update if we have data, or keep old cached data if offline
         if !fetchedLocations.isEmpty { familyLocations = fetchedLocations }
         if fetchedWeather != nil { weatherSummary = fetchedWeather }
         nextEvent = MenuBarSummary.nextEvent(in: fetchedEvents, now: .now)
         lastUpdated = MenuBarSummary.lastUpdated(savedAt)
+        fetchedDataSavedAt = MenuBarSummary.oldestFetchedData(
+            eventsSavedAt: eventsTime, weatherFetchedAt: fetchedWeather?.fetchedAt
+        )
     }
 
     init() {

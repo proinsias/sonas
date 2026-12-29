@@ -4,54 +4,70 @@ import Testing
 
 // MARK: - PhotoContractTests (T064)
 
-// 🔴 TEST-FIRST GATE — run before PhotoService (T063)
-
+/// How the photo panel reacts to what `PhotoServiceProtocol` reports: an empty album is an empty panel, not an
+/// error, and a refused permission shows the permission error.
 @MainActor
 @Suite("Photo Service Contract Tests")
 struct PhotoContractTests {
-    // MARK: - T064.1: fetchRecentPhotos returns 5 photos sorted descending by creationDate
+    /// Fails every fetch with `failure`.
+    private final class FailingPhotoService: PhotoServiceProtocol, @unchecked Sendable {
+        let selectedAlbumName: String? = "Family Album"
+        let failure: PhotoServiceError
 
-    @Test
-    func `given mock with 5 assets when fetch_recent then 5 photos sorted_descending`() async throws {
-        let service = PhotoServiceMock()
-        let photos = try await service.fetchRecentPhotos(limit: 20)
+        init(failure: PhotoServiceError) {
+            self.failure = failure
+        }
 
-        #expect(photos.count == 5, "Fixture must return exactly 5 photos")
+        func fetchRecentPhotos(limit _: Int) async throws -> [Photo] {
+            throw failure
+        }
 
-        // Verify descending sort by creationDate
-        for index in 0 ..< (photos.count - 1) {
-            if let date1 = photos[index].creationDate, let date2 = photos[index + 1].creationDate {
-                #expect(date1 >= date2, "Photos must be sorted by creationDate descending")
-            }
+        func loadThumbnail(for _: Photo, size _: CGSize) async throws -> Data {
+            Data()
+        }
+
+        func loadFullImage(for _: Photo) async throws -> Data {
+            Data()
         }
     }
 
-    // MARK: - T064.2: albumEmpty error when album has no assets
+    @Test
+    func `given the service lists photos when the panel loads then it shows them in that order`() async {
+        let vm = PhotoViewModel(service: PhotoServiceMock())
+
+        await vm.load()
+
+        #expect(vm.photos == PhotoServiceMock.fixtures)
+        #expect(vm.error == nil)
+        #expect(vm.isLoading == false)
+    }
 
     @Test
-    func `given album with no assets when fetchRecentPhotos called then throws_albumEmpty`() async throws {
-        final class EmptyPhotoServiceMock: PhotoServiceProtocol, @unchecked Sendable {
-            var selectedAlbumName: String? = "Empty Album"
-            func fetchRecentPhotos(limit _: Int) async throws -> [Photo] {
-                throw PhotoServiceError.albumEmpty
-            }
+    func `given an album with no photos when the panel loads then it is empty without an error`() async {
+        let vm = PhotoViewModel(service: FailingPhotoService(failure: .albumEmpty))
 
-            func loadThumbnail(for _: Photo, size _: CGSize) async throws -> Data {
-                Data()
-            }
+        await vm.load()
 
-            func loadFullImage(for _: Photo) async throws -> Data {
-                Data()
-            }
+        #expect(vm.photos.isEmpty)
+        #expect(vm.error == nil)
+        #expect(vm.isLoading == false)
+    }
 
-            func selectSharedAlbum() async throws -> String {
-                ""
-            }
-        }
+    @Test
+    func `given photo access is refused when the panel loads then it shows the permission error`() async {
+        let vm = PhotoViewModel(service: FailingPhotoService(failure: .permissionDenied))
 
-        let service = EmptyPhotoServiceMock()
-        await #expect(throws: PhotoServiceError.self) {
-            _ = try await service.fetchRecentPhotos(limit: 20)
-        }
+        await vm.load()
+
+        #expect(vm.error == .permissionDenied)
+    }
+
+    @Test
+    func `given the album is gone when the panel loads then it shows a retryable error`() async {
+        let vm = PhotoViewModel(service: FailingPhotoService(failure: .albumNotFound))
+
+        await vm.load()
+
+        #expect(vm.error?.isRetryable == true)
     }
 }

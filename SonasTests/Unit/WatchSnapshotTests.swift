@@ -21,20 +21,13 @@ struct WatchSnapshotTests {
         )
     }
 
-    private func event(_ title: String, start: TimeInterval, length: TimeInterval = 3600) -> CalendarEvent {
+    private func event(
+        _ title: String, start: TimeInterval, length: TimeInterval = 3600, allDay: Bool = false
+    ) -> CalendarEvent {
         CalendarEvent(
             id: title, title: title,
             startDate: now.addingTimeInterval(start), endDate: now.addingTimeInterval(start + length),
-            isAllDay: false, calendarName: "Family", source: .iCloud, attendees: [], calendarColorHex: nil
-        )
-    }
-
-    private func weather(_ celsius: Double) -> WeatherSnapshot {
-        WeatherSnapshot(
-            temperature: celsius, feelsLike: celsius, conditionDescription: "Clear",
-            conditionSymbolName: "sun.max.fill", humidity: 0.5, windSpeed: 10, windDirection: 180,
-            windCompassLabel: "S", pressure: 1010, pressureTrend: .steady, airQualityIndex: nil,
-            aiqCategory: nil, sunriseTime: now, sunsetTime: now, moonPhase: .newMoon, fetchedAt: now
+            isAllDay: allDay, calendarName: "Family", source: .iCloud, attendees: [], calendarColorHex: nil
         )
     }
 
@@ -95,6 +88,26 @@ struct WatchSnapshotTests {
     }
 
     @Test
+    func `given an all-day event and a timed one when asked for the next event then the timed one is next`() {
+        let snap = WatchSnapshot.make(
+            members: [],
+            events: [event("Birthday", start: -3600, length: 24 * 3600, allDay: true), event("Meeting", start: 7200)],
+            weather: nil, useFahrenheit: false, now: now
+        )
+        #expect(snap.upcomingEvent(at: now)?.title == "Meeting")
+    }
+
+    @Test
+    func `given only an all-day event is left when asked for the next event then the all-day one is shown`() {
+        let snap = WatchSnapshot.make(
+            members: [],
+            events: [event("Birthday", start: -3600, length: 24 * 3600, allDay: true), event("Meeting", start: 600)],
+            weather: nil, useFahrenheit: false, now: now
+        )
+        #expect(snap.upcomingEvent(at: now.addingTimeInterval(7200))?.title == "Birthday")
+    }
+
+    @Test
     func `decodes a legacy snapshot that stored a single nextEvent`() throws {
         let json = """
         {"members":[],"nextEvent":{"title":"Old","start":100,"end":200,"isAllDay":false},
@@ -147,47 +160,6 @@ struct WatchSnapshotTests {
         #expect(snap.freshness(at: now.addingTimeInterval(901)) == .aging)
         #expect(snap.freshness(at: now.addingTimeInterval(3599)) == .aging)
         #expect(snap.freshness(at: now.addingTimeInterval(3600)) == .old)
-    }
-
-    @Test
-    func `a background refresh keeps the family and the old weather`() {
-        let previous = WatchSnapshot.make(
-            members: [member("Alice", age: 10)], events: [],
-            weather: weather(18), useFahrenheit: false, now: now
-        )
-        let later = now.addingTimeInterval(1800)
-        let next = previous.refreshed(
-            events: [event("Soon", start: 3600)], weather: nil, useFahrenheit: true, now: later
-        )
-        #expect(next.members == previous.members)
-        #expect(next.weather == previous.weather)
-        #expect(next.events.map(\.title) == ["Soon"])
-        #expect(next.useFahrenheit)
-        #expect(next.updatedAt == later)
-    }
-
-    @Test
-    func `a failed calendar fetch keeps the upcoming events and the old update time`() {
-        let previous = WatchSnapshot.make(
-            members: [], events: [event("Ended", start: -1200, length: 1800), event("Soon", start: 3600)],
-            weather: nil, useFahrenheit: false, now: now
-        )
-        let later = now.addingTimeInterval(1800)
-        let next = previous.refreshed(events: nil, weather: weather(20), useFahrenheit: false, now: later)
-        #expect(next.events.map(\.title) == ["Soon"])
-        #expect(next.weather?.temperatureCelsius == 20)
-        #expect(next.updatedAt == now)
-    }
-
-    @Test
-    func `a background refresh replaces the weather when there is a new reading`() {
-        let previous = WatchSnapshot.make(
-            members: [], events: [], weather: weather(18), useFahrenheit: false, now: now
-        )
-        let next = previous.refreshed(
-            events: [], weather: weather(25), useFahrenheit: false, now: now
-        )
-        #expect(next.weather?.temperatureCelsius == 25)
     }
 
     @Test
@@ -293,5 +265,20 @@ struct ComplicationTimelineTests {
     func `schedules the moment weather data goes stale`() {
         let dates = ComplicationTimeline.dates(for: snapshot(events: []), now: now)
         #expect(dates.contains(now.addingTimeInterval(ComplicationTimeline.weatherStaleAfter + 1)))
+    }
+
+    @Test
+    func `given an older weather reading when the timeline is planned then weather goes stale from its own time`() {
+        let fetched = now.addingTimeInterval(-3600)
+        let snap = WatchSnapshot(
+            members: [], events: [],
+            weather: .init(
+                temperatureCelsius: 20, symbolName: "sun.max.fill", conditionDescription: "Clear", fetchedAt: fetched
+            ),
+            useFahrenheit: false, updatedAt: now
+        )
+        let dates = ComplicationTimeline.dates(for: snap, now: now)
+        #expect(dates.contains(fetched.addingTimeInterval(ComplicationTimeline.weatherStaleAfter + 1)))
+        #expect(!dates.contains(now.addingTimeInterval(ComplicationTimeline.weatherStaleAfter + 1)))
     }
 }

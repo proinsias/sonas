@@ -50,10 +50,12 @@ final class TVCalendarService: TVCalendarServiceProtocol {
 
         let now = Date.now
         let end = now.addingTimeInterval(TimeInterval(hours) * 3600)
+        // Only this attempt decides: after a reconnect, a network failure is a failed fetch, not a reason to keep
+        // asking for Google Calendar to be connected.
+        needsReauth = false
 
         do {
             let events = try await client.fetchEvents(from: now, to: end)
-            needsReauth = false
             return events.sorted { $0.startDate < $1.startDate }
         } catch let error as CalendarServiceError {
             if case .googleAuthFailed = error {

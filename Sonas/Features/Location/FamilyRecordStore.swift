@@ -7,6 +7,18 @@ import Foundation
 enum FamilyRecordSchema {
     static let recordType = "FamilyLocation"
     static let subscriptionID = "sonas-family-location-sub"
+
+    /// The record `publish` saves for one person. The type and field names are the CloudKit schema, so a rename
+    /// would orphan every record already saved.
+    static func record(memberID: String, name: String, location: LocationSnapshot) -> CKRecord {
+        let record = CKRecord(recordType: recordType, recordID: CKRecord.ID(recordName: memberID))
+        record["displayName"] = name as CKRecordValue
+        record["latitude"] = location.coordinate.latitude as CKRecordValue
+        record["longitude"] = location.coordinate.longitude as CKRecordValue
+        record["placeName"] = location.placeName as CKRecordValue
+        record["recordedAt"] = location.recordedAt as CKRecordValue
+        return record
+    }
 }
 
 // MARK: - FamilyRecordStoring
@@ -14,7 +26,7 @@ enum FamilyRecordSchema {
 /// Where family locations are kept. `LocationService` talks to this and never to CloudKit directly, so the
 /// publish, fetch and subscribe behaviour can be tested without a container or an iCloud account.
 protocol FamilyRecordStoring: Sendable {
-    /// Every person's latest location.
+    /// Every person's latest location that this device can read.
     func fetchAll() async throws -> [FamilyMember]
     /// Writes this person's location, replacing what they published before: one record per person.
     /// - Returns: The member ID this person appears under in `fetchAll()`.
@@ -43,23 +55,23 @@ actor CloudKitFamilyRecordStore: FamilyRecordStoring {
         return created
     }
 
+    /// The private database holds one record per iCloud account (see `publish`), so this fetches that record by
+    /// its ID. A query over every record would need a QUERYABLE index on `recordName`, which the schema does not
+    /// define; records per device or shared between accounts would need that query and index.
     func fetchAll() async throws -> [FamilyMember] {
-        let query = CKQuery(recordType: FamilyRecordSchema.recordType, predicate: NSPredicate(value: true))
-        let (results, _) = try await container.privateCloudDatabase.records(matching: query)
-        return results.compactMap { _, result in
-            guard case let .success(record) = result else { return nil }
-            return FamilyMember(from: record)
+        let memberID = try await currentMemberID()
+        do {
+            let record = try await container.privateCloudDatabase.record(for: CKRecord.ID(recordName: memberID))
+            return FamilyMember(from: record).map { [$0] } ?? []
+        } catch let error as CKError where error.code == .unknownItem {
+            // Nothing published from this account yet.
+            return []
         }
     }
 
     func publish(name: String, location: LocationSnapshot) async throws -> String {
         let memberID = try await currentMemberID()
-        let record = CKRecord(recordType: FamilyRecordSchema.recordType, recordID: CKRecord.ID(recordName: memberID))
-        record["displayName"] = name as CKRecordValue
-        record["latitude"] = location.coordinate.latitude as CKRecordValue
-        record["longitude"] = location.coordinate.longitude as CKRecordValue
-        record["placeName"] = location.placeName as CKRecordValue
-        record["recordedAt"] = location.recordedAt as CKRecordValue
+        let record = FamilyRecordSchema.record(memberID: memberID, name: name, location: location)
 
         // `.allKeys` overwrites the record that is already there, so a person stays one record
         // and there is no fetch before each write.
@@ -107,7 +119,8 @@ actor CloudKitFamilyRecordStore: FamilyRecordStoring {
 
 // MARK: - CKRecord → FamilyMember
 
-private extension FamilyMember {
+extension FamilyMember {
+    /// The member a `FamilyLocation` record describes, or nil when a field is missing or has another type.
     init?(from record: CKRecord) {
         guard
             let name = record["displayName"] as? String,

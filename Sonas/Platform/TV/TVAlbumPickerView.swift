@@ -47,7 +47,8 @@ struct TVAlbumPickerView: View {
                             HStack {
                                 Text(album.name)
                                 Spacer()
-                                if album.name == photoVM.selectedAlbumName {
+                                // By id, as the choice is stored: a user album and a Shared Album can share a name.
+                                if album.id == AppConfiguration.shared.selectedAlbumIdentifier {
                                     Image(systemName: "checkmark").accessibilityLabel("Selected")
                                 }
                                 Text("\(album.count)")

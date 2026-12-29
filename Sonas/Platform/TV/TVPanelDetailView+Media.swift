@@ -12,6 +12,19 @@ struct TVLocationDetailView: View {
     }
 
     var body: some View {
+        if vm.members.isEmpty, !vm.isLoading {
+            // An empty map and list said nothing; this says why, as the home tile does.
+            ContentUnavailableView(
+                vm.error?.title ?? "No One Sharing Yet",
+                systemImage: Icon.locationUnavailable,
+                description: Text(vm.error?.message ?? "Share location from the Sonas iPhone app.")
+            )
+        } else {
+            membersMap
+        }
+    }
+
+    private var membersMap: some View {
         HStack(spacing: 0) {
             Map(position: $position) {
                 ForEach(membersWithLocation) { member in
@@ -45,26 +58,29 @@ struct TVMemberRow: View {
     let member: FamilyMember
 
     var body: some View {
-        HStack(spacing: 16) {
-            MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(member.displayName)
-                    .font(.headline)
-                if let loc = member.location {
-                    Text(loc.ageLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondaryLabel)
-                        .lineLimit(2)
-                } else {
-                    Text("Location unavailable")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondaryLabel)
+        // Ages and staleness come from the clock, so redraw each minute even with no new location.
+        TimelineView(.everyMinute) { _ in
+            HStack(spacing: 16) {
+                MemberAvatar(id: member.id, name: member.displayName, isStale: member.isStale, size: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(member.displayName)
+                        .font(.headline)
+                    if let loc = member.location {
+                        Text(loc.ageLabel)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondaryLabel)
+                            .lineLimit(2)
+                    } else {
+                        Text("Location unavailable")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondaryLabel)
+                    }
                 }
             }
+            .padding(16)
+            .background(Color.panelBackground.opacity(0.6))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
-        .padding(16)
-        .background(Color.panelBackground.opacity(0.6))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -78,6 +94,8 @@ struct TVPhotoDetailView: View {
     @State private var isChoosingAlbum = false
     @State private var isPlaying = false
     @FocusState private var isFocused: Bool
+    /// This screen takes the remote's presses itself, so they never reach `BurnInProtection`'s own handler.
+    @Environment(\.noteBurnInActivity) private var noteBurnInActivity
 
     private static let slideshowInterval: Duration = .seconds(10)
 
@@ -92,14 +110,17 @@ struct TVPhotoDetailView: View {
         .fullScreenCover(isPresented: $isChoosingAlbum) {
             TVAlbumPickerView(photoVM: vm, isPresented: $isChoosingAlbum)
         }
-        .onChange(of: vm.photos.count) { selectedIndex = 0 }
+        // The whole list, not its count: albums are fetched 20 photos at a time, so a newly chosen album is
+        // usually the same length as the old one.
+        .onChange(of: vm.photos) { selectedIndex = 0 }
     }
 
     /// No album chosen yet (or it's empty): the first thing to do is pick one.
     private var emptyState: some View {
         ContentUnavailableView {
+            // A permission or album error says what went wrong rather than "no photos".
             Label(
-                vm.selectedAlbumName == nil ? "Choose a photo album" : "This album has no photos",
+                vm.error?.title ?? (vm.selectedAlbumName == nil ? "Choose a photo album" : "This album has no photos"),
                 systemImage: Icon.photos
             )
         } description: {
@@ -158,15 +179,19 @@ struct TVPhotoDetailView: View {
         .focused($isFocused)
         #if os(tvOS)
             .onMoveCommand { direction in
+                noteBurnInActivity?()
                 switch direction {
                 case .left: moveToPrevious()
                 case .right: moveToNext()
                 default: break
                 }
             }
-            .onPlayPauseCommand { isPlaying.toggle() }
+            .onPlayPauseCommand {
+                noteBurnInActivity?()
+                isPlaying.toggle()
+            }
         #endif
-            .task(id: selectedIndex) { await loadCurrentPhoto() }
+            .task(id: TVSlideshow.photoID(at: selectedIndex, in: vm.photos)) { await loadCurrentPhoto() }
             .task(id: isPlaying) { await advanceWhilePlaying() }
             .onAppear { isFocused = true }
     }
@@ -193,8 +218,9 @@ struct TVPhotoDetailView: View {
 
     private func loadCurrentPhoto() async {
         guard !vm.photos.isEmpty else { return }
+        let index = TVSlideshow.clampedIndex(selectedIndex, in: vm.photos)
         // Keep the previous photo on screen until the next one arrives.
-        if let loaded = try? await vm.fullImage(for: vm.photos[selectedIndex]) {
+        if let loaded = try? await vm.fullImage(for: vm.photos[index]) {
             image = loaded
         }
     }
@@ -204,6 +230,8 @@ struct TVPhotoDetailView: View {
 
 struct TVNowPlayingDetailView: View {
     let track: NowPlayingTrack?
+    let isConnected: Bool
+    let error: PanelError?
     let jamLink: URL?
 
     var body: some View {
@@ -238,7 +266,10 @@ struct TVNowPlayingDetailView: View {
                     .font(.title2)
                     .foregroundStyle(Color.secondaryLabel)
             } else {
-                ContentUnavailableView("Nothing Playing", systemImage: "music.note.slash")
+                ContentUnavailableView(
+                    TVNowPlayingPanel.statusText(isConnected: isConnected, error: error),
+                    systemImage: "music.note.slash"
+                )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

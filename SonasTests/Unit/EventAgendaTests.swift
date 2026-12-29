@@ -48,6 +48,18 @@ struct EventAgendaTests {
     }
 
     @Test
+    func `given events still running from an earlier day when grouped then they are listed under today`() {
+        let events = [
+            event("break", hoursFromNow: -57, lasting: 240, allDay: true), // since Saturday, all day
+            event("overnight", hoursFromNow: -10, lasting: 12), // Sunday 23:00 to Monday 11:00
+            event("a", hoursFromNow: 1),
+            event("b", hoursFromNow: 20)
+        ]
+        let items = EventAgenda.items(for: events, now: Self.now, calendar: Self.calendar)
+        #expect(titles(items) == ["# Today", "break", "overnight", "a", "# Tomorrow", "b"])
+    }
+
+    @Test
     func `sorts by start before grouping`() {
         let events = [event("late", hoursFromNow: 5), event("early", hoursFromNow: 1)]
         let items = EventAgenda.items(for: events, now: Self.now, calendar: Self.calendar)

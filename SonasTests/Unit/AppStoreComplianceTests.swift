@@ -14,14 +14,14 @@ struct AppStoreComplianceTests {
     }
 
     @Test
-    func `Open-Meteo credit names the site and its licence`() {
+    func `the Open-Meteo credit names the site and its licence`() {
         #expect(AppLinks.openMeteo.host() == "open-meteo.com")
         #expect(AppLinks.openMeteoCredit.contains("Open-Meteo.com"))
         #expect(AppLinks.openMeteoCredit.contains("CC BY 4.0"))
     }
 
     @Test
-    func `Apple Weather text mark names Apple Weather`() {
+    func `the Apple Weather text mark names Apple Weather`() {
         #expect(AppLinks.appleWeatherMark.hasSuffix("Weather"))
     }
 
