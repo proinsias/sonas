@@ -1,5 +1,5 @@
 {
-  "originHash" : "f508bb4296590bc8ddfec0306b83d343a08751e8ebefe22981c5e80b3653d50d",
+  "originHash" : "2dfe097ab00d3e9e39c5ab2cc4081f79a796373741c2cc7c1ff8ec8cbc5dce51",
   "pins" : [
     {
       "identity" : "app-check",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/google/gtm-session-fetcher.git",
       "state" : {
-        "revision" : "a2ab612cb980066ee56d90d60d8462992c07f24b",
-        "version" : "3.5.0"
+        "revision" : "724a52eea6329b7e12d3ad8300d76ca9f3895fcc",
+        "version" : "5.3.1"
       }
     },
     {
